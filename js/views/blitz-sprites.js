@@ -1,5 +1,5 @@
 // Blitz Breakout's sprites: Evan's sheets (Dec 1 2026), cut into atlases by tools/blitz/sprites/<sheet>.py:
-// img/blitz/sprites/<sheet>-v1.webp with <sheet>-v1.json ({helmet, anims: {name: {fps, loop, frames: [{x, y, w, h, ax,
+// img/blitz/sprites/<sheet>-v<VER>.webp with <sheet>-v<VER>.json ({helmet, anims: {name: {fps, loop, frames: [{x, y, w, h, ax,
 // ay}]}}}). A frame is drawn with its anchor (ax, ay: the feet or the wheels on the ground) on the given point.
 // The runner is drawn RUN_H units tall (scaleOf); each ride at a width that plays well (fitScale: a matched helmet
 // would make the buggy half a phone's screen wide), with the sheet's own size changes undone: rows drawn smaller carry
@@ -9,7 +9,10 @@
 // draw(ctx, name, a, i, x, y, k, {rot, alpha, flip, pivot}), scaleOf('runner', height), fitScale(name, a, ref, width).
 export const SHEETS = ['runner', 'eagle', 'buggy', 'truck'];
 const S = {};
-const url = (name, ext) => `img/blitz/sprites/${name}-v1.${ext}`;
+// each sheet's version (a changed atlas gets a new one): the runner's v2 adds his flight frames, holding the jetpack's
+// control arm (tools/blitz/sprites/runner_hover.py)
+const VER = {runner: 2};
+const url = (name, ext) => `img/blitz/sprites/${name}-v${VER[name] || 1}.${ext}`;
 
 /** Loads a sheet (its JSON, then its picture), once; resolves true when it can be drawn. */
 export function load(name) {

@@ -198,10 +198,14 @@ const real = e => !/ERR_FAILED|net::/.test(e); // (off-site requests are blocked
     await p.mouse.down(); await p.waitForTimeout(450);
     const fly = await st(p, s => ({y: s.run.p.y, thrust: s.run.p.thrust, exhaust: s.fx.filter(f => f.k === 'flame' || f.k === 'smoke').length, drops: s.fx.filter(f => f.k === 'drop').length}));
     assert.ok(fly.y < y0 - 40 && fly.thrust && fly.exhaust > 3 && !fly.drops, `holding fires the jetpack and he rises (${JSON.stringify(fly)}, from ${y0})`);
+    // in the air he holds the jetpack's control arm (hover), never the sheet's running flight loop; the exhaust leaves its nozzle
+    const pose = await st(p, s => ({pose: s.pose, sheet: (() => { const i = [...document.images].find(im => /runner-v\d/.test(im.src)); return i ? i.src.match(/runner-v\d/)[0] : ''; })()}));
+    assert.equal(pose.pose, 'hover', `flying, he's on the hover frame (${JSON.stringify(pose)})`);
     await shot(p, '04-fly');
     await p.evaluate(() => { window.__bbHit = true; }); await p.waitForTimeout(60); await shot(p, '04-fly-hit'); await p.evaluate(() => { window.__bbHit = false; });
     await p.mouse.up(); await p.waitForTimeout(120);
     assert.equal(await st(p, s => s.run.p.thrust), false, 'letting go: he falls');
+    assert.equal(await st(p, s => s.pose), 'glide', 'falling, he still holds the control arm, the jets off (glide)');
     await shot(p, '05-fall');
     await until(p, 's.run.p.ground && s.run.p.land > 0', 3000);
     await shot(p, '06-land');

@@ -1,5 +1,21 @@
 # Gridiron Gangbang: rules for working on this app
 
+## Blitz Breakout: in the air he holds the jetpack (December 1, 2026)
+
+Evan: "The player looks like he's running mid air when he flies. Make it look like he's holding onto/controlling the
+Jetpack mid air." Everyone. The sheet's flight loop (fly 1-8) is a running stride drawn in the air, so played as a loop he
+ran on nothing; it's no longer played. `tools/blitz/sprites/runner_hover.py` builds two frames from takeoff 6 (leaning
+into it, legs together trailing under him, his near fist at his hip under the pack) and writes `img/blitz/sprites/runner-v2`
+(v1's atlas and animations plus these; v1 stays for old caches and the booklet): `hover`, a steel control arm from the pack's
+lower front corner (a bolt) down into his fist, his glove drawn back over it so his hand closes round it, the grip out the
+front of his glove with a red throttle on top, the sheet's flame on; `glide`, the same with the flame and its glow taken
+off the nozzle (along the flame's own line, its colours only, his outline, pants and red stripes kept). Both keep takeoff 6's
+anchor. `views/blitz.js` `drawPlayer`: after the takeoff he's on `hover` while held and `glide` when let go, with a gentle
+bob and sway (none under reduced motion) and the lean by his climb or fall as before; the exhaust comes out of the hover
+frame's nozzle (`nozzleAt`, `NOZZLE`, turned with him). `views/blitz-sprites.js` `VER` (runner: 2). Verify
+`python3 tools/blitz/sprites/runner_hover.py --previews=<dir>` (the frames on navy, grey and sunset) and
+`node tools/blitz/check-blitz.cjs` (held: hover; let go: glide).
+
 ## Blitz Breakout: a held finger never selects text (December 1, 2026)
 
 Evan: "The screen keeps trying to select something to copy and paste when im playing." Everyone. Holding to fly is a long

@@ -136,18 +136,28 @@ function smash(s, x) {
   buzz(s, 'medium');
 }
 function shake(s, a) { if (!ui.RM) s.shake = Math.max(s.shake, a); }
+// Where his jetpack's nozzle is (world units): in the hover frame, its sheet pixel (NOZZLE, in takeoff 6's box) carried
+// through the frame's anchor, scale and turn as SP.draw does; the drawn rig's (or an older atlas's) by a fixed offset.
+const NOZZLE = [45, 60];
+function nozzleAt(s, px, y) {
+  const f = SP.anim('runner', 'hover')[0], k = SP.ready('runner') ? SP.scaleOf('runner', RUN_H) : 0;
+  if (!f || !k || (s.pose !== 'hover' && s.pose !== 'takeoff')) return [px - 9 * B.SIZE, y - 13 * B.SIZE];
+  const lx = (NOZZLE[0] - f.ax) * k, ly = (NOZZLE[1] - f.ay) * k + RUN_H * 0.5, r = s.rot || 0;
+  return [px + lx * Math.cos(r) - ly * Math.sin(r), y - RUN_H * 0.5 + lx * Math.sin(r) + ly * Math.cos(r)];
+}
 function exhaust(s, dt) {
   const run = s.run, p = run.p;
   if (!p.thrust || run.veh || run.phase !== 'run') return;
   s.exT = (s.exT || 0) + dt;
-  const px = run.x + B.playerX(run.vw);
+  const [nx, ny] = nozzleAt(s, run.x + B.playerX(run.vw), p.y);
   while (s.exT > 0.012) {
     s.exT -= 0.012;
-    // the jetpack's exhaust: sparks of flame and puffs of smoke under him (his sprite carries its own flame)
+    // the jetpack's exhaust: sparks of flame and puffs of smoke out of its nozzle, down and back (his sprite carries its
+    // own flame)
     const flame = Math.random() < 0.55;
     s.fx.push(flame
-      ? {k: 'flame', x: px - 9 * B.SIZE + rnd(-2, 2), y: p.y - 13 * B.SIZE + rnd(0, 3), vx: -run.speed * 0.15 + rnd(-40, 20), vy: rnd(220, 380), life: rnd(0.12, 0.22), max: 0.22, r0: rnd(2, 3.4)}
-      : {k: 'smoke', x: px - 9 * B.SIZE + rnd(-3, 3), y: p.y - 6 * B.SIZE + rnd(0, 4), vx: -run.speed * 0.35 + rnd(-30, 10), vy: rnd(60, 140), life: rnd(0.35, 0.6), max: 0.6, r0: rnd(2.5, 4.5), c: '215,215,222'});
+      ? {k: 'flame', x: nx + rnd(-2, 2), y: ny + rnd(0, 3), vx: -run.speed * 0.15 - rnd(20, 90), vy: rnd(200, 360), life: rnd(0.12, 0.22), max: 0.22, r0: rnd(2, 3.4)}
+      : {k: 'smoke', x: nx + rnd(-3, 3), y: ny + 6 * B.SIZE + rnd(0, 4), vx: -run.speed * 0.35 + rnd(-40, 0), vy: rnd(60, 140), life: rnd(0.35, 0.6), max: 0.6, r0: rnd(2.5, 4.5), c: '215,215,222'});
   }
 }
 // Embers and smoke off each flaming football in flight, and smoke off him for a moment after one's caught him.
@@ -453,17 +463,25 @@ function drawPlayer(s, ctx, t) {
     return;
   }
   if (sp) {
-    // the runner's moves: run (with the pack), the takeoff, the flight loop, falling (the landing's first frames, the
-    // flame low), the landing (its last frames), and back to the run
-    let a, i;
+    // the runner's moves: run (with the pack), the takeoff, then in the air he holds the jetpack's control arm (hover,
+    // the jets on; glide, let go: Evan, Dec 1 2026: "The player looks like he's running mid air when he flies. Make it
+    // look like he's holding onto/controlling the Jetpack mid air"; the sheet's flight loop is a running stride, so it's
+    // no longer played), the landing (its last frames), and back to the run
+    let a, i, bob = 0, sway = 0;
+    const air = SP.anim('runner', 'hover').length > 0;
     if (p.ground) {
       if (p.land > 0) { a = SP.anim('runner', 'landpack').length ? 'landpack' : 'land'; const n = SP.anim('runner', a).length; i = Math.min(n - 1, n - 3 + Math.floor((1 - p.land / 0.24) * 3)); } // (landpack: the last frame keeps the jetpack on)
       else { a = pack; i = SP.frameAt('runner', pack, stride / (Math.PI * 2) * 8, {fps: 1, loop: true}); } // (8 frames a stride)
-    } else if (p.thrust) {
-      if (p.air < 0.24) { a = 'takeoff'; const n = SP.anim('runner', 'takeoff').length; i = Math.min(n - 1, 2 + Math.floor(p.air / 0.24 * (n - 2))); }
-      else { a = 'fly'; i = SP.frameAt('runner', 'fly', t, {fps: 14, loop: true}); }
-    } else { a = 'land'; i = Math.min(2, Math.floor(t * 8) % 3); }
-    SP.draw(ctx, 'runner', a, i, x, p.y, kR, {alpha, rot: p.ground ? 0 : Math.max(-0.18, Math.min(0.18, p.vy / 2400)), pivot: RUN_H * 0.5});
+    } else if (p.thrust && p.air < 0.24) { a = 'takeoff'; const n = SP.anim('runner', 'takeoff').length; i = Math.min(n - 1, 2 + Math.floor(p.air / 0.24 * (n - 2))); }
+    else if (air) {
+      // held in the air by the pack: a gentle bob and sway as it carries him (none under reduced motion)
+      a = p.thrust ? 'hover' : 'glide'; i = 0;
+      if (!ui.RM) { bob = Math.sin(t * 6.5) * 1.1; sway = Math.sin(t * 4.3) * 0.03; }
+    } else if (p.thrust) { a = 'fly'; i = SP.frameAt('runner', 'fly', t, {fps: 14, loop: true}); } // (an older atlas)
+    else { a = 'land'; i = Math.min(2, Math.floor(t * 8) % 3); }
+    const rot = p.ground ? 0 : Math.max(-0.18, Math.min(0.18, p.vy / 2400)) + sway;
+    s.pose = a; s.rot = rot; // (for the exhaust, and the checks)
+    SP.draw(ctx, 'runner', a, i, x, p.y + bob, kR, {alpha, rot, pivot: RUN_H * 0.5});
     return;
   }
   let pose;
