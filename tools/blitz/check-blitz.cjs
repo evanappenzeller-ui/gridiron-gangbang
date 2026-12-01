@@ -1,0 +1,212 @@
+// Blitz Breakout (views/blitz.js, core/blitz.js, views/blitz-art.js; Dec 1 2026). In a real browser, Firebase off,
+// nothing off-site:
+//   its case is on the Home shelf (BETA) for a member, an app user, a guest and an unselected phone, and opens the game;
+//   the title waits (no run, the tab bar hidden); Break out charges him through the wall (bricks fly) into the run;
+//   holding fires the Cooler Jets (he rises, the fly pose), letting go drops him (fall), and he lands (the land pose);
+//   coins count; every scenery draws; each crate's ride (cart hops, blimp floats, sled is faster) takes one hit and he
+//   flies on; a defender's warning follows him, then he dives in and tackles; the first-down line warns, then fires;
+//   a tackle ends the run with the card (yards, coins, NEW BEST) and banks the best and coins for that profile only;
+//   Escape and hiding the page pause; Run it back starts over; the layout holds at 320 x 568 and in landscape; no errors.
+// Usage: node tools/blitz/check-blitz.cjs [--shots=<directory>]
+const fs = require('node:fs'), path = require('node:path'), http = require('node:http'), assert = require('node:assert/strict');
+const root = path.resolve(__dirname, '../..');
+const shots = (process.argv.find(a => a.startsWith('--shots=')) || '').slice(8);
+const mime = {'.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.jpg': 'image/jpeg', '.mp4': 'video/mp4'};
+function server() {
+  const s = http.createServer((q, r) => {
+    const u = new URL(q.url, 'http://x');
+    let f;
+    try { f = path.resolve(root, '.' + decodeURIComponent(u.pathname === '/' ? '/index.html' : u.pathname)); } catch (_) { r.writeHead(400).end(); return; }
+    if (!f.startsWith(root + path.sep)) { r.writeHead(403).end(); return; }
+    fs.readFile(f, (e, b) => {
+      if (e) { r.writeHead(404).end(); return; }
+      if (f.endsWith('index.html')) b = Buffer.from(b.toString().replace(/(<script id="firebase-config"[^>]*>)[\s\S]*?(<\/script>)/, '$1{}$2'));
+      r.writeHead(200, {'Content-Type': mime[path.extname(f)] || 'application/octet-stream', 'Cache-Control': 'no-store'});
+      r.end(b);
+    });
+  });
+  return new Promise(res => s.listen(0, '127.0.0.1', () => res(s)));
+}
+// the game's state from the page (the view's __dev)
+const S = `(async () => { const m = await import('/js/views/blitz.js'); return [...m.__dev.states.values()][0]; })()`;
+const real = e => !/ERR_FAILED|net::/.test(e); // (off-site requests are blocked here on purpose)
+
+(async () => {
+  const srv = await server(), url = `http://127.0.0.1:${srv.address().port}`;
+  const {chromium} = require('playwright');
+  const b = await chromium.launch();
+  if (shots) fs.mkdirSync(shots, {recursive: true});
+  const shot = async (p, n) => { if (shots) await p.screenshot({path: path.join(shots, n + '.png')}); };
+  async function phone(me, {w = 390, h = 844, guest} = {}) {
+    const c = await b.newContext({viewport: {width: w, height: h}, serviceWorkers: 'block', hasTouch: true, isMobile: w < 700 && h > w});
+    await c.route('https://**/*', r => r.abort());
+    await c.addInitScript(([me, guest]) => {
+      if (me) localStorage.setItem('gg-me', me);
+      if (guest) localStorage.setItem('gg-guest', guest);
+      localStorage.setItem('gg-welcome', '1'); localStorage.setItem('gg-release-3.0:' + (me || 'visitor'), '1');
+    }, [me, guest]);
+    const p = await c.newPage(), errors = [];
+    p.on('pageerror', e => errors.push(e.message));
+    p.on('console', m => { if (m.type() === 'error' && real(m.text())) errors.push(m.text()); });
+    return {c, p, errors};
+  }
+  const boot = async (p, hash) => { await p.goto(url + '/' + hash); await p.waitForFunction(() => window.__ggBooted, null, {timeout: 30000}); };
+  const st = (p, f, arg) => p.evaluate(`(async () => { const s = await ${S}; return (${f})(s, ${JSON.stringify(arg)}); })()`);
+  // (waitForFunction needs a plain value, not a promise: the game's state through a hook put on the page once it's up)
+  const hook = p => p.evaluate(async () => { const m = await import('/js/views/blitz.js'); window.__bbS = () => [...m.__dev.states.values()][0]; });
+  const until = (p, body, timeout = 4000) => p.waitForFunction(`(() => { const s = window.__bbS && window.__bbS(); return !!s && !!(${body}); })()`, null, {timeout, polling: 16});
+  try {
+    // ---- the case, for everyone
+    for (const me of ['evan', 'mason', 'ryan-dow', null]) {
+      const {c, p, errors} = await phone(me);
+      await boot(p, '#/puzzles');
+      await p.waitForSelector('.gm-slot:not([data-gm-clone])[data-gm-slot="blitz"] .gm-case', {state: 'attached', timeout: 20000});
+      const label = await p.$eval('.gm-slot:not([data-gm-clone])[data-gm-slot="blitz"] .gm-case', el => el.getAttribute('aria-label'));
+      assert.match(label, /Blitz Breakout \(beta\)\. Open the case to play/, `${me}: its label (${label})`);
+      const src = await p.$eval('.gm-slot:not([data-gm-clone])[data-gm-slot="blitz"] .gm-img', el => el.getAttribute('src'));
+      assert.equal(src, 'img/games/blitz-cover-v1.webp');
+      assert.deepEqual(errors, [], `${me}: no errors`);
+      await c.close();
+    }
+
+    // ---- a game, start to finish (Mason)
+    const {c, p, errors} = await phone('mason');
+    await boot(p, '#/puzzles');
+    await p.evaluate(() => { location.hash = '#/puzzles/blitz'; });
+    await p.waitForSelector('.v-blitz .bb-title-card', {timeout: 20000});
+    await p.waitForTimeout(600);
+    await hook(p);
+    assert.equal(await p.evaluate(() => getComputedStyle(document.getElementById('tabbar')).visibility), 'hidden', 'no tab bar over the game');
+    assert.equal(await st(p, s => s.run), null, 'the title waits');
+    await shot(p, '01-title');
+    await p.click('[data-bb-play]');
+    await p.waitForTimeout(260);
+    assert.equal(await st(p, s => s.run.phase), 'intro', 'he charges the wall');
+    await shot(p, '02-charge');
+    await until(p, "s.run && s.run.phase === 'run'", 3000);
+    await p.waitForTimeout(160);
+    assert.ok(await st(p, s => s.wallGone && s.fx.some(f => f.k === 'brick')), 'the wall gives: bricks fly');
+    await shot(p, '03-smash');
+    // make him safe for the tour: nothing ahead, no clocks
+    await st(p, s => { s.run.p.inv = 1e9; s.run.defT = 1e9; s.run.nextTok = 1e12; s.run.nextAt = 1e12; s.run.ents = []; });
+    // hold: up, the fly pose
+    await p.mouse.move(200, 600);
+    const y0 = await st(p, s => s.run.p.y);
+    await p.mouse.down(); await p.waitForTimeout(450);
+    const fly = await st(p, s => ({y: s.run.p.y, thrust: s.run.p.thrust, drops: s.fx.filter(f => f.k === 'drop').length}));
+    assert.ok(fly.y < y0 - 40 && fly.thrust && fly.drops > 3, `holding fires the jets and he rises (${JSON.stringify(fly)}, from ${y0})`);
+    await shot(p, '04-fly');
+    await p.mouse.up(); await p.waitForTimeout(120);
+    assert.equal(await st(p, s => s.run.p.thrust), false, 'letting go: he falls');
+    await shot(p, '05-fall');
+    await until(p, 's.run.p.ground && s.run.p.land > 0', 3000);
+    await shot(p, '06-land');
+    // keyboard holds too
+    await p.keyboard.down('Space'); await p.waitForTimeout(300);
+    assert.ok(await st(p, s => s.run.p.thrust), 'Space fires the jets');
+    await p.keyboard.up('Space');
+    // coins
+    const c0 = await st(p, s => s.run.coins);
+    await st(p, s => { const x = s.run.x + 48 + 40; for (let y = 30; y < 372; y += 12) s.run.ents.push({k: 'coin', x, y}); });
+    await p.waitForTimeout(800);
+    assert.ok(await st(p, s => s.run.coins) >= c0 + 2, 'coins count');
+    assert.match(await p.$eval('[data-bb-coins]', el => el.textContent), /^\d+$/);
+
+    // every scenery
+    for (let z = 0; z < 5; z++) {
+      await st(p, (s, z) => { s.run.dist = z * 350 * 12 + 150; s.run.p.y = 372; }, z);
+      await p.waitForTimeout(1500);
+      assert.equal(await st(p, s => s.zoneShown), z, `scenery ${z} shows`);
+      await shot(p, `07-zone-${z}`);
+    }
+    await st(p, s => { s.run.dist = 200; });
+    await p.waitForTimeout(1400);
+
+    // each ride takes one hit and he flies on
+    for (const kind of ['cart', 'blimp', 'sled']) {
+      await st(p, (s, kind) => { s.run.p.inv = 0; s.run.p.y = 372; s.run.p.vy = 0; s.run.ents = s.run.ents.filter(e => e.k === 'coin'); s.run.ents.push({k: 'tok', x: s.run.x + 48 + 40, y: s.run.p.y - 20, kind, b: 0}); }, kind);
+      await until(p, `s.run.veh && s.run.veh.kind === ${JSON.stringify(kind)}`);
+      await p.waitForTimeout(kind === 'cart' ? 200 : 500);
+      if (kind === 'cart') { await p.mouse.down(); await p.waitForTimeout(120); assert.ok(await st(p, s => !s.run.p.ground), 'the cart hops'); await p.mouse.up(); }
+      if (kind === 'blimp') { await p.mouse.down(); await p.waitForTimeout(500); }
+      if (kind === 'sled') { await p.mouse.down(); await p.waitForTimeout(300); assert.ok(await st(p, s => s.run.speed > 1.25 * 165), 'the sled is faster'); }
+      await shot(p, `08-ride-${kind}`);
+      await p.mouse.up();
+      await st(p, s => { const B = s.run, x = B.x + 48; B.ents.push({k: 'zap', x: x + 26, y: B.p.y - 40, len: 160, ang: Math.PI / 2, spin: 0, t0: B.t}); });
+      await until(p, '!s.run.veh');
+      const after = await st(p, s => ({phase: s.run.phase, inv: s.run.p.inv, debris: s.fx.filter(f => f.k === 'debris').length}));
+      assert.ok(after.phase === 'run' && after.inv > 0 && after.debris > 5, `${kind}: wrecked, he flies on (${JSON.stringify(after)})`);
+      await p.waitForTimeout(120);
+      await shot(p, `09-crash-${kind}`);
+      await st(p, s => { s.run.ents = []; s.run.p.inv = 1e9; });
+      await p.waitForTimeout(400);
+    }
+
+    // the first-down line: a warning, then the beam
+    await st(p, s => { s.run.p.inv = 1e9; s.run.ents = []; s.run.ents.push({k: 'laser', y: 200, t0: s.run.t, warn: 1.55, on: 0.95}); });
+    await p.waitForTimeout(700); await shot(p, '10-line-warning');
+    await p.waitForTimeout(1100); await shot(p, '11-line-on');
+    await p.waitForTimeout(1000);
+    // a defender: the warning follows him, then the dive
+    await st(p, s => { s.run.ents = []; s.run.ents.push({k: 'def', y: 100, t0: s.run.t, warn: 1.35, lock: 0.3, fx: 0, state: 'wait', n: 54}); });
+    await p.waitForTimeout(900);
+    const w = await st(p, s => ({y: s.run.ents[0].y, py: s.run.p.y, state: s.run.ents[0].state}));
+    assert.ok(w.state === 'warn' && Math.abs(w.y - (w.py - 25)) < 40, `the warning follows him down to the floor (${JSON.stringify(w)})`);
+    await shot(p, '12-defender-warning');
+    await until(p, "s.run.ents.some(e => e.k === 'def' && e.state === 'fly' && e.fx < s.run.x + s.vw * 0.7)");
+    await shot(p, '13-defender-dive');
+    // and the tackle
+    await st(p, s => { s.run.p.inv = 0; s.run.ents = [{k: 'def', y: s.run.p.y - 25, t0: s.run.t - 3, warn: 1.35, lock: 0.3, fx: s.run.x + 48 + 60, state: 'fly', n: 91}]; });
+    await until(p, "s.run.phase === 'down'", 3000);
+    assert.equal(await st(p, s => s.run.why), 'tackle');
+    await p.waitForTimeout(250); await shot(p, '14-tackled');
+    await p.waitForSelector('.bb-over-card', {timeout: 8000});
+    const card = await p.$eval('.bb-over-card', el => el.textContent);
+    assert.match(card, /Tackled by #91/); assert.match(card, /NEW BEST/);
+    await shot(p, '15-card');
+    const rec = await p.evaluate(() => JSON.parse(localStorage.getItem('gg-blitz:m_mason:v1')));
+    assert.ok(rec.best > 0 && rec.runs === 1 && rec.coins >= 2, `banked for Mason (${JSON.stringify(rec)})`);
+    assert.equal(await p.evaluate(() => localStorage.getItem('gg-blitz:m_evan:v1')), null, "nothing on Evan's record");
+    // run it back, pause on Escape and on hiding
+    await p.click('[data-bb-play]');
+    await until(p, "s.run && s.run.phase === 'run'", 3000);
+    await p.keyboard.press('Escape');
+    assert.equal(await st(p, s => s.mode), 'paused', 'Escape pauses');
+    await shot(p, '16-paused');
+    const t0 = await st(p, s => s.run.t); await p.waitForTimeout(400);
+    assert.equal(await st(p, s => s.run.t), t0, 'nothing moves while paused');
+    await p.click('[data-bb-resume]');
+    await p.waitForTimeout(200);
+    assert.equal(await st(p, s => s.mode), 'play');
+    await p.evaluate(() => { Object.defineProperty(document, 'hidden', {value: true, configurable: true}); document.dispatchEvent(new Event('visibilitychange')); });
+    assert.equal(await st(p, s => s.mode), 'paused', 'hiding the app pauses');
+    await p.evaluate(() => { delete document.hidden; });
+    await p.click('[data-bb-quit]');
+    await p.waitForSelector('.bb-over-card');
+    // Leave goes back to the shelf
+    await p.click('.bb-over-card [data-back]');
+    await p.waitForFunction(() => !document.documentElement.classList.contains('is-blitz'), null, {timeout: 5000});
+    assert.deepEqual(errors, [], 'no errors');
+    await c.close();
+
+    // ---- small and sideways
+    for (const [w, h, n] of [[320, 568, 'small'], [844, 390, 'landscape'], [1280, 800, 'desktop']]) {
+      const {c, p, errors} = await phone('evan', {w, h});
+      await boot(p, '#/puzzles/blitz');
+      await p.waitForSelector('.v-blitz .bb-title-card', {timeout: 20000});
+      await p.waitForTimeout(500);
+      const fit = await p.evaluate(() => { const r = document.querySelector('.bb-title-card').getBoundingClientRect(), b = document.querySelector('.bb-title-card [data-bb-play]').getBoundingClientRect(); return {l: r.left, r: r.right, bb: b.bottom, H: innerHeight, W: innerWidth, sx: document.scrollingElement.scrollWidth}; });
+      assert.ok(fit.l >= 0 && fit.r <= fit.W && fit.bb <= fit.H, `${n}: the title card fits (${JSON.stringify(fit)})`);
+      const cv = await p.$eval('.bb-cv', el => ({w: el.width, h: el.height, cw: el.clientWidth, ch: el.clientHeight}));
+      assert.ok(Math.abs(cv.w / cv.h - cv.cw / cv.ch) < 0.02, `${n}: the canvas isn't stretched (${JSON.stringify(cv)})`);
+      await p.waitForTimeout(1500); // (the app's launch splash)
+      await shot(p, `20-${n}-title`);
+      await p.click('[data-bb-play]');
+      await p.waitForTimeout(1600);
+      await shot(p, `21-${n}-run`);
+      assert.deepEqual(errors, [], `${n}: no errors`);
+      await c.close();
+    }
+    console.log('Blitz Breakout: all checks passed');
+  } finally { await b.close(); srv.close(); }
+})().catch(e => { console.error(e); process.exit(1); });

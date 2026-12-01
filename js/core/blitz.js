@@ -1,0 +1,332 @@
+// Blitz Breakout (Dec 1 2026, Evan: "Start designing a Jetpack joyride like game called blitz breakout"): the run's rules,
+// pure and seeded so the checks can play it in node. A side-on endless flight: the runner bursts through the locker-room
+// wall, then holds to fire his Cooler Jets (two sideline coolers strapped to his back) and lets go to fall. The world
+// scrolls right to left, faster the further he gets; the scenery changes every ZONE_YD yards (views/blitz-art.js ZONES).
+// Hazards: the chain gang's electrified chains (fixed, tilted or spinning), the first-down line (a warning, then a beam
+// right across the field) and defenders who fly in from the right to make the tackle (a warning at the edge that follows
+// him, then the dive). Coins in patterns; a crate gives a vehicle (the injury cart, the blimp, the rocket sled) that takes
+// one hit for him: it crashes and he flies on. Anything else ends the run: he tumbles, skids to a stop, the card shows.
+// World units: y down, the band 0..H (ceiling CEIL, the floor FLOOR under his feet); x along the run, the camera's left
+// edge at s.x. 12 units are a yard.
+// Exports: H, FLOOR, CEIL, YD, ZONE_YD, ZONE_COUNT, VEHICLES, newRun(seed, vw), step(s, dt, held), yards(s), zoneOf(yd),
+// playerBody(s), segDist, storage helpers (load, save, bank).
+import {profileKey as selectedProfileKey} from './realm-active.js';
+
+export const H = 400, CEIL = 18, FLOOR = 372, YD = 12, ZONE_YD = 350, ZONE_COUNT = 5;
+export const VEHICLES = ['cart', 'blimp', 'sled'];
+/** How much bigger than the art's own units he (and his rides, and the defenders) are drawn and hit. */
+export const SIZE = 1.25;
+const BODY = 34 * SIZE;      // feet to helmet top
+const G = 1550, THRUST = 3350, VMAX_UP = -470, VMAX_DN = 640;
+const INTRO = 0.62;          // his charge from his stance into the wall
+export const STANCE_X = 12;  // where he waits in his stance on the title screen
+const PX_MIN = 46, PX_MAX = 170;
+
+// ---------------------------------------------------------------- Random (mulberry32)
+function rngOf(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const R = (s, a, b) => a + s.rng() * (b - a);
+const pick = (s, arr) => arr[Math.floor(s.rng() * arr.length) % arr.length];
+
+export const yards = s => Math.max(0, Math.floor(s.dist / YD));
+export const zoneOf = yd => Math.floor(Math.max(0, yd) / ZONE_YD) % ZONE_COUNT;
+/** His x on screen (units from the camera's left edge): a fifth of the way in, more room ahead on a narrow phone. */
+export const playerX = vw => Math.max(PX_MIN, Math.min(PX_MAX, vw * 0.2));
+/** The run's speed (units a second) by how far it's gone: 165 at the start, toward 345. */
+export const speedAt = dist => 165 + 180 * (1 - Math.exp(-dist / 26000));
+const diffOf = dist => Math.min(1, dist / 30000);
+
+/** A new run. vw: the visible width in world units (the view sets s.vw as the screen changes). */
+export function newRun(seed = (Date.now() ^ (Math.random() * 1e9)) >>> 0, vw = 260) {
+  const s = {
+    seed, rng: rngOf(seed), vw, t: 0, phase: 'intro', pt: 0, x: 0, dist: 0, speed: 0,
+    p: {y: FLOOR, vy: 0, ground: true, land: 0, thrust: false, inv: 0, ix: STANCE_X, spin: 0, ang: 0, air: 0, bounce: 0, held: false},
+    veh: null, ents: [], ev: [], coins: 0, nextAt: 0, nextTok: 0, defT: 0, laserUntil: 0, why: '', by: '', zone: 0,
+    wallX: 0, vehicles: 0, crashes: 0
+  };
+  s.wallX = playerX(vw) + 22;
+  s.nextAt = 760;            // a clear run out of the tunnel first
+  s.nextTok = 2600 + R(s, 0, 900);
+  s.defT = 5.5;
+  return s;
+}
+
+// ---------------------------------------------------------------- Geometry
+/** Distance from point (px, py) to the segment a-b. */
+export function segDist(px, py, ax, ay, bx, by) {
+  const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+  let t = l2 ? ((px - ax) * dx + (py - ay) * dy) / l2 : 0;
+  t = Math.max(0, Math.min(1, t));
+  const x = ax + t * dx - px, y = ay + t * dy - py;
+  return Math.sqrt(x * x + y * y);
+}
+/** A chain's two ends now (world). */
+export function zapEnds(e, t) {
+  const a = e.ang + (e.spin || 0) * t, h = e.len / 2, c = Math.cos(a) * h, sn = Math.sin(a) * h;
+  return [e.x - c, e.y - sn, e.x + c, e.y + sn];
+}
+/** What can be hit: circles {x, y, r} in world units (his body, or him on his vehicle). */
+export function playerBody(s) {
+  const x = s.x + playerX(s.vw), y = s.p.y;
+  const v = s.veh && s.veh.kind, k = SIZE;
+  const C = list => list.map(([dx, dy, r]) => ({x: x + dx * k, y: y + dy * k, r: r * k}));
+  if (v === 'cart') return C([[-6, -14, 15], [14, -12, 12], [0, -34, 10]]);
+  if (v === 'blimp') return C([[-14, -52, 22], [16, -52, 19], [0, -22, 11]]);
+  if (v === 'sled') return C([[-6, -10, 13], [12, -10, 11], [0, -26, 10]]);
+  return C([[0, -9, 8.5], [0, -24, 9.5]]);
+}
+
+// ---------------------------------------------------------------- Spawning
+// Chunks are laid ahead of the camera: coins, chains, crates; the first-down line and the defenders run on clocks.
+function coinsAt(s, x0, y0, shape) {
+  const out = [];
+  const add = (x, y) => out.push({k: 'coin', x: x0 + x, y: Math.max(CEIL + 16, Math.min(FLOOR - 12, y0 + y))});
+  if (shape === 'line') for (let i = 0; i < 10; i++) add(i * 20, 0);
+  else if (shape === 'wave') for (let i = 0; i < 16; i++) add(i * 18, Math.sin(i / 2.4) * 46);
+  else if (shape === 'block') for (let r = 0; r < 3; r++) for (let c = 0; c < 7; c++) add(c * 19, r * 19 - 19);
+  else if (shape === 'climb') for (let i = 0; i < 12; i++) add(i * 18, 70 - i * 13);
+  else if (shape === 'arrow') { // a chevron pointing ahead
+    for (let i = 0; i < 6; i++) { add(i * 17, -i * 14); add(i * 17, i * 14); }
+    for (let i = 0; i < 5; i++) add(85 + i * 18, 0);
+  }
+  return out;
+}
+function zap(s, x, y, len, ang, spin = 0) { return {k: 'zap', x, y, len, ang, spin, t0: s.t}; }
+function chunk(s) {
+  const d = diffOf(s.dist), x0 = s.x + s.vw + 60, out = [];
+  let w = 200; // the chunk's length ahead
+  const roll = s.rng();
+  const yMid = () => R(s, CEIL + 70, FLOOR - 70);
+  if (roll < 0.24 - d * 0.08) {
+    const shape = pick(s, ['line', 'wave', 'block', 'climb', 'arrow']);
+    out.push(...coinsAt(s, x0, yMid(), shape));
+    w = 320;
+  } else {
+    const kind = s.rng();
+    if (kind < 0.36 || d < 0.08) { // one chain, maybe coins round it
+      const ang = pick(s, [0, Math.PI / 2, Math.PI / 4, -Math.PI / 4]);
+      const len = R(s, 80, 120 + d * 70);
+      const y = ang === 0 ? R(s, CEIL + 30, FLOOR - 30) : R(s, CEIL + len / 2 * Math.abs(Math.sin(ang)) + 8, FLOOR - len / 2 * Math.abs(Math.sin(ang)) - 4);
+      out.push(zap(s, x0 + 40, y, len, ang));
+      if (s.rng() < 0.6) { const cy = y < H / 2 ? Math.min(FLOOR - 30, y + 90) : Math.max(CEIL + 30, y - 90); out.push(...coinsAt(s, x0, cy, 'line')); }
+      w = 240;
+    } else if (kind < 0.6) { // two staggered
+      const up = s.rng() < 0.5;
+      out.push(zap(s, x0 + 30, up ? R(s, CEIL + 60, H / 2 - 20) : R(s, H / 2 + 20, FLOOR - 60), R(s, 90, 130), Math.PI / 2));
+      out.push(zap(s, x0 + 30 + R(s, 150, 220) - d * 40, up ? R(s, H / 2 + 30, FLOOR - 60) : R(s, CEIL + 60, H / 2 - 30), R(s, 90, 130), Math.PI / 2));
+      w = 330;
+    } else if (kind < 0.78 && d > 0.15) { // a spinner
+      const len = R(s, 110, 150);
+      out.push(zap(s, x0 + 70, R(s, CEIL + len / 2 + 10, FLOOR - len / 2 - 10), len, s.rng() * Math.PI, (s.rng() < 0.5 ? -1 : 1) * R(s, 1.1, 1.6 + d)));
+      out.push(...coinsAt(s, x0 - 10, R(s, CEIL + 40, FLOOR - 40), 'line').slice(0, 5));
+      w = 280;
+    } else if (kind < 0.9 && d > 0.3) { // a gate: one from the ceiling, one from the floor, a gap between
+      const gap = R(s, 120, 150) - d * 20, gy = R(s, CEIL + 40 + gap / 2, FLOOR - 40 - gap / 2);
+      const top = gy - gap / 2 - CEIL, bot = FLOOR - (gy + gap / 2);
+      if (top > 40) out.push(zap(s, x0 + 40, CEIL + top / 2, top, Math.PI / 2));
+      if (bot > 40) out.push(zap(s, x0 + 40, gy + gap / 2 + bot / 2, bot, Math.PI / 2));
+      out.push(...coinsAt(s, x0 + 10, gy, 'line').slice(0, 4));
+      w = 260;
+    } else { // a flat chain across, coins above or below
+      const y = R(s, CEIL + 80, FLOOR - 80);
+      out.push(zap(s, x0 + 60, y, R(s, 140, 190), 0));
+      out.push(...coinsAt(s, x0, y + (s.rng() < 0.5 ? -50 : 50), 'line'));
+      w = 300;
+    }
+  }
+  s.ents.push(...out);
+  s.nextAt = s.x + s.vw + 60 + w + R(s, 70, 160) * (1.15 - d * 0.55);
+}
+function crate(s) {
+  const x = s.x + s.vw + 40;
+  s.ents.push({k: 'tok', x, y: R(s, CEIL + 70, FLOOR - 60), kind: pick(s, VEHICLES), b: s.rng() * 6});
+  s.nextTok = s.dist + R(s, 2600, 3800);
+}
+function laser(s) {
+  const d = diffOf(s.dist), n = 1 + (s.rng() < 0.3 + d * 0.4 ? 1 : 0) + (d > 0.5 && s.rng() < 0.3 ? 1 : 0);
+  const rows = [];
+  while (rows.length < n) {
+    const y = R(s, CEIL + 34, FLOOR - 14);
+    if (rows.every(r => Math.abs(r - y) > 90)) rows.push(y);
+  }
+  rows.forEach((y, i) => s.ents.push({k: 'laser', y, t0: s.t + i * 0.15, warn: 1.55, on: 0.95}));
+  s.laserUntil = s.t + 2.9;
+  s.ev.push({k: 'laser'});
+}
+function defender(s, delay = 0) {
+  s.ents.push({k: 'def', y: s.p.y - 20 * SIZE, t0: s.t + delay, warn: 1.35, lock: 0.3, fx: 0, state: 'wait', n: Math.floor(s.rng() * 99)});
+}
+function clock(s) {
+  const d = diffOf(s.dist);
+  if (s.t < s.laserUntil) return;
+  s.defT -= 1;
+  if (s.defT > 0) return;
+  // the first-down line now and then, otherwise defenders (one, two or three in a row as it gets on)
+  // (never over a chain still ahead of him: a beam and a chain together could leave no way through)
+  const clear = !s.ents.some(e => e.k === 'zap' && e.x + e.len / 2 > s.x);
+  if (s.dist > 3200 && clear && s.rng() < 0.22 + d * 0.12) laser(s);
+  else {
+    const n = 1 + (s.rng() < d * 0.6 ? 1 : 0) + (s.rng() < d * 0.25 ? 1 : 0);
+    for (let i = 0; i < n; i++) defender(s, i * 0.55);
+    s.ev.push({k: 'warn'});
+  }
+  s.defT = R(s, 5.5, 8.5) - d * 2.8;
+}
+
+// ---------------------------------------------------------------- The step
+function hit(s, why, by = '') {
+  if (s.veh) { // the vehicle takes it and he flies on
+    s.ev.push({k: 'crash', kind: s.veh.kind, x: s.x + playerX(s.vw), y: s.p.y});
+    s.veh = null; s.crashes++;
+    s.p.inv = 1.5; s.p.vy = -430; s.p.ground = false; s.p.held = true; // (a fresh press after the bail)
+    return;
+  }
+  s.phase = 'down'; s.pt = 0; s.why = why; s.by = by;
+  s.p.vy = -260; s.p.ground = false; s.p.spin = 9; s.p.bounce = 0;
+  s.ev.push({k: 'hit', why});
+}
+function mount(s, kind) {
+  s.veh = {kind, t: 0, jump: false};
+  s.vehicles++;
+  s.p.vy = 0; s.p.inv = Math.max(s.p.inv, 0.3);
+  if (kind === 'cart') { s.p.y = Math.min(s.p.y, FLOOR); }
+  s.ev.push({k: 'mount', kind});
+}
+function movePlayer(s, dt, held) {
+  const p = s.p, v = s.veh && s.veh.kind;
+  const pressed = held && !p.held; p.held = held;
+  let g = G, thr = held ? THRUST : 0, up = VMAX_UP, dn = VMAX_DN, top = CEIL + BODY;
+  if (v === 'cart') { thr = 0; g = 2300; if (pressed && p.ground) { p.vy = -860; p.ground = false; s.ev.push({k: 'hop'}); } top = CEIL + 44 * SIZE; }
+  else if (v === 'blimp') { g = 620; thr = held ? 1500 : 0; up = -230; dn = 240; top = CEIL + 86 * SIZE; }
+  else if (v === 'sled') { g = 2100; thr = held ? 4300 : 0; up = -420; dn = 520; top = CEIL + 30 * SIZE; }
+  p.thrust = !!thr && held;
+  p.vy = Math.max(up, Math.min(dn, p.vy + (g - thr) * dt));
+  p.y += p.vy * dt;
+  if (p.y >= FLOOR) {
+    if (!p.ground) {
+      if (p.vy > 220) { p.land = 0.24; s.ev.push({k: 'land', v: p.vy}); }
+      p.ground = true;
+    }
+    p.y = FLOOR; p.vy = 0;
+  } else if (p.y < FLOOR - 0.5) p.ground = false;
+  if (p.y < top) { p.y = top; if (p.vy < 0) p.vy = 0; }
+  p.air = p.ground ? 0 : p.air + dt;
+  p.land = Math.max(0, p.land - dt);
+  p.inv = Math.max(0, p.inv - dt);
+}
+function collide(s) {
+  const B = playerBody(s), mag = s.veh && s.veh.kind === 'blimp' ? 34 : 16;
+  const near = (x, y, rr) => B.some(c => (c.x - x) ** 2 + (c.y - y) ** 2 < (c.r + rr) ** 2);
+  for (const e of s.ents) {
+    if (e.dead) continue;
+    if (e.k === 'coin') {
+      if (B.some(c => (c.x - e.x) ** 2 + (c.y - e.y) ** 2 < (c.r + mag) ** 2 * 0.55)) { e.dead = true; s.coins++; s.ev.push({k: 'coin', x: e.x, y: e.y}); }
+      continue;
+    }
+    if (e.k === 'tok') {
+      if (!s.veh && near(e.x, e.y + Math.sin(s.t * 3 + e.b) * 6, 14)) { e.dead = true; mount(s, e.kind); }
+      continue;
+    }
+    if (s.p.inv > 0 || s.phase !== 'run') continue;
+    if (e.k === 'zap') {
+      const [ax, ay, bx, by] = zapEnds(e, s.t - e.t0);
+      if (B.some(c => segDist(c.x, c.y, ax, ay, bx, by) < c.r + 5)) { hit(s, 'zap', ''); if (s.phase !== 'run') return; }
+    } else if (e.k === 'laser') {
+      const on = s.t - e.t0 > e.warn && s.t - e.t0 < e.warn + e.on;
+      if (on && B.some(c => Math.abs(c.y - e.y) < c.r + 6)) { hit(s, 'laser', ''); if (s.phase !== 'run') return; }
+    } else if (e.k === 'def' && e.state === 'fly') {
+      if (B.some(c => Math.abs(c.x - (e.fx + 4 * SIZE)) < c.r + 22 * SIZE && Math.abs(c.y - e.y) < c.r + 8 * SIZE)) { e.dead = true; e.hit = true; hit(s, 'tackle', e.n); if (s.phase !== 'run') return; }
+    }
+  }
+}
+function moveEnts(s, dt) {
+  for (const e of s.ents) {
+    if (e.k !== 'def' || e.dead) continue;
+    const age = s.t - e.t0;
+    if (age < 0) continue;
+    if (e.state === 'wait') e.state = 'warn';
+    if (e.state === 'warn') {
+      if (age < e.warn) e.y += ((s.p.y - 20 * SIZE) - e.y) * Math.min(1, dt * 3.2); // follows him
+      if (age >= e.warn + e.lock) { e.state = 'fly'; e.fx = s.x + s.vw + 40; s.ev.push({k: 'dive', y: e.y}); }
+    } else if (e.state === 'fly') e.fx -= (s.speed + 380) * dt;
+  }
+  const left = s.x - 120;
+  s.ents = s.ents.filter(e => {
+    if (e.dead && e.k !== 'def') return false;
+    if (e.k === 'laser') return s.t - e.t0 < e.warn + e.on + 0.2;
+    if (e.k === 'def') return !e.dead && (e.state !== 'fly' || e.fx > left);
+    if (e.k === 'zap') return e.x + e.len / 2 + 20 > left;
+    return e.x > left;
+  });
+}
+
+/** One step of dt seconds; held: the button's down. Events since the last step are in s.ev (the view takes them). */
+export function step(s, dt, held) {
+  dt = Math.min(dt, 1 / 30);
+  s.t += dt; s.pt += dt;
+  if (s.phase === 'intro') {
+    // he charges out of his stance and lowers his shoulder into the wall; the run starts as it gives
+    const u = Math.min(1, s.pt / INTRO);
+    s.p.ix = STANCE_X + (playerX(s.vw) - STANCE_X) * u * u;
+    if (s.pt >= INTRO) { s.phase = 'run'; s.pt = 0; s.speed = speedAt(0); s.ev.push({k: 'smash', x: s.wallX}); }
+    return s;
+  }
+  if (s.phase === 'run') {
+    s.speed = speedAt(s.dist) * (s.veh && s.veh.kind === 'sled' ? 1.3 : 1);
+    s.x += s.speed * dt; s.dist += s.speed * dt;
+    if (s.veh) s.veh.t += dt;
+    movePlayer(s, dt, held);
+    const z = zoneOf(yards(s));
+    if (z !== s.zone) { s.zone = z; s.ev.push({k: 'zone', z}); }
+    if (s.x + s.vw >= s.nextAt && s.t >= s.laserUntil - 0.6) chunk(s);
+    if (!s.veh && s.dist >= s.nextTok) crate(s);
+    s.tick = (s.tick || 0) + dt;
+    if (s.tick >= 1) { s.tick -= 1; clock(s); }
+    moveEnts(s, dt);
+    collide(s);
+    return s;
+  }
+  if (s.phase === 'down') {
+    // the tumble: he flies on, bounces, and skids to a stop as the camera slows
+    s.speed *= Math.exp(-1.5 * dt);
+    s.x += s.speed * dt; s.dist += s.speed * dt;
+    const p = s.p;
+    p.vy = Math.min(VMAX_DN, p.vy + G * dt); p.y += p.vy * dt;
+    p.ang += p.spin * dt;
+    if (p.y >= FLOOR) {
+      p.y = FLOOR;
+      if (p.vy > 160 && p.bounce < 3) { p.vy *= -0.42; p.spin *= 0.6; p.bounce++; s.ev.push({k: 'thud'}); }
+      else { p.vy = 0; p.spin *= Math.exp(-6 * dt); p.ground = true; }
+    }
+    moveEnts(s, dt);
+    if (s.speed < 12 && p.ground && s.pt > 0.8) { s.phase = 'over'; s.ev.push({k: 'over'}); }
+    else if (s.pt > 4) { s.phase = 'over'; s.ev.push({k: 'over'}); }
+  }
+  return s;
+}
+
+// ---------------------------------------------------------------- Each profile's record (this phone)
+export const profileKey = () => selectedProfileKey() || 'visitor';
+export const storageKey = (profile = profileKey()) => `gg-blitz:${profile}:v1`;
+/** {best (yards), coins (banked), runs, coinsBest} for this profile on this phone. */
+export function load(profile = profileKey()) {
+  let v = null;
+  try { v = JSON.parse(localStorage.getItem(storageKey(profile)) || 'null'); } catch (_) { v = null; }
+  const n = x => (Number.isFinite(+x) && +x >= 0 ? Math.floor(+x) : 0);
+  return {best: n(v && v.best), coins: n(v && v.coins), runs: n(v && v.runs), coinsBest: n(v && v.coinsBest)};
+}
+/** Banks a finished run; returns {rec, newBest}. A storage failure changes nothing (newBest is still reported). */
+export function bank(run, profile = profileKey()) {
+  const rec = load(profile), yd = yards(run), newBest = yd > rec.best;
+  const next = {best: Math.max(rec.best, yd), coins: rec.coins + run.coins, runs: rec.runs + 1, coinsBest: Math.max(rec.coinsBest, run.coins)};
+  try { localStorage.setItem(storageKey(profile), JSON.stringify(next)); return {rec: next, newBest, saved: true}; }
+  catch (_) { return {rec, newBest, saved: false}; }
+}

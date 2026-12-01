@@ -1,5 +1,41 @@
 # Gridiron Gangbang: rules for working on this app
 
+## Blitz Breakout: a side-on flight game, first design (December 1, 2026)
+
+Evan: "Start designing a Jetpack joyride like game called blitz breakout. The game will play like Jetpack joyride with
+obstacles to avoid with a moving background. The scenery changes every so often. The game should include coins to pick up
+and vehicles to collect. Once the vehicle crashes, the player will continue on. Defenders come flying on to make the tackle
+similar to the missiles in joyride. The game will start with the player breaking through the wall. The sprite animations
+should include running, landing, and flying on their Jetpack (or whatever we decide is the propulsion system)." Everyone
+(the standing rule); its case says BETA while it's designed. Our own game in that genre: its own names, art and rules, no
+Jetpack Joyride names, characters or art. A case on the Home shelf after Return Man (`views/games.js` `blitz`, LASTING: no
+board yet, its printed back the booklet, no flip control) opens `#/puzzles/blitz` (`views/blitz.js`, `chrome: 'none'`, full
+screen, `html.is-blitz` hides the tab bar; no swipe back: `app.js` `NO_SWIPE_BACK`). Rules in `core/blitz.js` (seeded,
+world units: the band 0..400, 12 a yard); art in `views/blitz-art.js` (all canvas-drawn, nothing loaded); styles
+`css/views/blitz.css`. The title: he waits in a three-point stance behind the locker-room wall; Break out: he charges and
+the wall bursts (bricks, dust, a flash and a shake), then the run. Propulsion: the Cooler Jets, two sideline coolers on
+his back spraying sports drink and flame. Hold (touch, mouse, Space, W or ↑) to fly, let go to fall. His rig is jointed
+and posed per move (`poseOf`): run (a stride that stands on its lower foot, so he bobs), fly, fall, land (a crouch that
+springs back, with dust), charge, stance, tumble; drawn `SIZE` (1.25) times the art's units, hitboxes too. The speed
+climbs from 165 toward 345 units a second. Hazards: the chain gang's electrified chains (single, staggered pairs, spinning
+from 15% difficulty, gates from 30%), the first-down line (a warning, then a beam across; never while a chain is ahead) and
+defenders (a red warning at the right edge follows him, locks, then he dives in for the tackle; up to three in a row as it
+gets on). Coins in patterns. A crate (every 2,600-3,800 units, none while riding) gives a ride: the Injury Cart (tap to
+hop), the Blimp (hold to float, a bigger coin pull), the Rocket Sled (hold to climb, 30% faster); any hit wrecks it
+(debris, smoke, "Wrecked!") and he flies on with 1.5 s of blinking safety. Any other hit: he tumbles, bounces, skids, and
+the card shows how (Tackled by #NN, the chains, the first-down line), yards, coins, NEW BEST, Run it back / Leave. The
+scenery changes every 350 yards (`ZONES`, cross-faded, "NOW ENTERING" banner): The Locker Room, The Field, The Tailgate,
+Downtown, The Upper Deck, then round again. The band shows at least 240 units across (a narrow phone gets a shorter band,
+the rest painted with the scenery); sized by layout, so the app's portrait lock on a turned phone draws it right.
+Pause: the button, Escape, hiding the page or the app. Haptics only for touch. Each profile's best, banked coins and runs
+stay on the phone (`gg-blitz:<profile key>:v1`, `core/blitz.js` `load`/`bank`; nothing posted; the coins are for a later
+shop). Case art: `tools/blitz/case-art.cjs` draws `img/games/blitz-{cover,book,disc}-v1.webp` with the game's own art (a
+changed design gets a new version). Not yet: a scoreboard, sound, a shop. Verify `node tools/blitz/check-blitz.cjs`
+(optional `--shots=<dir>`: the case for four profiles, the title, the charge and the wall, fly/fall/land poses, Space,
+coins, all five sceneries, each ride's move and wreck, the first-down line, a defender's warning and dive, the tackle and
+card, the record per profile, pause on Escape and on hiding, Leave; 320 x 568, a turned phone and a desktop window), the
+home, case-flip, launch and swipe-back checks.
+
 ## Survivor: a shared loss keeps everyone in, and nobody is out early (November 28, 2026)
 
 Evan: "Reset the survivor since both Jayton and I lost the same week. There needs to be a winner." Everyone. Evan and Jayton

@@ -67,6 +67,7 @@ export const REGISTRY = {
   'realm-visit': () => import('./views/realm-visit.js'),
   dynasty: () => import('./views/dynasty.js'),
   media: () => import('./views/media.js'),
+  blitz: () => import('./views/blitz.js'),
   'dynasty-battle': () => import('./views/dynasty-battle.js'),
   _kit: () => import('./views/_kit.js')
 };
@@ -128,6 +129,8 @@ function matchSegs(p, q) {
       if (n === 2 && b === 'keep') return available() ? R('realm', 'push', 'puzzles') : {redirect: '/puzzles', query: false};
       // The Media Room (views/media.js, Nov 24 2026): every video in the app, from its case on the Home shelf.
       if (n === 2 && b === 'media') return R('media', 'push', 'puzzles');
+      // Blitz Breakout (views/blitz.js, Dec 1 2026): the side-on flight game, full screen, from its case on the shelf.
+      if (n === 2 && b === 'blitz') return R('blitz', 'push', 'puzzles');
       return null;
     case 'pickem':
       // NFL Pick'em (optional ?week=N) is a tab root now: links to it switch to the tab.
@@ -2039,7 +2042,7 @@ function setupTabSwipe() {
 // (NO_SWIPE_BACK: Keepfall, Rivals and the games' pages; their Back buttons and the edge still go back). On every touch
 // phone, not only the iOS home-screen app.
 const SWIPE_EDGE = 24;
-const NO_SWIPE_BACK = r => !r || isKeepRoute(r) || r.view === 'dynasty' || (r.view === 'puzzles' && r.params && r.params.game && r.params.game !== 'puzzles');
+const NO_SWIPE_BACK = r => !r || isKeepRoute(r) || r.view === 'dynasty' || r.view === 'blitz' || (r.view === 'puzzles' && r.params && r.params.game && r.params.game !== 'puzzles');
 let swipeOn = false;
 /** Enables swipe-back on pushed screens (automatic on touch phones). */
 export function enableSwipeBack() {

@@ -44,6 +44,9 @@ export const GAMES = [
   {id: 'drill', name: 'Two-Minute Drill', title: 'Two-Minute Drill', art: 'img/games/drill-cover-v2.webp', book: 'img/games/drill-book.webp', disc: 'img/games/drill-disc.webp', badge: 'img/drill.webp', cd: 'Next drill in'},
   {id: 'kick', name: 'Kick It', title: 'Kick It', art: 'img/games/kick-cover-v3.webp', book: 'img/games/kick-book.webp', disc: 'img/games/kick-disc.webp', badge: 'img/kick.webp', cd: 'New kicks in'},
   {id: 'return', name: 'Return Man', title: 'Return Man', art: 'img/games/return-man-cover.webp', book: 'img/games/return-book.webp', disc: 'img/games/return-disc.webp', badge: 'img/return.webp', cd: 'Next kickoff in'},
+  // (Blitz Breakout, Dec 1 2026, Evan: "Start designing a Jetpack joyride like game called blitz breakout": views/blitz.js,
+  // the side-on flight game; BETA while it's being designed, no board yet)
+  {id: 'blitz', name: 'Blitz Breakout', title: 'Blitz Breakout', art: 'img/games/blitz-cover-v1.webp', book: 'img/games/blitz-book-v1.webp', disc: 'img/games/blitz-disc-v1.webp', beta: true},
   {id: 'keep', name: 'Keepfall', title: 'Keepfall', art: 'img/games/keepfall-cover-v2.webp', book: 'img/games/keepfall-book-v2.webp', disc: 'img/games/keepfall-disc-v2.webp'},
   // (the Media Room, Nov 24 2026, Evan: "Create a new disc on the Home Screen for the media room": every video in the app,
   // the press conferences and the Happy Meals, in views/media.js; it replaced League › Media. Last on the shelf, so a swipe
@@ -52,9 +55,9 @@ export const GAMES = [
 ];
 // The games that go on with no day's final, countdown or board (Keepfall, Gridiron Dynasty): a printed back on their
 // case, never IN PROGRESS.
-const LASTING = ['keep', 'dynasty', 'media'];
+const LASTING = ['keep', 'dynasty', 'media', 'blitz'];
 // Bottom controls stay inside the existing case footprint. Preserve other profiles' shelf.
-const caseControls = g => g.id !== 'dynasty' && g.id !== 'media' && data.isOwner();
+const caseControls = g => g.id !== 'dynasty' && g.id !== 'media' && g.id !== 'blitz' && data.isOwner();
 // The room under the shelf a case flip button needs (it sits 8px under the case and is 28px tall).
 const CASE_CONTROL_ROOM = 22;
 const byId = id => GAMES.find(g => g.id === id);
@@ -295,7 +298,11 @@ function dynastyState() {
 function mediaState() {
   return {kind: ui.lsGet('gg-media-seen') === '1' ? 'started' : 'new', go: 'Watch'};
 }
-const STATE = {media: mediaState, puzzles: puzzlesState, '17-0': seventeenState, drill: drillState, kick: kickState, return: returnState, keep: keepState, dynasty: dynastyState};
+// Blitz Breakout: no board yet (each profile's best stays on the phone, core/blitz.js); its case is NEW until first played.
+function blitzState() {
+  return {kind: ui.lsGet('gg-blitz-seen') === '1' ? 'started' : 'new'};
+}
+const STATE = {blitz: blitzState, media: mediaState, puzzles: puzzlesState, '17-0': seventeenState, drill: drillState, kick: kickState, return: returnState, keep: keepState, dynasty: dynastyState};
 
 // ============================================================================ The cases
 // The list is a shelf of game cases (the owner's ask, Oct 2026, after a console's shelf of box art): you swipe along
@@ -303,7 +310,7 @@ const STATE = {media: mediaState, puzzles: puzzlesState, '17-0': seventeenState,
 // band across its top and the game's cover under it (the owner's art). Played today, a case turns round:
 // its back is the leaderboard. Tap the back and it comes up close, Today's and the Season's to switch between.
 // ACCENT: each game's colour on its back (the tag, the switch), out of its cover.
-const ACCENT = {puzzles: '#B5452F', '17-0': '#A0721F', drill: '#D23B2F', kick: '#C9A227', return: '#A31F34', keep: '#AEB9BD', dynasty: '#3FA9F5', media: '#E3342F'};
+const ACCENT = {puzzles: '#B5452F', '17-0': '#A0721F', drill: '#D23B2F', kick: '#C9A227', return: '#A31F34', keep: '#AEB9BD', dynasty: '#3FA9F5', media: '#E3342F', blitz: '#2457D6'};
 // The band: the name in the middle, a BETA tag at its left end for a game still being worked on, a tag or the close
 // button at its right.
 /** Whether a game is still just released (its fresh day not yet come). */
@@ -403,16 +410,19 @@ function dynastyBackHTML(g, up = false) {
     <span class="gm-keep-print gm-dy-print"><img src="img/games/dynasty-back-v2.webp" alt="Every pack, a new rivalry: three jersey cards bursting from a pack, and the Open, Collect and Compete panels" decoding="async" draggable="false"></span>${up ? GLOSS : ''}
   </div>`;
 }
-/** The Media Room's printed back: the booklet's lineup (its own art, tools/media/case-art.cjs) under the band. */
+/** The Media Room's printed back: the booklet's lineup (its own art, tools/media/case-art.cjs) under the band. Blitz
+ *  Breakout's the same way (tools/blitz/case-art.cjs). */
+const BOOK_ALT = {media: "Tonight's lineup on the Media Room: press conferences, the Happy Meal Challenge, continue watching and the draft order",
+  blitz: 'Blitz Breakout: break through the wall, fly the Cooler Jets, dodge the chains, the first-down line and the defenders, grab a ride'};
 function mediaBackHTML(g, up = false) {
   return `<div class="gm-face gm-back gm-keep-back gm-dy-back${up ? ' gm-z-back' : ''}">${bandHTML('', g)}
-    <span class="gm-keep-print gm-dy-print"><img src="${g.book}" alt="Tonight's lineup on the Media Room: press conferences, the Happy Meal Challenge, continue watching and the draft order" decoding="async" draggable="false"></span>${up ? GLOSS : ''}
+    <span class="gm-keep-print gm-dy-print"><img src="${g.book}" alt="${esc(BOOK_ALT[g.id] || '')}" decoding="async" draggable="false"></span>${up ? GLOSS : ''}
   </div>`;
 }
 /** Keepfall has a printed back in every play state, never a league scoreboard (Gridiron Dynasty its own). */
 function keepBackHTML(g, up = false) {
   if (g.id === 'dynasty') return dynastyBackHTML(g, up);
-  if (g.id === 'media') return mediaBackHTML(g, up);
+  if (g.id === 'media' || g.id === 'blitz') return mediaBackHTML(g, up);
   return `<div class="gm-face gm-back gm-keep-back${up ? ' gm-z-back' : ''}">${bandHTML()}
     <span class="gm-keep-print">
       <span class="gm-keep-hero"><img src="${g.book}" alt="" decoding="async" draggable="false">

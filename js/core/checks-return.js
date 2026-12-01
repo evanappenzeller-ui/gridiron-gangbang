@@ -490,10 +490,11 @@ export async function returnChecks(check) {
     const who = ['evan', 'mitch', null];
     const open = who.every(w => gameFor('return', w) === 'return');
     const lists = who.map(w => gamesFor(w).map(g => g.id).join());
-    const all = lists.every(l => l.split(',').filter(g => !['keep', 'dynasty'].includes(g)).join() === 'puzzles,17-0,drill,kick,return'); // (the lasting games aside)
+    const all = lists.every(l => l.split(',').filter(g => !['keep', 'dynasty', 'media', 'blitz'].includes(g)).join() === 'puzzles,17-0,drill,kick,return'); // (the lasting games aside)
     const host = document.createElement('div');
     host.innerHTML = listHTML();
-    const tagged = [...host.querySelectorAll('.gm-slot:not([data-gm-clone])')].filter(sl => sl.querySelector('.gm-front .gm-beta')).map(sl => sl.dataset.gmSlot).join();
+    // (Blitz Breakout wears BETA while it's designed, Dec 1 2026; Return Man never does)
+    const tagged = [...host.querySelectorAll('.gm-slot:not([data-gm-clone])')].filter(sl => sl.querySelector('.gm-front .gm-beta:not(.gm-new)') && sl.dataset.gmSlot !== 'blitz').map(sl => sl.dataset.gmSlot).join();
     const game = GAMES.find(g => g.id === 'return');
     const beta = !tagged && !game.beta && !host.querySelector('[data-gm="return"] .gm-beta');
     const art = game.art === 'img/games/return-man-cover.webp' && [...host.querySelectorAll('[data-gm="return"] .gm-front img')].every(img => img.getAttribute('src') === game.art);
