@@ -501,7 +501,8 @@ function bind(s) {
     if (s.mode !== 'play') {
       // off play, a key held from the run, and any auto-repeat, is swallowed: it never presses Resume or Run it back
       if (e.type === 'keyup') { if (s.swallow.delete(e.code)) e.preventDefault(); }
-      else if (e.repeat || s.swallow.has(e.code)) e.preventDefault();
+      // (but the leaderboard's list scrolls with a held ↑ or Space: only a key still down from the run is swallowed there)
+      else if (s.swallow.has(e.code) || (e.repeat && !(s.mode === 'board' && e.target.closest && e.target.closest('[data-bb-rows]')))) e.preventDefault();
       return;
     }
     if (e.target && e.target.closest && e.target.closest('button') && e.code === 'Space') e.target.blur();

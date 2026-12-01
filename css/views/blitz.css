@@ -23,9 +23,9 @@ html.is-blitz #tabbar { opacity: 0; visibility: hidden; pointer-events: none; }
 .bb-icon svg { width: 22px; height: 22px; }
 .bb-icon:active { background: rgba(255,255,255,.2); }
 .bb-icon[hidden] { display: none; }
-/* (the score gives way, never the buttons: a long run's yards and best clip before Pause or the speaker leave the screen) */
-.bb-score { display: flex; align-items: baseline; gap: 5px; min-width: 0; overflow: hidden; white-space: nowrap; pointer-events: none; text-shadow: 0 2px 8px rgba(0,0,0,.6); }
-@media (max-width: 380px) { .bb-score .bb-best { display: none; } }
+/* (the score gives way, never the buttons: on a long run or a narrow phone, BEST and then YDS drop out whole, wrapped onto
+   a second line the box doesn't show, so Pause and the speaker stay on screen and no number is cut through) */
+.bb-score { display: flex; flex-wrap: wrap; align-content: flex-start; align-items: baseline; column-gap: 5px; height: 34px; min-width: 0; overflow: hidden; white-space: nowrap; pointer-events: none; text-shadow: 0 2px 8px rgba(0,0,0,.6); }
 .bb-score b { font-size: 34px; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: .01em; }
 .bb-score small { font: 800 14px/1 "Barlow Condensed", "Arial Narrow", sans-serif; color: #FFD23F; letter-spacing: .08em; }
 .bb-best { margin-left: 6px; font-size: 12px; color: rgba(255,255,255,.65); letter-spacing: .08em; }

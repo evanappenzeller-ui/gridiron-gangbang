@@ -9,6 +9,7 @@
 // THE RULE (CLAUDE.md): the boards read daily.LB.raw, the board as this phone may see it (everyone: members, app users,
 // guests), never LB.all; a profile key is shown by realm-active.js visitWho (a guest's only from a guest's doc).
 // Exports: F, entryOf(v), autoPost(), boardState(), boardRows(n, list), seasonRows(list, today), myPlace(n, list).
+import * as data from './data.js';
 import * as daily from './daily.js';
 import * as B from './blitz.js';
 import {visitWho} from './realm-active.js';
@@ -21,18 +22,15 @@ export function entryOf(v) {
   if (!v || typeof v !== 'object' || !Number.isInteger(v.y) || v.y < 0 || v.y > MAX_YD) return null;
   return {y: v.y, c: Number.isInteger(v.c) && v.c >= 0 ? v.c : 0, t: Number(v.t) || 0};
 }
-// A guest's profile key, from their name (realm-active.js profileKey's)
-const guestKey = name => 'g_' + Array.from(String(name).trim().toLowerCase()).map(c => c.codePointAt(0).toString(16)).join('_');
-// Every profile on the board: key -> {key, who, days: {n: the best entry across its docs}}. A guest's runs under an
-// earlier name (a guest who renamed: their key is their name's) count under the doc's name now, so they're one row.
+// Every profile on the board: key -> {key, who, days: {n: the best entry across its docs}}. (A guest who renames moves
+// their runs to the new name on their phone and clears the old one off their doc: renamed(), below.)
 function profiles(list) {
   const m = new Map();
   list.forEach(doc => {
     const all = doc && doc[F];
     if (!all || typeof all !== 'object') return;
-    Object.keys(all).forEach(raw => {
-      const key = raw.startsWith('g_') && doc.g && String(doc.nick || '').trim() ? guestKey(doc.nick) : raw;
-      const days = all[raw], who = days && typeof days === 'object' ? visitWho(key, doc) : null;
+    Object.keys(all).forEach(key => {
+      const days = all[key], who = days && typeof days === 'object' ? visitWho(key, doc) : null;
       if (!who) return;
       let p = m.get(key);
       if (!p) m.set(key, p = {key, who, days: {}});
@@ -113,6 +111,26 @@ export async function autoPost() {
     return true;
   } catch (_) { return false; } finally { posting = false; }
 }
+// A guest who renames (the Your player sheet: one guest's name for another, nothing between, so it's the same person; a
+// guest key is the name's): their record on this phone moves to the new name (core/blitz.js moveRecord), the old name's
+// runs come off their doc, and the new name posts. Any other change of who the phone is moves nothing: one person's runs
+// never go under another's name.
+let lastKey = '';
+function renamed(was, now) {
+  if (!B.moveRecord(was, now)) return;
+  const LB = daily.LB, mine = LB.uid ? (LB.all || docs()).find(p => p.id === LB.uid) : null;
+  if (LB.merge && mine && mine[F] && mine[F][was]) LB.merge({[F]: {[was]: null}}).catch(() => {});
+  autoPost();
+}
+try {
+  lastKey = B.profileKey();
+  data.subscribe(type => {
+    if (type !== 'me') return;
+    const was = lastKey, now = B.profileKey();
+    lastKey = now;
+    if (was !== now && was.startsWith('g_') && now.startsWith('g_')) renamed(was, now);
+  });
+} catch (_) {}
 try {
   daily.subscribe(type => { if (type === 'lb') autoPost(); });
   addEventListener('online', () => autoPost());

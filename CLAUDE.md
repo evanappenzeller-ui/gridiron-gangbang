@@ -27,14 +27,16 @@ with Break out (a gesture), is suspended on pause and while hidden, and closed w
 A review (each finding checked by a second agent) fixed: a phone whose own row daily.js `HIDDEN` takes off the board
 (a duplicate phone) looked for its doc in `LB.raw`, never found it and posted again after every snapshot: `autoPost` finds
 its own doc in `LB.all` (reading your own doc to decide a write isn't a scoreboard read) and never sends a day it has sent;
-a guest who renames keeps one row (their old name's runs count under the doc's name); the board's list takes the keyboard
-(Safari); the HUD's score gives way so Pause and the speaker stay on screen on a long run at 320 px (BEST hides under 380
-px); the board card is sized by its container, not 100svh, so a turned phone (the portrait lock) shows the list; the
+a guest who renames keeps one row: going straight from one guest name to another (the Your player sheet) moves their
+record on the phone to the new name (`core/blitz.js` `moveRecord`), clears the old name off their doc (`bb1.<old>: null`) and
+posts (folding by the doc's name was tried and dropped: on a shared phone it gave one guest's runs to another); the board's
+list takes the keyboard (Safari), a held ↑ or Space scrolling it; the HUD's score gives way so Pause and the speaker stay
+on screen (BEST, then YDS, wrap whole onto a line the box doesn't show, never cut through a number); the board card is sized by its container, not 100svh, so a turned phone (the portrait lock) shows the list; the
 title's how-to hides under 600 px tall so the card clears him behind the wall; the sound suspends whenever the app hides
 (the title and card too) and while it's off, and wakes from iOS's 'interrupted'.
-Verify `node tools/blitz/check-blitz.cjs` (now also: a stand-in board with a member, an app user, a guest who renamed and
-no one's row, Today and Season, the post under Mason's key once and not for a worse run, a hidden phone posting once, his
-place, a turned phone's board, the HUD's buttons on a long run at 320 px, the title clear of him, the speaker, every
+Verify `node tools/blitz/check-blitz.cjs` (now also: a stand-in board with a member, an app user, a guest and no one's
+row, a guest renaming, Today and Season, the post under Mason's key once and not for a worse run, a hidden phone posting once, his
+place, a turned phone's board, the HUD's buttons and whole numbers on a long run at 320 and 390 px, the title clear of him, the speaker, every
 effect, suspend on pause; the clock set to Dec 3 2026), and the home, case-flip, launch, swipe-back and media-room checks.
 
 ## Blitz Breakout: a side-on flight game, first design (December 1, 2026)

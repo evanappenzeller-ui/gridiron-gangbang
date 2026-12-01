@@ -10,7 +10,8 @@
 // edge at s.x. 12 units are a yard.
 // Exports: H, FLOOR, CEIL, YD, SCENES, SCENE_TOP, sceneScale(sc), sceneWidth(sc), zoneAt(x), VEHICLES, newRun(seed, vw),
 // step(s, dt, held), yards(s),
-// playerBody(s), segDist, FIRE_V, BALL, START, dayNumber(t), profileKey(), storageKey(p), load(p), bank(run, p, at).
+// playerBody(s), segDist, FIRE_V, BALL, START, dayNumber(t), profileKey(), storageKey(p), load(p), bank(run, p, at),
+// moveRecord(from, to).
 import {profileKey as selectedProfileKey} from './realm-active.js';
 
 export const H = 400, CEIL = 18, FLOOR = 372, YD = 12;
@@ -389,6 +390,23 @@ export function load(profile = profileKey()) {
   let v = null;
   try { v = JSON.parse(localStorage.getItem(storageKey(profile)) || 'null'); } catch (_) { v = null; }
   return {best: whole(v && v.best), coins: whole(v && v.coins), runs: whole(v && v.runs), coinsBest: whole(v && v.coinsBest), days: cleanDays(v && v.days)};
+}
+/** Moves one profile's record onto another's (a guest who renamed: core/blitz-board.js), adding the two: bests the
+ *  higher, coins and runs added, each day's best the longer (its runs added); the old record goes. Returns whether
+ *  there was one to move (and it moved). */
+export function moveRecord(from, to) {
+  try {
+    if (!from || from === to || localStorage.getItem(storageKey(from)) == null) return false;
+    const a = load(from), b = load(to), days = Object.assign({}, b.days);
+    Object.keys(a.days).forEach(n => {
+      const x = a.days[n], y = days[n];
+      days[n] = !y ? x : Object.assign({}, x.y > y.y ? x : y, {r: x.r + y.r});
+    });
+    const next = {best: Math.max(a.best, b.best), coins: a.coins + b.coins, runs: a.runs + b.runs, coinsBest: Math.max(a.coinsBest, b.coinsBest), days: cleanDays(days)};
+    localStorage.setItem(storageKey(to), JSON.stringify(next));
+    localStorage.removeItem(storageKey(from));
+    return true;
+  } catch (_) { return false; }
 }
 /** Banks a finished run (its day's best too); returns {rec, newBest, dayBest, saved}. A storage failure changes nothing
  *  (newBest and dayBest are still reported). */

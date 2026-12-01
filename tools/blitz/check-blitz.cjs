@@ -11,12 +11,13 @@
 //   NEW BEST) and banks the best, the coins and the day's best for that profile only;
 //   the leaderboard (on a stand-in board): Today and the Season from the title and the card, everyone on it (a member,
 //   an app user, a guest; a row that's no one's hidden), the run posted once under Mason's own profile key (not again for
-//   a worse run; a phone whose row the board hides posts once, not after every snapshot), a renamed guest is one row, his
+//   a worse run; a phone whose row the board hides posts once, not after every snapshot), a guest who renames moves their
+//   runs to the new name (one row, the old one cleared off their doc), his
 //   place by the button, Escape and Back, a turned phone's board (the portrait lock) with room for its list; sound: the audio starts with Break out, every effect plays,
 //   the speaker turns it off and on (kept on the phone), a pause suspends it;
 //   Escape and hiding the page pause; a refresh keeps a paused run; no stuck keys or fingers; lasers always fit;
 //   Run it back starts over; the layout holds at 320 x 568 and in landscape (the title card clears him; Pause and the
-//   speaker stay on screen on a long run); no errors.
+//   speaker stay on screen on a long run, no number cut through); no errors.
 // Usage: node tools/blitz/check-blitz.cjs [--shots=<directory>]
 const fs = require('node:fs'), path = require('node:path'), http = require('node:http'), assert = require('node:assert/strict');
 const root = path.resolve(__dirname, '../..');
@@ -65,9 +66,9 @@ const real = e => !/ERR_FAILED|net::/.test(e); // (off-site requests are blocked
   // (waitForFunction needs a plain value, not a promise: the game's state through a hook put on the page once it's up)
   const hook = p => p.evaluate(async () => { const m = await import('/js/views/blitz.js'); window.__bbS = () => [...m.__dev.states.values()][0]; });
   const until = (p, body, timeout = 4000) => p.waitForFunction(`(() => { const s = window.__bbS && window.__bbS(); return !!s && !!(${body}); })()`, null, {timeout, polling: 16});
-  // A stand-in board (Firebase is off here): Evan (today 900, yesterday 2,500), an app user, a guest who renamed (Zed's
-  // runs under his old name Zee count as Zed's), a row that's no one's, and `more` made-up guests; posts land on uid's doc.
-  const standIn = (p, uid, more = 0) => p.evaluate(async ([uid, more]) => {
+  // A stand-in board (Firebase is off here): Evan (today 900, yesterday 2,500), an app user, a guest, a row that's no
+  // one's, and `more` made-up guests; posts land on uid's doc (extra: more docs).
+  const standIn = (p, uid, more = 0, extra = []) => p.evaluate(async ([uid, more, extra]) => {
     const daily = await import('/js/core/daily.js'), B = await import('/js/core/blitz.js'), n = B.dayNumber(), t = Date.now() - 36e5;
     const hex = w => Array.from(w).map(c => c.codePointAt(0).toString(16)).join('_');
     window.__posts = [];
@@ -75,9 +76,10 @@ const real = e => !/ERR_FAILED|net::/.test(e); // (off-site requests are blocked
     daily.LB.all = daily.LB.raw = [
       {id: 'doc-evan', nick: 'Evan', bb1: {m_evan: {[n]: {y: 900, c: 41, t}, [n - 1]: {y: 2500, c: 90, t: t - 864e5}}}},
       {id: 'doc-rs', nick: 'Ryan S', bb1: {'u_ryan-stewart': {[n]: {y: 450, c: 12, t}}}},
-      {id: 'doc-zed', nick: 'Zed', g: true, bb1: {['g_' + hex('zed')]: {[n]: {y: 300, c: 5, t}}, ['g_' + hex('zee')]: {[n]: {y: 120, c: 2, t: t - 1}, [n - 1]: {y: 200, c: 3, t: t - 864e5}}}},
+      {id: 'doc-zed', nick: 'Zed', g: true, bb1: {['g_' + hex('zed')]: {[n]: {y: 300, c: 5, t}}}},
       {id: 'doc-x', nick: 'Nobody', bb1: {m_nobody: {[n]: {y: 99999, c: 0, t}}, visitor: {[n]: {y: 88888, c: 0, t}}}},
-      ...Array.from({length: more}, (_, i) => ({id: 'doc-g' + i, nick: 'Guest ' + i, g: true, bb1: {['g_' + hex('guest ' + i)]: {[n]: {y: 50 + i, c: 1, t}}}}))
+      ...Array.from({length: more}, (_, i) => ({id: 'doc-g' + i, nick: 'Guest ' + i, g: true, bb1: {['g_' + hex('guest ' + i)]: {[n]: {y: 50 + i, c: 1, t}}}})),
+      ...extra.map(d => JSON.parse(JSON.stringify(d).split('@N').join(String(n))))
     ];
     // a post lands on the phone's own doc (deep, as Firestore's merge), and the board says so
     daily.LB.merge = async body => {
@@ -89,7 +91,7 @@ const real = e => !/ERR_FAILED|net::/.test(e); // (off-site requests are blocked
       daily.__dev.emit('lb', {why: 'snapshot'});
     };
     daily.__dev.emit('lb', {why: 'snapshot'});
-  }, [uid, more]);
+  }, [uid, more, extra]);
   try {
     // ---- the case, for everyone
     for (const me of ['evan', 'mason', 'ryan-dow', null]) {
@@ -160,7 +162,7 @@ const real = e => !/ERR_FAILED|net::/.test(e); // (off-site requests are blocked
     assert.equal(n, 3, 'the clock is on Dec 3');
     assert.match(season[0], /^1st, Evan: 2,500 yards\. 2 days played$/, `the season's best first (${JSON.stringify(season)})`);
     assert.equal(await p.$eval('[data-bb-tab="season"]', el => el.getAttribute('aria-selected')), 'true', 'the arrow keys switch tabs');
-    assert.ok(season.length === 3 && season.includes('3rd, Zed, guest: 300 yards. 2 days played'), `a guest who renamed is one row, his old name's days his (${JSON.stringify(season)})`);
+    assert.ok(season.length === 3 && season.includes('3rd, Zed, guest: 300 yards. 1 day played'), `the season: three people (${JSON.stringify(season)})`);
     assert.equal(await p.$eval('[data-bb-rows]', el => el.getAttribute('tabindex')), '0', 'the list can take the keyboard (to scroll it)');
     await shot(p, '01-board-season');
     await p.keyboard.press('Escape');
@@ -385,7 +387,7 @@ const real = e => !/ERR_FAILED|net::/.test(e); // (off-site requests are blocked
     await c.close();
 
     // ---- small and sideways
-    for (const [w, h, n] of [[320, 568, 'small'], [844, 390, 'landscape'], [1280, 800, 'desktop']]) {
+    for (const [w, h, n] of [[320, 568, 'small'], [390, 844, 'phone'], [844, 390, 'landscape'], [1280, 800, 'desktop']]) {
       const {c, p, errors} = await phone('evan', {w, h});
       await boot(p, '#/puzzles/blitz');
       await p.waitForSelector('.v-blitz .bb-title-card', {timeout: 20000});
@@ -406,6 +408,12 @@ const real = e => !/ERR_FAILED|net::/.test(e); // (off-site requests are blocked
       const icons = await p.$$eval('.bb-hud .bb-icon:not([hidden])', els => els.map(e => { const r = e.getBoundingClientRect(); return [e.getAttribute('aria-label'), Math.round(r.left), Math.round(r.right)]; }).concat([['W', 0, innerWidth]]));
       const W = icons.pop()[2];
       assert.ok(icons.length === 2 && icons.every(([, l, r]) => l >= 0 && r <= W), `${n}: the speaker and Pause stay on screen (${JSON.stringify(icons)})`);
+      // and no number is cut through: each piece of the score shows whole, or drops out whole
+      for (const best of ['BEST 4,567', 'BEST 23,456']) {
+        await st(p, (s, best) => { s.el.querySelector('[data-bb-best]').textContent = best; }, best);
+        const cut = await p.evaluate(() => { const box = document.querySelector('.bb-score').getBoundingClientRect(); return [...document.querySelectorAll('.bb-score > *')].map(e => { const r = e.getBoundingClientRect(); return {t: e.textContent, whole: r.right <= box.right + 0.5, gone: r.top >= box.bottom - 0.5}; }).filter(x => !x.whole && !x.gone); });
+        assert.deepEqual(cut, [], `${n}: ${best}: no piece of the score cut through`);
+      }
       assert.deepEqual(errors, [], `${n}: no errors`);
       await c.close();
     }
@@ -445,6 +453,34 @@ const real = e => !/ERR_FAILED|net::/.test(e); // (off-site requests are blocked
       await shot(q, `22-turned-${w}x${h}-board`);
       assert.deepEqual(errs.filter(real), [], `${w} x ${h} turned: no errors`);
       await ctx.close();
+    }
+    // a guest who renames: their runs move to the new name on the phone, the old name's come off their doc, one row
+    {
+      const {c, p, errors} = await phone(null, {guest: 'Zee'});
+      await c.clock.install({time: new Date(2026, 11, 3, 12)}); await c.clock.resume();
+      await boot(p, '#/puzzles/blitz');
+      await p.waitForSelector('.v-blitz .bb-title-card', {timeout: 20000});
+      await p.waitForFunction(async () => (await import('/js/core/daily.js')).LB.off === true, null, {timeout: 15000, polling: 100});
+      const hex = w => Array.from(w).map(ch => ch.codePointAt(0).toString(16)).join('_'), zee = 'g_' + hex('zee'), zed = 'g_' + hex('zed');
+      await p.evaluate(([zee]) => localStorage.setItem(`gg-blitz:${zee}:v1`, JSON.stringify({best: 500, coins: 30, runs: 4, coinsBest: 12, days: {3: {y: 500, c: 12, t: Date.now() - 6e4, r: 4}, 2: {y: 220, c: 4, t: Date.now() - 864e5, r: 2}}})), [zee]);
+      await standIn(p, 'doc-zee', 0, [{id: 'doc-zee', nick: 'Zee', g: true, total: 0, bb1: {[zee]: {'@N': {y: 500, c: 12, t: 1}, 2: {y: 220, c: 4, t: 1}}}}]);
+      // (the Zed on the stand-in board is someone else: this guest takes another name)
+      await p.evaluate(async () => { const daily = await import('/js/core/daily.js'); daily.LB.raw = daily.LB.all = daily.LB.raw.filter(d => d.id !== 'doc-zed'); });
+      await p.evaluate(async () => (await import('/js/core/data.js')).setGuest('Zeb'));
+      const zeb = 'g_' + hex('zeb');
+      await p.waitForFunction(([zeb]) => window.__posts.some(b => b.bb1 && b.bb1[zeb]), [zeb], {timeout: 4000});
+      const after = await p.evaluate(async ([zee, zeb]) => {
+        const BB = await import('/js/core/blitz-board.js');
+        return {old: localStorage.getItem(`gg-blitz:${zee}:v1`), rec: JSON.parse(localStorage.getItem(`gg-blitz:${zeb}:v1`)),
+          cleared: window.__posts.some(b => b.bb1 && b.bb1[zee] === null), posted: window.__posts.find(b => b.bb1 && b.bb1[zeb]).bb1[zeb],
+          season: BB.seasonRows().map(r => `${r.name}:${r.y}:${r.played}:${r.me}`)};
+      }, [zee, zeb]);
+      assert.ok(after.old === null && after.rec.best === 500 && after.rec.runs === 4 && after.rec.days[3].y === 500, `the record moved to the new name (${JSON.stringify(after)})`);
+      assert.ok(after.cleared && after.posted[3].y === 500 && after.posted[2].y === 220, `the old name's runs came off the doc, the new name's went up (${JSON.stringify(after)})`);
+      assert.ok(after.season.includes('Zeb:500:2:true') && !after.season.some(x => /^ze[e]?:/i.test(x)), `one row, the new name, his (${JSON.stringify(after.season)})`);
+      void zed;
+      assert.deepEqual(errors, [], 'guest rename: no errors');
+      await c.close();
     }
     // a phone whose own row the board hides (daily.js HIDDEN: a duplicate phone) posts once, never again and again
     {
