@@ -114,36 +114,58 @@ html.rm .bb-card { animation: none; }
 @media (max-height: 600px) { .bb-title-card .bb-how { display: none; } }
 @media (max-height: 520px) {
   .bb-cardw { align-items: center; padding-bottom: 12px; }
-  .bb-over-card .bb-link { min-height: 40px; margin-bottom: 6px; }
+  .bb-over-card .bb-links { margin-bottom: 6px; } .bb-over-card .bb-link { min-height: 40px; }
   .bb-over-card .bb-stats { margin-bottom: 8px; } .bb-over-card .bb-best { margin-bottom: 8px; }
   .bb-logo span { font-size: 46px; } .bb-logo b { font-size: 32px; }
   .bb-how { display: none; }
   .bb-yd b { font-size: 52px; }
 }
 
-/* ---------------------------------------------------------------- The speaker, and the way to the leaderboard */
+/* ---------------------------------------------------------------- The speaker, and the ways to the leaderboard and the shop */
 .bb-icon[data-bb-sound][aria-pressed="false"] { color: rgba(255,255,255,.6); }
+.bb-links { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0 0; }
+.bb-over-card .bb-links { margin: 0 0 10px; }
 .bb-link {
-  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; margin: 10px 0 0; padding: 0 12px;
-  border: 0; border-radius: 12px; cursor: pointer; background: rgba(255,210,63,.1); color: #FFD23F;
-  font: 800 16px/1 "Barlow Condensed", "Arial Narrow", sans-serif; letter-spacing: .06em; text-transform: uppercase;
+  display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 46px; padding: 4px 10px;
+  border: 0; border-radius: 12px; cursor: pointer; background: rgba(255,210,63,.1); color: #FFD23F; text-align: left;
 }
-.bb-over-card .bb-link { margin: 0 0 10px; }
-.bb-link svg { width: 18px; height: 18px; flex: 0 0 18px; }
-.bb-link em { margin-left: auto; font-style: normal; color: #fff; letter-spacing: .03em; text-transform: none; font-size: 15px;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.bb-link.is-shop { background: rgba(127,227,255,.1); color: #7FE3FF; }
+.bb-link > svg { width: 18px; height: 18px; flex: 0 0 18px; }
+.bb-link > span { display: grid; gap: 2px; min-width: 0; }
+.bb-link b { font: 800 16px/1 "Barlow Condensed", "Arial Narrow", sans-serif; letter-spacing: .06em; text-transform: uppercase; }
+.bb-link em { font-style: normal; color: #fff; font-size: 12px; line-height: 1.15; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.bb-link em:empty { display: none; }
 .bb-link:active { background: rgba(255,210,63,.2); }
-.bb-link:focus-visible, .bb-tab:focus-visible { outline: 3px solid #7FE3FF; outline-offset: 2px; }
+.bb-link:focus-visible, .bb-tab:focus-visible, .bb-buy:focus-visible, .bb-hs:focus-visible { outline: 3px solid #7FE3FF; outline-offset: 2px; }
+/* the go button with the Head Start switch beside it (while one's held) */
+.bb-gorow { display: flex; gap: 8px; }
+.bb-gorow .bb-btn { flex: 1; }
+.bb-hs {
+  flex: 0 0 auto; display: inline-flex; align-items: center; gap: 4px; min-height: 50px; min-width: 60px; padding: 0 10px;
+  border: 2px dashed rgba(255,255,255,.3); border-radius: 14px; cursor: pointer; background: rgba(255,255,255,.04); color: rgba(255,255,255,.6);
+  font: 800 17px/1 "Barlow Condensed", "Arial Narrow", sans-serif;
+}
+.bb-hs svg { width: 22px; height: 22px; opacity: .55; }
+.bb-hs.is-on { border: 2px solid #FFD23F; background: rgba(255,210,63,.16); color: #FFD23F; }
+.bb-hs.is-on svg { opacity: 1; }
+.bb-row .bb-hs { flex: 0 0 auto; }
+.bb-row .bb-btn.is-icon { flex: 0 0 50px; padding: 0; }
+.bb-row .bb-btn.is-icon span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+/* the HUD's Second Wind, while one's ready */
+.bb-windb { flex: 0 0 auto; width: 26px; height: 26px; filter: drop-shadow(0 2px 4px rgba(0,0,0,.5)); }
+.bb-windb[hidden] { display: none; }
+.bb-windb svg { width: 100%; height: 100%; }
 
 /* ---------------------------------------------------------------- The leaderboard */
 /* (sized by the layout, not the viewport: the app's portrait lock turns a sideways phone, so 100svh would be its short side) */
-.bb[data-mode="board"] .bb-cardw { align-items: center; grid-template-rows: minmax(0, 1fr); background: rgba(7,10,20,.66); padding-top: calc(var(--sa-t) + 60px); }
-.bb[data-mode="board"] .bb-score, .bb[data-mode="board"] .bb-coins { visibility: hidden; }
+.bb[data-mode="board"] .bb-cardw, .bb[data-mode="shop"] .bb-cardw { align-items: center; grid-template-rows: minmax(0, 1fr); background: rgba(7,10,20,.66); padding-top: calc(var(--sa-t) + 60px); }
+.bb[data-mode="board"] .bb-score, .bb[data-mode="board"] .bb-coins, .bb[data-mode="shop"] .bb-score, .bb[data-mode="shop"] .bb-coins { visibility: hidden; }
 .bb-board-card { display: flex; flex-direction: column; max-height: 100%; min-height: 0; text-align: left; }
 .bb-board-h { display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 10px; font-size: 30px; }
 .bb-board-h svg { width: 24px; height: 24px; color: #FFD23F; }
 .bb-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin: 0 0 10px; border-radius: 12px; background: rgba(255,255,255,.07); }
 .bb-tab {
+  display: grid; place-items: center; text-align: center; /* (the global button reset starts its text at the left) */
   min-height: 40px; border: 0; border-radius: 9px; cursor: pointer; background: transparent; color: rgba(255,255,255,.72);
   font: 800 17px/1 "Barlow Condensed", "Arial Narrow", sans-serif; letter-spacing: .08em; text-transform: uppercase;
 }
@@ -165,3 +187,34 @@ html.rm .bb-card { animation: none; }
 .bb-r-v b { font: 800 22px/1 "Barlow Condensed", "Arial Narrow", sans-serif; font-variant-numeric: tabular-nums; }
 .bb-r-v small { font: 800 11px/1 "Barlow Condensed", "Arial Narrow", sans-serif; color: #FFD23F; letter-spacing: .08em; }
 .bb-note { margin: 18px 4px; text-align: center; font-size: 14px; line-height: 1.4; color: rgba(255,255,255,.72); }
+
+/* ---------------------------------------------------------------- The shop */
+.bb-shop-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.bb-shop-top .bb-board-h { margin: 0; }
+.bb-shop-top .bb-board-h svg { color: #7FE3FF; }
+.bb-wallet { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px 6px 8px; border-radius: 20px; background: rgba(255,210,63,.14); }
+.bb-wallet b { font: 800 22px/1 "Barlow Condensed", "Arial Narrow", sans-serif; color: #FFD23F; font-variant-numeric: tabular-nums; }
+.bb-tabs.is-3 { grid-template-columns: repeat(3, 1fr); }
+.bb-tabs.is-3 .bb-tab { font-size: 15px; letter-spacing: .05em; }
+.bb-items { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.bb-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px; background: rgba(255,255,255,.05); }
+.bb-sw { flex: 0 0 38px; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 10px; background: rgba(255,255,255,.07); }
+.bb-sw svg { width: 32px; height: 32px; }
+.bb-item-nm { flex: 1 1 auto; min-width: 0; display: grid; gap: 2px; }
+.bb-item-nm b { font-size: 15px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bb-item-nm small { font-size: 12px; color: rgba(255,255,255,.65); line-height: 1.25; }
+.bb-buy {
+  flex: 0 0 auto; display: inline-flex; align-items: center; gap: 5px; min-height: 40px; min-width: 76px; padding: 0 12px; justify-content: center;
+  border: 0; border-radius: 12px; cursor: pointer; background: linear-gradient(180deg, #FFDF5E, #F2B51E); color: #0A0F20;
+  box-shadow: 0 3px 0 #A9780A; font: 800 17px/1 "Barlow Condensed", "Arial Narrow", sans-serif; font-variant-numeric: tabular-nums;
+}
+.bb-buy .bb-coin { width: 15px; height: 15px; }
+.bb-buy:active { transform: translateY(2px); box-shadow: 0 1px 0 #A9780A; }
+.bb-buy[disabled] { cursor: default; background: rgba(255,255,255,.1); color: rgba(255,255,255,.55); box-shadow: none; transform: none; }
+.bb-buy[disabled] .bb-coin { filter: grayscale(1); opacity: .7; }
+.bb-buy.is-wear { background: rgba(127,227,255,.18); color: #7FE3FF; box-shadow: none; text-transform: uppercase; letter-spacing: .06em; }
+.bb-tag { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 4px; min-width: 76px; justify-content: center; padding: 0 10px; min-height: 40px;
+  border-radius: 12px; color: rgba(255,255,255,.6); font: 800 16px/1 "Barlow Condensed", "Arial Narrow", sans-serif; letter-spacing: .06em; text-transform: uppercase; }
+.bb-tag.is-on { color: #6BE08F; background: rgba(107,224,143,.12); }
+.bb-tag svg { width: 16px; height: 16px; }
+.bb-note.is-small { margin: 10px 4px 0; font-size: 12px; text-align: left; }

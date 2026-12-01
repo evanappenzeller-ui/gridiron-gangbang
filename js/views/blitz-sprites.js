@@ -5,8 +5,12 @@
 // would make the buggy half a phone's screen wide), with the sheet's own size changes undone: rows drawn smaller carry
 // their own `helmet` (the buggy's), frames drawn bigger their own `s` (the truck's). Until a sheet has loaded (or if
 // it can't), ready() is false and the view draws its own.
+// Uniforms (the shop's, core/blitz-shop.js SUITS): setSuit(suit) recolours every sheet's red (his jersey, helmet and
+// stripes, his rides' red) to the suit's hue, once per sheet and suit (kept), and draw() uses it; skin, the jetpack, the
+// flame and the whites never change. setSuit(null) or Home Red draws the sheets as they are.
 // Exports: SHEETS, load(name), loadAll(), ready(name), anim(name, a), frameAt(name, a, t, {fps, loop}),
-// draw(ctx, name, a, i, x, y, k, {rot, alpha, flip, pivot}), scaleOf('runner', height), fitScale(name, a, ref, width).
+// draw(ctx, name, a, i, x, y, k, {rot, alpha, flip, pivot}), scaleOf('runner', height), fitScale(name, a, ref, width),
+// setSuit(suit), warm(), suitImage(name).
 export const SHEETS = ['runner', 'eagle', 'buggy', 'truck'];
 const S = {};
 // each sheet's version (a changed atlas gets a new one): the runner's v2 adds his flight frames, holding the jetpack's
@@ -74,7 +78,51 @@ export function draw(ctx, name, a, i, x, y, k, {rot = 0, alpha = 1, flip = false
   if (rot) { ctx.translate(0, -pivot); ctx.rotate(rot); ctx.translate(0, pivot); }
   const kk = k / (f.s || 1);
   ctx.scale(flip ? -kk : kk, kk);
-  ctx.drawImage(S[name].img, f.x, f.y, f.w, f.h, -f.ax, -f.ay, f.w, f.h);
+  ctx.drawImage(suitImage(name) || S[name].img, f.x, f.y, f.w, f.h, -f.ax, -f.ay, f.w, f.h);
   ctx.restore();
   return true;
+}
+
+// ---------------------------------------------------------------- uniforms
+let SUIT = null;
+/** Puts a uniform on (a SUITS entry with h, s, l), or takes it off (null, or Home Red). A sheet is recoloured the first
+ *  time it's drawn in it, or ahead with suitImage/warm (the view does them one at a time, between runs). */
+export function setSuit(suit) { SUIT = suit && suit.h != null ? suit : null; }
+/** Recolours the loaded sheets for the uniform on, if they aren't yet. */
+export function warm() { SHEETS.forEach(suitImage); }
+// his red, by hue (either side of 0), saturation and lightness: the jersey (#C2202C), helmet, stripes and their shading,
+// never skin (hue about 24), the jetpack's yellow, the flame's orange, white or grey
+const isRed = (h, sat, l) => (h >= 345 || h <= 12) && sat > 0.4 && l > 0.1 && l < 0.82;
+function recolour(img, suit) {
+  const c = document.createElement('canvas');
+  c.width = img.naturalWidth || img.width; c.height = img.naturalHeight || img.height;
+  const g = c.getContext('2d', {willReadFrequently: true});
+  g.drawImage(img, 0, 0);
+  let px;
+  try { px = g.getImageData(0, 0, c.width, c.height); } catch (_) { return null; }
+  const d = px.data, H = suit.h / 360;
+  for (let i = 0; i < d.length; i += 4) {
+    if (d[i + 3] < 8) continue;
+    const r = d[i] / 255, gg = d[i + 1] / 255, b = d[i + 2] / 255;
+    const mx = Math.max(r, gg, b), mn = Math.min(r, gg, b), l = (mx + mn) / 2, dd = mx - mn;
+    if (dd < 0.08 || mx !== r) continue; // (grey or not red-led: nothing to do)
+    const sat = l > 0.5 ? dd / (2 - mx - mn) : dd / (mx + mn);
+    let h = ((gg - b) / dd) % 6; h *= 60; if (h < 0) h += 360;
+    if (!isRed(h, sat, l)) continue;
+    const S2 = Math.min(1, sat * suit.s), L2 = Math.max(0, Math.min(0.95, l * suit.l));
+    // HSL to RGB
+    const q = L2 < 0.5 ? L2 * (1 + S2) : L2 + S2 - L2 * S2, p = 2 * L2 - q;
+    const ch = t => { t = (t + 1) % 1; return t < 1 / 6 ? p + (q - p) * 6 * t : t < 1 / 2 ? q : t < 2 / 3 ? p + (q - p) * (2 / 3 - t) * 6 : p; };
+    d[i] = ch(H + 1 / 3) * 255; d[i + 1] = ch(H) * 255; d[i + 2] = ch(H - 1 / 3) * 255;
+  }
+  g.putImageData(px, 0, 0);
+  return c;
+}
+/** The sheet in the uniform on (made the first time it's asked for, then kept), or null (none on, or not loaded). */
+export function suitImage(name) {
+  const s = S[name];
+  if (!SUIT || !s || !s.ok) return null;
+  s.suits = s.suits || {};
+  if (!(SUIT.id in s.suits)) s.suits[SUIT.id] = recolour(s.img, SUIT);
+  return s.suits[SUIT.id];
 }

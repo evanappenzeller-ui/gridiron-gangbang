@@ -1,5 +1,29 @@
 # Gridiron Gangbang: rules for working on this app
 
+## Blitz Breakout: a shop (December 1, 2026)
+
+Evan: "Add a shop." Everyone. The coins a run banks are spent in the game's own shop, per profile on the phone like the rest of
+the record (`gg-blitz:<profile key>:v1` gains `shop: {own, suit, flame, mag, head, wind, useHead}`, `core/blitz.js` `cleanShop`;
+nothing is posted, no new board field). `core/blitz-shop.js` holds the catalog and the transactions (`buy`, `equip`, `useItem`,
+`setUseHead`, `runOptions`); a purchase or change counts only once it's saved (storage that refuses it takes no coins).
+Gear: the Coin Magnet (400, 1,000, 2,200 for levels 1-3: coins within 70, 105, 145 units fly to him; coins only, never yards),
+Head Start (150 each: the run rockets him `ITEMS.head.yards` 300 yards out of the tunnel at `BOOST_V` 820, untouchable (through
+the chains; no footballs, first-down lines or crates meanwhile; coins in his way count), then "Your turn", 1.6 s safe and 1.5 s
+before anything's fired; one used a run, its switch by Break out on
+the title and the card, `useHead`) and Second Wind (300 each: the first hit on foot in a run is taken off him (a gold ring, up he
+goes, 2 s safe), used up then and there; a ride's wreck still comes first). Uniforms (250-1,500): his red #7 in another colour
+(`SUITS`; `views/blitz-sprites.js` `recolour` turns the sheets' reds, his rides' too, into the suit's hue once a sheet is loaded,
+one sheet every 40 ms, kept per suit). Jet flames (300-2,000, `FLAMES`): with one on, his flight shows the glide frame with the flame
+drawn at its nozzle (`views/blitz-art.js` `drawJetFlame`, `flameCols`; Rainbow turns), the exhaust's sparks in its colours.
+The screen: a Shop button beside Leaderboard (the coins to spend under it) on the title and the run's card opens the shop card
+(Gear · Uniforms · Jet flames, a tablist with arrow keys; Buy with the price, greyed with how many more are needed; Wear/Use
+and ON for what's yours; Escape or Back). The HUD shows a Second Wind ready. Sounds `buy`, `boost`, `wind`. A renamed guest's
+shop moves with their record (`moveRecord`: owned things joined, counts added, the levels' best). The leaderboard is unchanged: a
+run with a Head Start or a Second Wind posts like any other. Verify `node tools/blitz/check-blitz.cjs` (the shop: buying, the purse,
+what can't be afforded, storage that refuses, wearing, the recolour's pixels, the switch, a Head Start to 300 yards used up, the
+magnet pulling in a coin behind him, the bought flame, a Second Wind taking one hit, a moved record, 320 x 568) and
+`node tools/blitz/check-fair.cjs` (runs without gear are as before).
+
 ## Blitz Breakout: in the air he holds the jetpack (December 1, 2026)
 
 Evan: "The player looks like he's running mid air when he flies. Make it look like he's holding onto/controlling the
@@ -144,8 +168,8 @@ run); a fly key held through a pause is swallowed, never stuck on after Resume o
 (`s.swallow`); every finger counts (`s.ptrs`); gateways draw in their own pass (no pop-in at the edge); the defenders'
 numbers read the right way (retired with the defenders); the jetpack's exhaust is flame and smoke, the landing keeps the pack on
 (`landpack`). Each profile's best, banked coins, runs and
-its best run of each day stay on the phone (`gg-blitz:<profile key>:v1`, `core/blitz.js` `load`/`bank`; the coins are for
-a later shop); the day bests go on the leaderboard (below). The case (same day, Evan sent a picture of a Blitz Breakout case, cover, back, disc and a pamphlet: "Game case. Do
+its best run of each day stay on the phone (`gg-blitz:<profile key>:v1`, `core/blitz.js` `load`/`bank`; the coins are
+spent in the shop, top of this file); the day bests go on the leaderboard (below). The case (same day, Evan sent a picture of a Blitz Breakout case, cover, back, disc and a pamphlet: "Game case. Do
 not import that pamphlet. Create your own"): `tools/blitz/case_crop.py` cuts his cover, back cover and disc out of the
 picture (kept as `tools/blitz/src/case-source.png`), un-warping the photo's lean: `blitz-cover-v2.webp` (808 x 1040; the
 shelf shows its middle, the whole title), `blitz-back-v1.webp` (the printed back, `g.back`: fitted to the slot's width,
@@ -156,7 +180,7 @@ the arcade insert card three judges chose from three designs, with their fixes: 
 gold with its lightning, a finger held on the screen, Evan's runner (his flight frame, cut out) climbing out of the wall
 he broke with his flame carried on, coins, and DODGE! over the chains, the first-down line and the tacklers (v3 since the
 footballs: FIREBALLS, below). The first design's v1 pictures stay for old caches.
-Not yet: a shop. Verify `node tools/blitz/check-blitz.cjs`
+The shop came the same day (top of this file). Verify `node tools/blitz/check-blitz.cjs`
 (optional `--shots=<dir>`: the case for four profiles, up close every picture loaded (cover, back, booklet, disc), the title, the charge and the wall, fly/fall/land poses, Space,
 coins, every place in order (each panorama loaded and announced), a gateway and a mirrored join, hazards over the
 brightest sunsets, each ride's move and wreck (with its hit circles drawn), the first-down line, a flaming football's warning and flight, the hit and

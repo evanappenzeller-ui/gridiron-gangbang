@@ -18,7 +18,12 @@
 //   Escape and hiding the page pause; a refresh keeps a paused run; no stuck keys or fingers; lasers always fit;
 //   a held finger never selects text (nothing selectable, the stage's touches cancelled, a long press flies him);
 //   Run it back starts over; the layout holds at 320 x 568 and in landscape (the title card clears him; Pause and the
-//   speaker stay on screen on a long run, no number cut through); no errors.
+//   speaker stay on screen on a long run, no number cut through);
+//   the shop: gear, a uniform and a flame bought with the coins (the purse follows, what can't be afforded waits, storage
+//   that refuses a purchase takes nothing), put on and off, his sheets recoloured; a Head Start (switched off and on by
+//   Break out) carries him 300 yards untouched and is used up, the magnet pulls a coin in, the bought flame burns, a Second
+//   Wind takes one hit and is used up; a renamed guest's shop moves with their record; at 320 x 568 it fits and scrolls;
+//   no errors.
 // Usage: node tools/blitz/check-blitz.cjs [--shots=<directory>]
 const fs = require('node:fs'), path = require('node:path'), http = require('node:http'), assert = require('node:assert/strict');
 const root = path.resolve(__dirname, '../..');
@@ -557,6 +562,149 @@ const real = e => !/ERR_FAILED|net::/.test(e); // (off-site requests are blocked
       });
       assert.equal(n, 1, `a hidden phone posts once (${n} posts)`);
       assert.deepEqual(errors, [], 'hidden phone: no errors');
+      await c.close();
+    }
+    // ---- the shop (Dec 1 2026, Evan: "Add a shop"): what a profile's banked coins buy, kept on the phone with its record
+    {
+      const {c, p, errors} = await phone('mason');
+      await c.addInitScript(() => { if (!localStorage.getItem('gg-blitz:m_mason:v1')) localStorage.setItem('gg-blitz:m_mason:v1', JSON.stringify({best: 500, coins: 3000, runs: 3, coinsBest: 20, days: {}})); });
+      await boot(p, '#/puzzles/blitz');
+      await p.waitForSelector('.v-blitz .bb-title-card', {timeout: 20000});
+      await hook(p);
+      assert.match(await p.$eval('[data-bb-shop]', el => el.textContent), /3,000 coins/, 'the title shows the coins to spend');
+      assert.equal(await p.$('.bb-title-card [data-bb-hs]'), null, 'no Head Start switch without one');
+      await p.click('[data-bb-shop]');
+      await p.waitForSelector('.bb-shop-card');
+      const rec = () => p.evaluate(() => JSON.parse(localStorage.getItem('gg-blitz:m_mason:v1')));
+      const purse = () => p.$eval('[data-bb-purse]', el => el.textContent.replace(/\D/g, ''));
+      // the tabs' words sit in the middle (the global button reset starts them at the left)
+      const tabs = await p.$$eval('.bb-shop-card .bb-tab', els => els.map(e => { const r = e.getBoundingClientRect(), g = document.createRange(); g.selectNodeContents(e); const t = g.getBoundingClientRect(); return Math.abs((t.left + t.right) / 2 - (r.left + r.right) / 2); }));
+      assert.ok(tabs.length === 3 && tabs.every(d => d < 3), `the tabs' words are centred (${tabs})`);
+      // gear: a Head Start, a Second Wind, the magnet's first level
+      for (const what of ['head', 'wind', 'magnet']) await p.click(`[data-bb-buy="${what}"]`);
+      let r = await rec();
+      assert.ok(r.coins === 2150 && r.shop.head === 1 && r.shop.wind === 1 && r.shop.mag === 1 && r.best === 500 && r.runs === 3, `gear bought, coins spent (${JSON.stringify(r)})`);
+      assert.equal(await purse(), '2150', 'the purse follows');
+      // storage that refuses a purchase changes nothing, coins included
+      await p.evaluate(() => { window.__set = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (/^gg-blitz:/.test(k)) throw new Error('full'); return window.__set.call(this, k, v); }; });
+      await p.click('[data-bb-buy="head"]');
+      await p.evaluate(() => { Storage.prototype.setItem = window.__set; });
+      r = await rec();
+      assert.ok(r.coins === 2150 && r.shop.head === 1, `a purchase the phone can't save takes nothing (${JSON.stringify(r)})`);
+      assert.equal(await purse(), '2150');
+      // a uniform and a flame: bought is put on; the old ones stay theirs to put back on
+      await p.click('[data-bb-stab="suits"]');
+      await p.click('[data-bb-buy="suit:royal"]');
+      await p.click('[data-bb-stab="flames"]');
+      await p.click('[data-bb-buy="flame:blue"]');
+      await p.click('[data-bb-stab="gear"]');
+      await p.click('[data-bb-buy="magnet"]');
+      r = await rec();
+      assert.ok(r.coins === 600 && r.shop.suit === 'royal' && r.shop.flame === 'blue' && r.shop.mag === 2 && r.shop.own.includes('suit:royal') && r.shop.own.includes('flame:blue'), `a uniform, a flame and the magnet's second level (${JSON.stringify(r)})`);
+      assert.ok(await p.$eval('[data-bb-item="magnet"] .bb-buy', el => el.disabled && /2,200/.test(el.textContent)), "the magnet's top level waits for 2,200 coins");
+      await p.click('[data-bb-stab="suits"]');
+      assert.ok(await p.$eval('[data-bb-item="suit:gold"] .bb-buy', el => el.disabled), 'Gold Rush waits for 1,500 coins');
+      await p.click('[data-bb-equip="suit:home"]');
+      assert.equal((await rec()).shop.suit, 'home', 'Home Red back on');
+      await p.click('[data-bb-equip="suit:royal"]');
+      assert.equal((await rec()).shop.suit, 'royal', 'and Royal Blue again');
+      await shot(p, '30-shop-suits');
+      // his sheets in the uniform: the jersey's red turned blue, the pack's yellow kept
+      const tint = await p.evaluate(async () => {
+        const SP = await import('/js/views/blitz-sprites.js');
+        await SP.loadAll();
+        const img = SP.suitImage('runner'); if (!img) return null;
+        const d = img.getContext('2d').getImageData(0, 0, img.width, img.height).data;
+        let red = 0, blue = 0;
+        for (let i = 0; i < d.length; i += 4) { if (d[i + 3] < 200) continue; const [R, G, Bl] = [d[i], d[i + 1], d[i + 2]]; if (R > 140 && G < 70 && Bl < 70) red++; if (Bl > 140 && R < 90 && Bl > G + 40) blue++; }
+        return {red, blue};
+      });
+      assert.ok(tint && tint.blue > 2000 && tint.red < tint.blue / 20, `the runner's red is blue (${JSON.stringify(tint)})`);
+      await p.click('[data-bb-shop-done]');
+      await p.waitForSelector('.bb-title-card');
+      // the Head Start switch by Break out: off and on again (kept)
+      await p.click('[data-bb-hs]');
+      assert.equal((await rec()).shop.useHead, false, 'the Head Start can be saved for later');
+      await p.click('[data-bb-hs]');
+      assert.equal((await rec()).shop.useHead, true);
+      // a run: the Head Start carries him 300 yards, untouchable, with nothing fired at him; it's used up
+      await st(p, s => { s.touch = false; });
+      await p.click('[data-bb-play]');
+      await until(p, 's.run && s.run.boostTo > 0', 6000);
+      const boost = await st(p, s => ({inv: s.run.p.inv, mag: s.run.magR, wind: s.run.wind, hint: s.hintOn, badge: !s.el.querySelector('[data-bb-wind]').hidden}));
+      assert.ok(boost.inv > 0 && boost.mag === 105 && boost.wind === 1 && !boost.hint && boost.badge, `the Head Start's on, the magnet and Second Wind ready (${JSON.stringify(boost)})`);
+      assert.equal((await rec()).shop.head, 0, 'the Head Start is used up');
+      await shot(p, '31-head-start');
+      await until(p, 's.run.boostTo === 0', 15000);
+      const after = await st(p, s => ({yd: Math.floor(s.run.dist / 12), phase: s.run.phase, balls: s.run.ents.filter(e => e.k === 'ball').length}));
+      assert.ok(after.yd >= 300 && after.phase === 'run' && !after.balls, `300 yards on, his turn (${JSON.stringify(after)})`);
+      // the magnet: a coin behind him and over his head (one he'd never reach on foot) flies to him
+      const pulled = await st(p, async s => {
+        const B = await import('/js/core/blitz.js'), r = s.run;
+        r.ents = r.ents.filter(e => e.k !== 'coin'); r.nextAt = r.nextTok = 1e12; r.defT = 1e9;
+        const coin = {k: 'coin', x: r.x + B.playerX(r.vw) - 40, y: r.p.y - 22 * B.SIZE - 45};
+        r.ents.push(coin); const c0 = r.coins;
+        await new Promise(res => setTimeout(res, 700));
+        return {got: r.coins - c0, dead: !!coin.dead};
+      });
+      assert.ok(pulled.got === 1 && pulled.dead, `the magnet pulls a coin in (${JSON.stringify(pulled)})`);
+      // his flame in the bought colour while he flies (drawn over the sheet's: the glide frame)
+      await p.mouse.move(200, 500); await p.mouse.down(); await p.waitForTimeout(400);
+      const flame = await st(p, s => ({drawn: s.flameDrawn, pose: s.pose, id: s.flame.id}));
+      assert.ok(flame.drawn && flame.pose === 'glide' && flame.id === 'blue', `the blue flame burns (${JSON.stringify(flame)})`);
+      await shot(p, '32-blue-flame');
+      await p.mouse.up();
+      // a Second Wind takes a hit for him once (used up on the phone), then he's out as ever
+      const chain = async () => st(p, async s => { const B = await import('/js/core/blitz.js'), r = s.run; r.p.inv = 0; r.ents.push({k: 'zap', x: r.x + B.playerX(r.vw), y: r.p.y - 30, len: 200, ang: Math.PI / 2, spin: 0, t0: r.t}); });
+      await chain();
+      await until(p, 's.run.winds === 1', 3000);
+      const saved = await st(p, s => ({phase: s.run.phase, wind: s.run.wind, inv: s.run.p.inv, badge: !s.el.querySelector('[data-bb-wind]').hidden, banner: s.el.querySelector('[data-bb-banner]') && s.el.querySelector('[data-bb-banner]').textContent}));
+      assert.ok(saved.phase === 'run' && saved.wind === 0 && saved.inv > 1 && !saved.badge, `a Second Wind saves him (${JSON.stringify(saved)})`);
+      assert.equal((await rec()).shop.wind, 0, 'the Second Wind is used up');
+      await st(p, s => { s.run.ents = s.run.ents.filter(e => e.k !== 'zap'); });
+      await p.waitForTimeout(100);
+      await chain();
+      await p.waitForSelector('.bb-over-card', {timeout: 8000});
+      r = await rec();
+      assert.ok(r.runs === 4 && r.shop.mag === 2 && r.shop.suit === 'royal' && !r.shop.head && !r.shop.wind && r.coins >= 601, `the run banked, the shop kept (${JSON.stringify(r)})`);
+      assert.equal(await p.$('.bb-over-card [data-bb-hs]'), null, 'no Head Start left to switch');
+      assert.equal(await p.evaluate(() => localStorage.getItem('gg-blitz:m_evan:v1')), null, "nothing on Evan's record");
+      // the shop from the run's card, and Escape back
+      await p.click('.bb-over-card [data-bb-shop]');
+      await p.waitForSelector('.bb-shop-card');
+      await p.keyboard.press('Escape');
+      await p.waitForSelector('.bb-over-card');
+      // a renamed guest's shop goes with their record (core/blitz.js moveRecord)
+      const moved = await p.evaluate(async () => {
+        const B = await import('/js/core/blitz.js');
+        B.save({...B.load('g_a'), coins: 5, shop: {own: ['suit:royal', 'flame:gold'], suit: 'royal', flame: 'gold', mag: 1, head: 2, wind: 0, useHead: true}}, 'g_a');
+        B.save({...B.load('g_b'), coins: 7, shop: {own: ['suit:teal'], suit: 'teal', flame: 'classic', mag: 2, head: 1, wind: 3, useHead: false}}, 'g_b');
+        B.moveRecord('g_a', 'g_b');
+        return B.load('g_b');
+      });
+      assert.ok(moved.coins === 12 && moved.shop.own.length === 3 && moved.shop.suit === 'teal' && moved.shop.flame === 'gold' && moved.shop.mag === 2 && moved.shop.head === 3 && moved.shop.wind === 3, `a moved record keeps both shops (${JSON.stringify(moved)})`);
+      assert.deepEqual(errors, [], 'shop: no errors');
+      await c.close();
+    }
+    // the shop on a small phone: its list scrolls, Back on screen
+    {
+      const {c, p, errors} = await phone('evan', {w: 320, h: 568});
+      await c.addInitScript(() => localStorage.setItem('gg-blitz:m_evan:v1', JSON.stringify({best: 500, coins: 400, runs: 3, days: {}, shop: {own: [], suit: 'home', flame: 'classic', mag: 0, head: 2, wind: 1, useHead: true}})));
+      await boot(p, '#/puzzles/blitz');
+      await p.waitForSelector('.v-blitz .bb-title-card', {timeout: 20000});
+      await hook(p);
+      const clear = await st(p, s => ({card: s.el.querySelector('.bb-title-card').getBoundingClientRect().bottom, head: s.oy + (372 - 36 * 1.62 * 0.95) * s.sc, chip: !!s.el.querySelector('.bb-title-card [data-bb-hs]')}));
+      assert.ok(clear.chip && clear.card <= clear.head, `320 x 568 with a Head Start held: the title card clears him (${JSON.stringify(clear)})`);
+      await p.click('[data-bb-shop]');
+      await p.waitForSelector('.bb-shop-card');
+      await p.click('[data-bb-stab="suits"]');
+      const box = await p.evaluate(() => { const r = e => document.querySelector(e).getBoundingClientRect(), L = document.querySelector('[data-bb-shoprows]');
+        return {back: r('[data-bb-shop-done]').bottom, H: innerHeight, card: [r('.bb-shop-card').left, r('.bb-shop-card').right], W: innerWidth, scrolls: L.scrollHeight > L.clientHeight + 10, sx: document.scrollingElement.scrollWidth}; });
+      assert.ok(box.back <= box.H && box.card[0] >= 0 && box.card[1] <= box.W && box.scrolls && box.sx <= box.W, `320 x 568: the shop fits, its list scrolls (${JSON.stringify(box)})`);
+      await shot(p, '33-shop-small');
+      // the game over card at 320 with a Head Start held: Leave keeps its place
+      await p.click('[data-bb-shop-done]');
+      assert.deepEqual(errors, [], 'small shop: no errors');
       await c.close();
     }
     console.log('Blitz Breakout: all checks passed');

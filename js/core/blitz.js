@@ -9,7 +9,7 @@
 // World units: y down, the band 0..H (ceiling CEIL, the floor FLOOR under his feet); x along the run, the camera's left
 // edge at s.x. 12 units are a yard.
 // Exports: H, FLOOR, CEIL, YD, SCENES, SCENE_TOP, sceneScale(sc), sceneWidth(sc), zoneAt(x), VEHICLES, newRun(seed, vw),
-// step(s, dt, held), yards(s),
+// step(s, dt, held), yards(s), BOOST_V,
 // playerBody(s), segDist, G, THRUST, VMAX_UP, VMAX_DN, speedAt(dist), fireSpeed(dist), BALL, START, dayNumber(t), profileKey(), storageKey(p), load(p), bank(run, p, at),
 // moveRecord(from, to).
 import {profileKey as selectedProfileKey} from './realm-active.js';
@@ -97,13 +97,19 @@ export const speedAt = dist => 120 + 200 * (1 - Math.exp(-dist / 36000));
 export const fireSpeed = dist => 200 + 260 * (1 - Math.exp(-dist / 30000));
 const diffOf = dist => Math.min(1, dist / 30000);
 
-/** A new run. vw: the visible width in world units (the view sets s.vw as the screen changes). */
-export function newRun(seed = (Date.now() ^ (Math.random() * 1e9)) >>> 0, vw = 260) {
+// The shop's gear on a run (core/blitz-shop.js runOptions): opts.magnet, the Coin Magnet's reach (coins inside it fly to
+// him); opts.head, a Head Start's yards (out of the tunnel he rockets ahead at BOOST_V, untouchable, nothing fired at him,
+// no crate; then a moment's blinking safety as he takes over); opts.wind, a Second Wind (the first hit on foot is shrugged
+// off: up he goes with two seconds' safety). With none of them a run is as it always was.
+export const BOOST_V = 820;
+/** A new run. vw: the visible width in world units (the view sets s.vw as the screen changes); opts: the shop's gear. */
+export function newRun(seed = (Date.now() ^ (Math.random() * 1e9)) >>> 0, vw = 260, opts = {}) {
   const s = {
     seed, rng: rngOf(seed), vw, t: 0, phase: 'intro', pt: 0, x: 0, dist: 0, speed: 0,
     p: {y: FLOOR, vy: 0, ground: true, land: 0, thrust: false, inv: 0, ix: STANCE_X, spin: 0, ang: 0, air: 0, bounce: 0, held: false},
     veh: null, ents: [], ev: [], coins: 0, nextAt: 0, nextTok: 0, defT: 0, laserUntil: 0, why: '', zone: 0,
-    wallX: 0, vehicles: 0, crashes: 0
+    wallX: 0, vehicles: 0, crashes: 0,
+    magR: Math.max(0, +opts.magnet || 0), headYd: Math.max(0, +opts.head || 0), wind: opts.wind ? 1 : 0, winds: 0, boostTo: 0
   };
   s.wallX = playerX(vw) + 22;
   s.nextAt = 760;            // a clear run out of the tunnel first
@@ -220,7 +226,7 @@ function fireball(s, delay = 0) {
 }
 function clock(s) {
   const d = diffOf(s.dist);
-  if (s.t < s.laserUntil) return;
+  if (s.boostTo || s.t < s.laserUntil) return; // (nothing's fired at him while a Head Start carries him)
   s.defT -= 1;
   if (s.defT > 0) return;
   // the first-down line now and then, otherwise flaming footballs (one, two or three in a row as it gets on)
@@ -241,6 +247,12 @@ function hit(s, why) {
     s.ev.push({k: 'crash', kind: s.veh.kind, x: s.x + playerX(s.vw), y: s.p.y});
     s.veh = null; s.crashes++;
     s.p.inv = 1.5; s.p.vy = -430; s.p.ground = false; s.p.held = true; // (a fresh press after the bail)
+    return;
+  }
+  if (s.wind > 0) { // a Second Wind: he shrugs it off and climbs away, safe for a moment
+    s.wind--; s.winds++;
+    s.p.inv = 2; s.p.vy = -380; s.p.ground = false; s.p.held = true;
+    s.ev.push({k: 'wind', why, x: s.x + playerX(s.vw), y: s.p.y});
     return;
   }
   s.phase = 'down'; s.pt = 0; s.why = why;
@@ -303,6 +315,18 @@ function collide(s) {
   }
 }
 function moveEnts(s, dt) {
+  if (s.magR && s.phase === 'run') {
+    // the Coin Magnet: a coin inside its reach is caught by it and flies to him (faster than he runs), till he has it
+    const hx = s.x + playerX(s.vw), hy = s.p.y - 22 * SIZE, R2 = s.magR * s.magR;
+    for (const e of s.ents) {
+      if (e.k !== 'coin' || e.dead) continue;
+      const dx = hx - e.x, dy = hy - e.y, d2 = dx * dx + dy * dy;
+      if (!e.pull && d2 > R2) continue;
+      e.pull = true;
+      const d = Math.sqrt(d2) || 1, v = Math.min(d, (s.speed + 560) * dt);
+      e.x += dx / d * v; e.y += dy / d * v;
+    }
+  }
   for (const e of s.ents) {
     if (e.k !== 'ball' || e.dead) continue;
     const age = s.t - e.t0;
@@ -331,19 +355,32 @@ export function step(s, dt, held) {
     // he charges out of his stance and lowers his shoulder into the wall; the run starts as it gives
     const u = Math.min(1, s.pt / INTRO);
     s.p.ix = STANCE_X + (playerX(s.vw) - STANCE_X) * u * u;
-    if (s.pt >= INTRO) { s.phase = 'run'; s.pt = 0; s.speed = speedAt(0); s.ev.push({k: 'smash', x: s.wallX}); }
+    if (s.pt >= INTRO) {
+      s.phase = 'run'; s.pt = 0; s.speed = speedAt(0); s.ev.push({k: 'smash', x: s.wallX});
+      if (s.headYd) { s.boostTo = s.headYd * YD; s.ev.push({k: 'boost'}); }
+    }
     return s;
   }
   if (s.phase === 'run') {
-    s.speed = speedAt(s.dist) * ((s.veh && VEH[s.veh.kind].speed) || 1);
-    s.x += s.speed * dt; s.dist += s.speed * dt;
-    if (s.veh) s.veh.t += dt;
-    movePlayer(s, dt, held);
+    if (s.boostTo) {
+      // a Head Start: he rockets out at BOOST_V, held mid-band, untouchable; then he takes over
+      s.speed = BOOST_V;
+      s.x += s.speed * dt; s.dist += s.speed * dt;
+      const p = s.p;
+      p.y += (H * 0.5 - p.y) * Math.min(1, dt * 3); p.vy = 0; p.ground = false; p.thrust = true; p.held = true;
+      p.air += dt; p.inv = Math.max(p.inv, 0.4); p.land = 0;
+      if (s.dist >= s.boostTo) { s.boostTo = 0; p.inv = 1.6; s.laserUntil = s.t + 1.5; s.ev.push({k: 'boostEnd'}); }
+    } else {
+      s.speed = speedAt(s.dist) * ((s.veh && VEH[s.veh.kind].speed) || 1);
+      s.x += s.speed * dt; s.dist += s.speed * dt;
+      if (s.veh) s.veh.t += dt;
+      movePlayer(s, dt, held);
+    }
     // a new place once he's crossed into it
     const z = zoneAt(s.x + playerX(s.vw)).n;
     if (z !== s.zone) { s.zone = z; s.ev.push({k: 'zone', n: z, sc: zoneAt(s.x + playerX(s.vw)).sc}); }
     if (s.x + s.vw >= s.nextAt && s.t >= s.laserUntil - 0.6) chunk(s);
-    if (!s.veh && s.dist >= s.nextTok) crate(s);
+    if (!s.veh && !s.boostTo && s.dist >= s.nextTok) crate(s);
     s.tick = (s.tick || 0) + dt;
     if (s.tick >= 1) { s.tick -= 1; clock(s); }
     moveEnts(s, dt);
@@ -379,8 +416,11 @@ export function dayNumber(t = new Date()) {
 }
 
 // ---------------------------------------------------------------- Each profile's record (this phone)
-// gg-blitz:<profile key>:v1 = {best (yards), coins (banked), runs, coinsBest, days: {n: {y (the day's best yards), c (that
-// run's coins), t (when it was run), r (runs that day)}}}: the last KEEP_DAYS days, for the leaderboard to post.
+// gg-blitz:<profile key>:v1 = {best (yards), coins (banked: what the shop spends), runs, coinsBest, days: {n: {y (the
+// day's best yards), c (that run's coins), t (when it was run), r (runs that day)}}: the last KEEP_DAYS days, for the
+// leaderboard to post, shop: {own (['suit:<id>', 'flame:<id>'] bought), suit, flame (what he wears: 'home', 'classic'
+// when nothing's picked), mag (the Coin Magnet's level, 0-3), head, wind (Head Starts and Second Winds held), useHead
+// (a Head Start goes on the next run)}} (core/blitz-shop.js sells them).
 export const profileKey = () => selectedProfileKey() || 'visitor';
 export const storageKey = (profile = profileKey()) => `gg-blitz:${profile}:v1`;
 const KEEP_DAYS = 60, MAX_YD = 999999;
@@ -394,11 +434,25 @@ function cleanDays(v) {
   });
   return out;
 }
-/** {best (yards), coins (banked), runs, coinsBest, days} for this profile on this phone. */
+const ITEM_MAX = 99;
+function cleanShop(v) {
+  const o = v && typeof v === 'object' ? v : {};
+  const own = [...new Set((Array.isArray(o.own) ? o.own : []).filter(x => typeof x === 'string' && /^(suit|flame):[a-z]{2,16}$/.test(x)))];
+  const id = (x, d) => (typeof x === 'string' && /^[a-z]{2,16}$/.test(x) ? x : d);
+  return {own, suit: id(o.suit, 'home'), flame: id(o.flame, 'classic'), mag: whole(o.mag, 3), head: whole(o.head, ITEM_MAX),
+    wind: whole(o.wind, ITEM_MAX), useHead: o.useHead !== false};
+}
+/** {best (yards), coins (banked), runs, coinsBest, days, shop} for this profile on this phone. */
 export function load(profile = profileKey()) {
   let v = null;
   try { v = JSON.parse(localStorage.getItem(storageKey(profile)) || 'null'); } catch (_) { v = null; }
-  return {best: whole(v && v.best), coins: whole(v && v.coins), runs: whole(v && v.runs), coinsBest: whole(v && v.coinsBest), days: cleanDays(v && v.days)};
+  return {best: whole(v && v.best), coins: whole(v && v.coins), runs: whole(v && v.runs), coinsBest: whole(v && v.coinsBest), days: cleanDays(v && v.days),
+    shop: cleanShop(v && v.shop)};
+}
+/** Writes a profile's whole record; false when the phone can't (and then nothing changed). */
+export function save(rec, profile = profileKey()) {
+  const next = {best: whole(rec.best, MAX_YD), coins: whole(rec.coins), runs: whole(rec.runs), coinsBest: whole(rec.coinsBest), days: cleanDays(rec.days), shop: cleanShop(rec.shop)};
+  try { localStorage.setItem(storageKey(profile), JSON.stringify(next)); return true; } catch (_) { return false; }
 }
 /** Moves one profile's record onto another's (a guest who renamed: core/blitz-board.js), adding the two: bests the
  *  higher, coins and runs added, each day's best the longer (its runs added); the old record goes. Returns whether
@@ -411,7 +465,12 @@ export function moveRecord(from, to) {
       const x = a.days[n], y = days[n];
       days[n] = !y ? x : Object.assign({}, x.y > y.y ? x : y, {r: x.r + y.r});
     });
-    const next = {best: Math.max(a.best, b.best), coins: a.coins + b.coins, runs: a.runs + b.runs, coinsBest: Math.max(a.coinsBest, b.coinsBest), days: cleanDays(days)};
+    // (the shop's too: everything either bought, what the new name wears unless it wears nothing yet, the better magnet,
+    // the items held added)
+    const sa = a.shop, sb = b.shop;
+    const shop = {own: [...new Set(sb.own.concat(sa.own))], suit: sb.suit !== 'home' ? sb.suit : sa.suit, flame: sb.flame !== 'classic' ? sb.flame : sa.flame,
+      mag: Math.max(sa.mag, sb.mag), head: Math.min(ITEM_MAX, sa.head + sb.head), wind: Math.min(ITEM_MAX, sa.wind + sb.wind), useHead: sb.useHead};
+    const next = {best: Math.max(a.best, b.best), coins: a.coins + b.coins, runs: a.runs + b.runs, coinsBest: Math.max(a.coinsBest, b.coinsBest), days: cleanDays(days), shop};
     localStorage.setItem(storageKey(to), JSON.stringify(next));
     localStorage.removeItem(storageKey(from));
     return true;
@@ -423,7 +482,7 @@ export function bank(run, profile = profileKey(), at = new Date()) {
   const rec = load(profile), yd = Math.min(MAX_YD, yards(run)), newBest = yd > rec.best, n = dayNumber(at);
   const day = rec.days[n], dayBest = !day || yd > day.y;
   const days = Object.assign({}, rec.days, {[n]: dayBest ? {y: yd, c: run.coins, t: at.getTime(), r: (day ? day.r : 0) + 1} : {...day, r: day.r + 1}});
-  const next = {best: Math.max(rec.best, yd), coins: rec.coins + run.coins, runs: rec.runs + 1, coinsBest: Math.max(rec.coinsBest, run.coins), days: cleanDays(days)};
+  const next = {best: Math.max(rec.best, yd), coins: rec.coins + run.coins, runs: rec.runs + 1, coinsBest: Math.max(rec.coinsBest, run.coins), days: cleanDays(days), shop: rec.shop};
   try { localStorage.setItem(storageKey(profile), JSON.stringify(next)); return {rec: next, newBest, dayBest, saved: true}; }
   catch (_) { return {rec, newBest, dayBest, saved: false}; }
 }

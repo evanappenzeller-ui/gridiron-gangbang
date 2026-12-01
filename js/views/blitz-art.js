@@ -200,6 +200,37 @@ function fire(ctx, t, len, r, layer, x0 = 2) {
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, rr, 0, TAU); ctx.fill();
   }
 }
+/** The jetpack's flame in a shop's colours (core/blitz-shop.js FLAMES: Dec 1 2026), out of the nozzle at (x, y), along
+ *  angle `ang` (radians; 0 points right), `len` world units long: puffs hot at the nozzle, cooler and fainter along it,
+ *  wavering. style: {c: [core, middle, edge] 'r,g,b', rainbow}. */
+export function drawJetFlame(ctx, x, y, ang, len, t, style) {
+  const n = 9, ca = Math.cos(ang), sa = Math.sin(ang);
+  const cols = flameCols(style, t);
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (let layer = 0; layer < 3; layer++) {
+    const reach = len * (1 - layer * 0.28), r0 = len * (0.34 - layer * 0.09), col = cols[2 - layer];
+    for (let i = n - 1; i >= 0; i--) {
+      const u = i / (n - 1), flick = 0.86 + 0.14 * Math.sin(t * 37 + i * 2.3 + layer);
+      const w = Math.sin(t * 19 + i * 1.4 + layer) * u * len * 0.08;
+      const px = x + ca * u * reach - sa * w, py = y + sa * u * reach + ca * w;
+      const rr = Math.max(0.5, r0 * Math.pow(1 - u, 0.7) * flick + 0.6);
+      const g = ctx.createRadialGradient(px, py, 0, px, py, rr);
+      g.addColorStop(0, `rgba(${col},${(0.95 - u * 0.6) * (layer === 2 ? 1 : 0.8)})`); g.addColorStop(1, `rgba(${col},0)`);
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(px, py, rr, 0, TAU); ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+function hsl(h, s, l) {
+  const q = l < 0.5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q, H = h / 360;
+  const ch = t => { t = (t + 1) % 1; return t < 1 / 6 ? p + (q - p) * 6 * t : t < 1 / 2 ? q : t < 2 / 3 ? p + (q - p) * (2 / 3 - t) * 6 : p; };
+  return [ch(H + 1 / 3), ch(H), ch(H - 1 / 3)].map(v => Math.round(v * 255)).join(',');
+}
+/** A flame style's colours for a moment ('r,g,b' core, middle, edge): a rainbow's turn as it burns. */
+export function flameCols(style, t) {
+  return style.rainbow ? [0, 1, 2].map(k => hsl((t * 240 + k * 50) % 360, k ? 0.95 : 0.6, k === 0 ? 0.92 : 0.6 - k * 0.08)) : style.c;
+}
 /** A flaming football (Dec 1 2026, Evan: "Replace defenders with flaming footballs"), its middle at (0, 0) in the art's
  *  units (the view scales by SIZE), flying left in a tight spiral, the fire streaming out behind it to the right. Its
  *  ball is 22 x 13 (core/blitz.js BALL: half of each); the flames are never hit. */

@@ -1,0 +1,97 @@
+// Blitz Breakout's shop (Dec 1 2026, Evan: "Add a shop"): what the coins he banks buy. Each profile's coins and what
+// it bought stay on this phone, in its own record (core/blitz.js load/save: the `shop` field); nothing is posted.
+//   Gear: the Coin Magnet (three levels: coins within its reach fly to him; coins only, never yards), Head Starts (a run
+//   that rockets him 300 yards out of the tunnel, untouchable) and Second Winds (saved once from a hit on foot),
+//   one of each used a run.
+//   Uniforms: his red #7 in another colour (his rides' red too); views/blitz-sprites.js recolours the sheets.
+//   Jet flames: the jetpack's fire in another colour (views/blitz-art.js drawJetFlame, the exhaust's sparks).
+// A purchase or a change only counts once it's saved: storage that refuses it changes nothing, coins included.
+// Exports: SUITS, FLAMES, MAGNET, ITEMS, suitOf(id), flameOf(id), priceOf(rec, what), buy(what, profile), equip(what, profile),
+// useItem(kind, profile), setUseHead(on, profile), runOptions(rec).
+import * as B from './blitz.js';
+
+// h: the hue his red becomes; s, l: how its saturation and lightness scale (Blackout drains it, Gold Rush brightens it);
+// sw: the swatch the shop shows
+export const SUITS = [
+  {id: 'home', name: 'Home Red', price: 0, sw: '#C2202C'},
+  {id: 'royal', name: 'Royal Blue', price: 250, h: 222, s: 0.9, l: 1.05, sw: '#2457D6'},
+  {id: 'forest', name: 'Forest Green', price: 250, h: 142, s: 0.75, l: 0.85, sw: '#1E8A4C'},
+  {id: 'blaze', name: 'Blaze Orange', price: 400, h: 24, s: 1.0, l: 1.12, sw: '#F07A1A'},
+  {id: 'purple', name: 'Purple Reign', price: 500, h: 272, s: 0.72, l: 0.92, sw: '#6B3FB5'},
+  {id: 'teal', name: 'Teal Wave', price: 700, h: 182, s: 0.85, l: 0.9, sw: '#11928F'},
+  {id: 'black', name: 'Blackout', price: 900, h: 220, s: 0.08, l: 0.42, sw: '#26282E'},
+  {id: 'gold', name: 'Gold Rush', price: 1500, h: 45, s: 0.95, l: 1.3, sw: '#E3B21C'}
+];
+// c: the flame's core, middle and edge ('r,g,b'); rainbow: the hue turns as it burns
+export const FLAMES = [
+  {id: 'classic', name: 'Classic', price: 0, c: ['255,246,200', '255,150,36', '255,70,24']},
+  {id: 'blue', name: 'Blue Blaze', price: 300, c: ['232,250,255', '96,186,255', '40,92,232']},
+  {id: 'toxic', name: 'Toxic Green', price: 300, c: ['242,255,214', '144,240,72', '36,168,44']},
+  {id: 'plasma', name: 'Purple Plasma', price: 600, c: ['252,232,255', '204,112,255', '122,40,224']},
+  {id: 'gold', name: 'Golden Sparks', price: 1000, c: ['255,255,232', '255,216,84', '222,150,20']},
+  {id: 'rainbow', name: 'Rainbow', price: 2000, c: ['255,255,255', '255,120,120', '120,120,255'], rainbow: true}
+];
+// the Coin Magnet: each level's price, and its reach (world units from him; 0 without one)
+export const MAGNET = {name: 'Coin Magnet', prices: [400, 1000, 2200], reach: [0, 70, 105, 145]};
+export const ITEMS = {
+  head: {name: 'Head Start', price: 150, yards: 300, line: 'Rocket 300 yards out of the tunnel, untouchable'},
+  wind: {name: 'Second Wind', price: 300, line: 'Saved once from a hit (on foot)'}
+};
+export const suitOf = id => SUITS.find(x => x.id === id) || SUITS[0];
+export const flameOf = id => FLAMES.find(x => x.id === id) || FLAMES[0];
+const owns = (rec, what) => what === 'suit:home' || what === 'flame:classic' || rec.shop.own.includes(what);
+const catalogOf = what => {
+  const [kind, id] = String(what).split(':');
+  if (kind === 'suit') { const x = SUITS.find(s => s.id === id); return x && {kind, item: x, price: x.price}; }
+  if (kind === 'flame') { const x = FLAMES.find(f => f.id === id); return x && {kind, item: x, price: x.price}; }
+  return null;
+};
+/** The price of `what` for this record: 'suit:<id>', 'flame:<id>', 'magnet' (its next level), 'head', 'wind'; null when
+ *  it can't be bought (unknown, owned, or the magnet at its top level). */
+export function priceOf(rec, what) {
+  if (what === 'magnet') return rec.shop.mag < MAGNET.prices.length ? MAGNET.prices[rec.shop.mag] : null;
+  if (what === 'head' || what === 'wind') return rec.shop[what] < 99 ? ITEMS[what].price : null;
+  const c = catalogOf(what);
+  return c && !owns(rec, what) ? c.price : null;
+}
+/** Buys `what` for a profile: {ok, rec, why ('coins', 'owned', 'unknown', 'storage')}. Coins go only if it's saved. */
+export function buy(what, profile = B.profileKey()) {
+  const rec = B.load(profile), price = priceOf(rec, what);
+  if (price == null) return {ok: false, rec, why: catalogOf(what) || what === 'magnet' || ITEMS[what] ? 'owned' : 'unknown'};
+  if (rec.coins < price) return {ok: false, rec, why: 'coins'};
+  const next = {...rec, coins: rec.coins - price, shop: {...rec.shop, own: rec.shop.own.slice()}};
+  if (what === 'magnet') next.shop.mag++;
+  else if (what === 'head' || what === 'wind') next.shop[what]++;
+  else {
+    next.shop.own.push(what);
+    const [kind, id] = what.split(':');
+    next.shop[kind] = id; // (bought is put on)
+  }
+  if (!B.save(next, profile)) return {ok: false, rec, why: 'storage'};
+  return {ok: true, rec: B.load(profile), price};
+}
+/** Puts on an owned uniform or flame: {ok, rec}. */
+export function equip(what, profile = B.profileKey()) {
+  const rec = B.load(profile), c = catalogOf(what);
+  if (!c || !owns(rec, what)) return {ok: false, rec, why: c ? 'locked' : 'unknown'};
+  const next = {...rec, shop: {...rec.shop, [c.kind]: c.item.id}};
+  if (!B.save(next, profile)) return {ok: false, rec, why: 'storage'};
+  return {ok: true, rec: B.load(profile)};
+}
+/** Uses up one Head Start or Second Wind: true when there was one and it's saved as used. */
+export function useItem(kind, profile = B.profileKey()) {
+  const rec = B.load(profile);
+  if (!ITEMS[kind] || rec.shop[kind] < 1) return false;
+  return B.save({...rec, shop: {...rec.shop, [kind]: rec.shop[kind] - 1}}, profile);
+}
+/** Whether the next run starts with a Head Start (when one's held). */
+export function setUseHead(on, profile = B.profileKey()) {
+  const rec = B.load(profile);
+  return B.save({...rec, shop: {...rec.shop, useHead: !!on}}, profile);
+}
+/** A run's options from a record (core/blitz.js newRun): the magnet's reach, a Head Start (held and switched on) and a
+ *  Second Wind (held). */
+export function runOptions(rec) {
+  const sh = rec.shop;
+  return {magnet: MAGNET.reach[sh.mag] || 0, head: sh.head > 0 && sh.useHead ? ITEMS.head.yards : 0, wind: sh.wind > 0 ? 1 : 0};
+}

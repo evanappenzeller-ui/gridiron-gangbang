@@ -10,13 +10,15 @@
 // card (yards, coins, best). Pause: the button, Escape, or leaving the screen or the app.
 // The rules are core/blitz.js; the drawing views/blitz-art.js; the sound views/blitz-sound.js (the speaker in the corner
 // turns it off). Each profile's best and coins stay on this phone (core/blitz.js load/bank); its best run of each day
-// goes on the leaderboard (core/blitz-board.js: Today and the Season, from the title's and the card's Leaderboard).
+// goes on the leaderboard (core/blitz-board.js: Today and the Season, from the title's and the card's Leaderboard), and
+// its coins buy gear, uniforms and jet flames in the shop (core/blitz-shop.js; the title's and the card's Shop).
 // Owner: BLITZ.
 import * as ui from '../core/ui.js';
 import * as data from '../core/data.js';
 import * as daily from '../core/daily.js';
 import * as B from '../core/blitz.js';
 import * as BB from '../core/blitz-board.js';
+import * as SHOP from '../core/blitz-shop.js';
 import * as A from './blitz-art.js';
 import * as SFX from './blitz-sound.js';
 import * as SC from './blitz-scenes.js';
@@ -29,6 +31,23 @@ const plural = (n, w) => `${nf(n)} ${w}${n === 1 ? '' : 's'}`;
 const SPEAKER = on => `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.5 9.2h3.8L12 5.3v13.4l-4.7-3.9H3.5z" fill="currentColor"/>`
   + (on ? `<path d="M15.6 8.6a4.8 4.8 0 0 1 0 6.8M18.2 6.1a8.4 8.4 0 0 1 0 11.8" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/>`
     : `<path d="M15.8 9.4l5 5.2m0-5.2l-5 5.2" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/>`) + `</svg>`;
+// the shop's bag, and its gear's marks (no such icons in the app's set)
+const BAG = `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 8h14l-1.2 12.2a1 1 0 0 1-1 .8H7.2a1 1 0 0 1-1-.8z" fill="currentColor"/><path d="M8.5 9V6.5a3.5 3.5 0 0 1 7 0V9" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>`;
+const GEAR_ICON = {
+  magnet: `<svg viewBox="0 0 36 36" aria-hidden="true"><path d="M9 6h6v13a3 3 0 0 0 6 0V6h6v13a9 9 0 0 1-18 0z" fill="#E23B3B"/><path d="M9 6h6v5H9zM21 6h6v5h-6z" fill="#E8EDF5"/></svg>`,
+  head: `<svg viewBox="0 0 36 36" aria-hidden="true"><path d="M18 4c6 4 8 11 6 18l-6 3-6-3c-2-7 0-14 6-18z" fill="#E8EDF5"/><circle cx="18" cy="14" r="3.2" fill="#2457D6"/><path d="M12 22l-4 5 6-1zM24 22l4 5-6-1z" fill="#E23B3B"/><path d="M15 26q3 8 3 8t3-8z" fill="#FFB21E"/></svg>`,
+  wind: `<svg viewBox="0 0 36 36" aria-hidden="true"><path d="M18 4l11 4v8c0 8-5 13-11 16C12 29 7 24 7 16V8z" fill="#2FB8A8"/><path d="M12 17l4 4 8-9" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+};
+// a jersey in a uniform's colour, his 7 on it; a flame in a style's colours
+const jerseySVG = col => `<svg viewBox="0 0 36 36" aria-hidden="true"><path d="M12 5l-8 5 3 7 4-2v16h14V15l4 2 3-7-8-5c-1 2.5-3 4-6 4s-5-1.5-6-4z" fill="${col}" stroke="rgba(0,0,0,.35)" stroke-width="1"/><text x="18" y="25" text-anchor="middle" font-size="10" font-weight="800" fill="#fff" font-family="Barlow Condensed, Arial Narrow, sans-serif">7</text></svg>`;
+const flameSVG = f => {
+  const c = f.rainbow ? ['255,255,255', '255,90,90', '90,120,255'] : f.c, id = 'bbf-' + f.id;
+  return `<svg viewBox="0 0 36 36" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="1" x2="0" y2="0">`
+    + (f.rainbow ? `<stop offset="0" stop-color="#7a3cff"/><stop offset=".35" stop-color="#2fb8ff"/><stop offset=".6" stop-color="#3bd16a"/><stop offset=".8" stop-color="#ffd23f"/><stop offset="1" stop-color="#ff4d4d"/>`
+      : `<stop offset="0" stop-color="rgb(${c[2]})"/><stop offset=".55" stop-color="rgb(${c[1]})"/><stop offset="1" stop-color="rgb(${c[0]})"/>`)
+    + `</linearGradient></defs><path d="M18 3c4 6 10 9 10 18a10 10 0 0 1-20 0c0-5 3-7 4-10 1 3 3 4 3 4 0-5 1-8 3-12z" fill="url(#${id})"/>`
+    + `<path d="M18 17c2 3 5 5 5 9a5 5 0 0 1-10 0c0-3 3-5 5-9z" fill="rgb(${c[0]})" opacity=".85"/></svg>`;
+};
 const ST = new Map();
 const VEH_NAME = {eagle: 'The Eagle', buggy: 'The Buggy', truck: 'The Truck'};
 const VEH_HINT = {eagle: 'Hold to climb', buggy: 'Tap to hop', truck: 'Tap to hop · faster'};
@@ -42,10 +61,17 @@ function cardTitle(s) {
     + `<h1 class="bb-logo"><span>BLITZ</span><b>BREAKOUT</b></h1>`
     + `<p class="bb-how">Hold to fire the jetpack, let go to fall. Dodge the chains, the first-down line and the flaming footballs. A crate gives you a ride that takes one hit for you.</p>`
     + `<div class="bb-stats"><span><b>${nf(r.best)}</b><small>Best yards</small></span><span><b>${nf(r.coins)}</b><small>Coins</small></span><span><b>${nf(r.runs)}</b><small>Runs</small></span></div>`
-    + `<button type="button" class="bb-btn is-go" data-bb-play>${ui.icon('play-fill')}<span>Break out</span></button>`
-    + boardLinkHTML()
+    + `<div class="bb-gorow"><button type="button" class="bb-btn is-go" data-bb-play>${ui.icon('play-fill')}<span>Break out</span></button>${headChipHTML(r)}</div>`
+    + linksHTML(r)
     + `</div>`;
   void s;
+}
+// The Head Start switch by the go button, while one's held: on, the next run starts with one (core/blitz-shop.js)
+function headChipHTML(r) {
+  const n = r.shop.head, on = r.shop.useHead;
+  if (!n) return '';
+  return `<button type="button" class="bb-hs${on ? ' is-on' : ''}" data-bb-hs aria-pressed="${on}" aria-label="${esc(`Head Start: ${n} held, ${on ? 'on' : 'off'} for the next run`)}">`
+    + `${GEAR_ICON.head}<b>×${nf(n)}</b></button>`;
 }
 // The way to the leaderboard, with where you stand today (patched as the board comes in: placeText)
 function placeText() {
@@ -55,8 +81,54 @@ function placeText() {
   const top = BB.boardRows()[0];
   return top ? `Leader: ${top.name} ${nf(top.y)}` : '';
 }
-const boardLinkHTML = () => `<button type="button" class="bb-link" data-bb-board>${ui.icon('trophy-fill')}<span>Leaderboard</span>`
-  + `<em data-bb-place>${esc(placeText())}</em>${ui.icon('chevron-right')}</button>`;
+// The ways to the leaderboard (where you stand today) and the shop (the coins you have to spend), side by side
+const linksHTML = (r = B.load()) => `<div class="bb-links">`
+  + `<button type="button" class="bb-link" data-bb-board>${ui.icon('trophy-fill')}<span><b>Leaderboard</b><em data-bb-place>${esc(placeText())}</em></span></button>`
+  + `<button type="button" class="bb-link is-shop" data-bb-shop>${BAG}<span><b>Shop</b><em data-bb-wallet>${esc(plural(r.coins, 'coin'))}</em></span></button>`
+  + `</div>`;
+// The shop: Gear (the Coin Magnet, Head Starts, Second Winds), Uniforms and Jet flames; what you have to spend on top
+const SHOP_TABS = [['gear', 'Gear'], ['suits', 'Uniforms'], ['flames', 'Jet flames']];
+function cardShop(s) {
+  const tab = SHOP_TABS.some(([k]) => k === s.shopTab) ? s.shopTab : 'gear', r = B.load();
+  return `<div class="bb-card bb-board-card bb-shop-card" role="dialog" aria-label="Shop">`
+    + `<div class="bb-shop-top"><h2 class="bb-h bb-board-h">${BAG}<span>Shop</span></h2>`
+    + `<span class="bb-wallet" data-bb-purse aria-label="${esc(plural(r.coins, 'coin'))} to spend"><i class="bb-coin" aria-hidden="true"></i><b aria-hidden="true">${nf(r.coins)}</b></span></div>`
+    + `<div class="bb-tabs is-3" role="tablist" aria-label="Shop">`
+    + SHOP_TABS.map(([k, w]) => `<button type="button" role="tab" class="bb-tab" id="bb-stab-${k}" aria-controls="bb-shop" aria-selected="${k === tab}" tabindex="${k === tab ? 0 : -1}" data-bb-stab="${k}">${w}</button>`).join('')
+    + `</div><div class="bb-board" id="bb-shop" role="tabpanel" tabindex="0" aria-labelledby="bb-stab-${tab}" data-bb-shoprows>${shopBody(tab, r)}</div>`
+    + `<button type="button" class="bb-btn" data-bb-shop-done>${ui.icon('chevron-left')}<span>Back</span></button>`
+    + `</div>`;
+}
+function buyButton(what, name, price, coins) {
+  if (price == null) return `<span class="bb-tag">Max</span>`;
+  const short = price - coins;
+  return short > 0
+    ? `<button type="button" class="bb-buy" disabled aria-label="${esc(`${name}: ${nf(price)} coins, ${nf(short)} more needed`)}"><i class="bb-coin" aria-hidden="true"></i>${nf(price)}</button>`
+    : `<button type="button" class="bb-buy" data-bb-buy="${what}" aria-label="${esc(`Buy ${name} for ${nf(price)} coins`)}"><i class="bb-coin" aria-hidden="true"></i>${nf(price)}</button>`;
+}
+const itemLI = (what, sw, name, line, act) => `<li class="bb-item" data-bb-item="${what}"><span class="bb-sw" aria-hidden="true">${sw}</span>`
+  + `<span class="bb-item-nm"><b>${esc(name)}</b><small>${esc(line)}</small></span>${act}</li>`;
+function shopBody(tab, r) {
+  const sh = r.shop;
+  if (tab === 'gear') {
+    const lv = sh.mag, M = SHOP.MAGNET, H = SHOP.ITEMS.head, W = SHOP.ITEMS.wind;
+    return `<ul class="bb-items">`
+      + itemLI('magnet', GEAR_ICON.magnet, `${M.name}${lv ? ` · Level ${lv}` : ''}`,
+        lv >= M.prices.length ? 'At its strongest: coins fly to you from far off' : lv ? 'Next level reaches further for coins' : 'Coins near you fly to you',
+        buyButton('magnet', `${M.name} level ${lv + 1}`, SHOP.priceOf(r, 'magnet'), r.coins))
+      + itemLI('head', GEAR_ICON.head, `${H.name} ×${nf(sh.head)}`, H.line, buyButton('head', H.name, SHOP.priceOf(r, 'head'), r.coins))
+      + itemLI('wind', GEAR_ICON.wind, `${W.name} ×${nf(sh.wind)}`, W.line, buyButton('wind', W.name, SHOP.priceOf(r, 'wind'), r.coins))
+      + `</ul><p class="bb-note is-small">One of each a run. A Head Start goes on when its switch by Break out is on.</p>`;
+  }
+  const kind = tab === 'suits' ? 'suit' : 'flame', list = kind === 'suit' ? SHOP.SUITS : SHOP.FLAMES;
+  return `<ul class="bb-items">` + list.map(x => {
+    const what = `${kind}:${x.id}`, on = sh[kind] === x.id, owned = x.price === 0 || sh.own.includes(what);
+    const act = on ? `<span class="bb-tag is-on">${ui.icon('check')}<span>On</span></span>`
+      : owned ? `<button type="button" class="bb-buy is-wear" data-bb-equip="${what}" aria-label="${esc(`Put on ${x.name}`)}">${kind === 'suit' ? 'Wear' : 'Use'}</button>`
+      : buyButton(what, x.name, x.price, r.coins);
+    return itemLI(what, kind === 'suit' ? jerseySVG(x.sw) : flameSVG(x), x.name, on ? (kind === 'suit' ? 'Wearing' : 'Using') : owned ? 'Yours' : `${nf(x.price)} coins`, act);
+  }).join('') + `</ul>`;
+}
 // The leaderboard: Today (everyone's best run today) and the Season (everyone's best run so far)
 function cardBoard(s) {
   const tab = s.boardTab === 'season' ? 'season' : 'today';
@@ -95,9 +167,10 @@ function cardOver(s) {
     + `<p class="bb-yd"><b>${nf(yd)}</b><small>YARDS</small></p>`
     + (res.newBest ? `<p class="bb-best is-new">NEW BEST</p>` : `<p class="bb-best">Best ${nf(res.rec.best)} yds</p>`)
     + `<div class="bb-stats"><span><b>${nf(run.coins)}</b><small>Coins this run</small></span><span><b>${nf(res.rec.coins)}</b><small>Coins banked</small></span><span><b>${nf(run.vehicles)}</b><small>Rides</small></span></div>`
-    + boardLinkHTML()
+    + linksHTML(B.load())
     + `<div class="bb-row"><button type="button" class="bb-btn is-go" data-bb-play>${ui.icon('football')}<span>Run it back</span></button>`
-    + `<button type="button" class="bb-btn" data-back>${ui.icon('chevron-left')}<span>Leave</span></button></div>`
+    + headChipHTML(B.load())
+    + `<button type="button" class="bb-btn${B.load().shop.head ? ' is-icon' : ''}" data-back aria-label="Leave">${ui.icon('chevron-left')}<span>Leave</span></button></div>`
     + `</div>`;
 }
 function cardPause() {
@@ -138,10 +211,10 @@ function smash(s, x) {
 function shake(s, a) { if (!ui.RM) s.shake = Math.max(s.shake, a); }
 // Where his jetpack's nozzle is (world units): in the hover frame, its sheet pixel (NOZZLE, in takeoff 6's box) carried
 // through the frame's anchor, scale and turn as SP.draw does; the drawn rig's (or an older atlas's) by a fixed offset.
-const NOZZLE = [45, 60];
+const NOZZLE = [45, 60], NOZZLE_ANG = Math.atan2(31, -27); // (the flame's line out of it, down and back, in the frame)
 function nozzleAt(s, px, y) {
   const f = SP.anim('runner', 'hover')[0], k = SP.ready('runner') ? SP.scaleOf('runner', RUN_H) : 0;
-  if (!f || !k || (s.pose !== 'hover' && s.pose !== 'takeoff')) return [px - 9 * B.SIZE, y - 13 * B.SIZE];
+  if (!f || !k || (s.pose !== 'hover' && s.pose !== 'glide' && s.pose !== 'takeoff')) return [px - 9 * B.SIZE, y - 13 * B.SIZE];
   const lx = (NOZZLE[0] - f.ax) * k, ly = (NOZZLE[1] - f.ay) * k + RUN_H * 0.5, r = s.rot || 0;
   return [px + lx * Math.cos(r) - ly * Math.sin(r), y - RUN_H * 0.5 + lx * Math.sin(r) + ly * Math.cos(r)];
 }
@@ -154,9 +227,10 @@ function exhaust(s, dt) {
     s.exT -= 0.012;
     // the jetpack's exhaust: sparks of flame and puffs of smoke out of its nozzle, down and back (his sprite carries its
     // own flame)
-    const flame = Math.random() < 0.55;
+    const flame = Math.random() < 0.55, cols = s.flame && s.flame.id !== 'classic' ? A.flameCols(s.flame, s.clock) : null;
     s.fx.push(flame
-      ? {k: 'flame', x: nx + rnd(-2, 2), y: ny + rnd(0, 3), vx: -run.speed * 0.15 - rnd(20, 90), vy: rnd(200, 360), life: rnd(0.12, 0.22), max: 0.22, r0: rnd(2, 3.4)}
+      ? {k: 'flame', x: nx + rnd(-2, 2), y: ny + rnd(0, 3), vx: -run.speed * 0.15 - rnd(20, 90), vy: rnd(200, 360), life: rnd(0.12, 0.22), max: 0.22, r0: rnd(2, 3.4),
+        ca: cols ? `rgb(${cols[0]})` : null, cb: cols ? `rgb(${cols[1]})` : null}
       : {k: 'smoke', x: nx + rnd(-3, 3), y: ny + 6 * B.SIZE + rnd(0, 4), vx: -run.speed * 0.35 + rnd(-40, 0), vy: rnd(60, 140), life: rnd(0.35, 0.6), max: 0.6, r0: rnd(2.5, 4.5), c: '215,215,222'});
   }
 }
@@ -210,7 +284,7 @@ function drawFx(ctx, s) {
     ctx.globalAlpha = a;
     if (f.k === 'brick' || f.k === 'debris') { ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.r); ctx.fillStyle = f.c; ctx.fillRect(-f.w / 2, -f.h / 2, f.w, f.h); ctx.restore(); }
     else if (f.k === 'smoke') { const k = 1 - f.life / f.max; ctx.globalAlpha = a * 0.5; ctx.fillStyle = `rgb(${f.c})`; ctx.beginPath(); ctx.arc(f.x, f.y, f.r0 * (1 + k * 1.6), 0, Math.PI * 2); ctx.fill(); }
-    else if (f.k === 'flame') { ctx.fillStyle = f.life > 0.12 ? '#FFE27A' : '#FF8A1E'; ctx.beginPath(); ctx.arc(f.x, f.y, f.r0, 0, Math.PI * 2); ctx.fill(); }
+    else if (f.k === 'flame') { ctx.fillStyle = f.life > 0.12 ? (f.ca || '#FFE27A') : (f.cb || '#FF8A1E'); ctx.beginPath(); ctx.arc(f.x, f.y, f.r0, 0, Math.PI * 2); ctx.fill(); }
     else if (f.k === 'spark') { ctx.fillStyle = f.c || '#FFE27A'; ctx.fillRect(f.x - 1, f.y - 1, 2, 2); }
     else if (f.k === 'dust') { ctx.globalAlpha = a * 0.6; ctx.fillStyle = f.c || '#d9d2c6'; ctx.beginPath(); ctx.arc(f.x, f.y, f.r0 * (1.6 - a * 0.6), 0, Math.PI * 2); ctx.fill(); }
     else if (f.k === 'ring') { const k = 1 - f.life / f.max; ctx.strokeStyle = f.c; ctx.lineWidth = 2 * (1 - k); ctx.beginPath(); ctx.arc(f.x, f.y, 6 + k * 40, 0, Math.PI * 2); ctx.stroke(); }
@@ -223,7 +297,7 @@ function takeEvents(s) {
   const run = s.run, px = run.x + B.playerX(run.vw);
   for (const e of run.ev) {
     const snd = s.snd;
-    if (e.k === 'smash') { smash(s, e.x); hint(s, true); snd.play('smash'); }
+    if (e.k === 'smash') { smash(s, e.x); hint(s, !run.headYd); snd.play('smash'); } // (a Head Start flies him: the banner after it says when to hold)
     else if (e.k === 'coin') { s.coinPop = 1; snd.play('coin'); burst(s, 4, () => ({k: 'spark', x: e.x, y: e.y, vx: rnd(-60, 60), vy: rnd(-80, 30), life: 0.3, max: 0.3, c: '#FFE27A'})); }
     else if (e.k === 'land') {
       snd.play('thud', {k: Math.min(1, e.v / 900) * 0.6});
@@ -256,6 +330,17 @@ function takeEvents(s) {
     else if (e.k === 'fire') snd.play('whoosh');
     else if (e.k === 'laser') snd.play('lineWarn');
     else if (e.k === 'hop') snd.play('hop');
+    else if (e.k === 'boost') { banner(s, 'Head Start', `${SHOP.ITEMS.head.yards} yards`); snd.play('boost'); shake(s, 4); buzz(s, 'medium'); }
+    else if (e.k === 'boostEnd') { banner(s, 'Your turn', 'Hold to fly'); hud(s, true); }
+    else if (e.k === 'wind') {
+      // a Second Wind saves him: it's used up (on the phone), a gold ring, and up he goes
+      SHOP.useItem('wind');
+      shake(s, 6); s.flash = 0.35; buzz(s, 'success'); snd.play('wind');
+      burst(s, 2, i => ({k: 'ring', x: e.x, y: e.y - 20 * B.SIZE, vx: 0, vy: 0, life: 0.5 + i * 0.25, max: 0.5 + i * 0.25, c: '#FFD23F'}));
+      burst(s, 18, () => ({k: 'spark', x: e.x + rnd(-12, 12), y: e.y - rnd(10, 50), vx: rnd(-160, 160), vy: rnd(-240, 40), life: rnd(0.3, 0.6), max: 0.6, c: '#FFE27A'}));
+      banner(s, 'Second Wind', 'Back in it');
+      hud(s, true);
+    }
     else if (e.k === 'over') finish(s);
   }
   run.ev.length = 0;
@@ -279,20 +364,71 @@ function setMode(s, m) {
   s.mode = m;
   s.root.dataset.mode = m;
   const card = s.el.querySelector('[data-bb-card]');
-  card.innerHTML = m === 'title' ? cardTitle(s) : m === 'over' ? cardOver(s) : m === 'paused' ? cardPause() : m === 'board' ? cardBoard(s) : '';
+  card.innerHTML = m === 'title' ? cardTitle(s) : m === 'over' ? cardOver(s) : m === 'paused' ? cardPause() : m === 'board' ? cardBoard(s) : m === 'shop' ? cardShop(s) : '';
   card.hidden = !card.innerHTML;
   s.el.querySelector('[data-bb-pause]').hidden = m !== 'play';
   s.el.querySelector('[data-bb-back]').hidden = m === 'play';
-  const go = card.querySelector(m === 'board' ? '[aria-selected="true"]' : s.focusBoard ? '[data-bb-board]' : '[data-bb-play], [data-bb-resume]');
+  const go = card.querySelector(m === 'board' || m === 'shop' ? '[aria-selected="true"]' : s.focusBoard ? `[data-bb-${s.focusBoard}]` : '[data-bb-play], [data-bb-resume]');
   if (go && (m !== 'title' || s.focusBoard)) setTimeout(() => { if (s.mode === m) go.focus({preventScroll: true}); }, 60);
-  s.focusBoard = false;
+  s.focusBoard = '';
   if (m !== 'play') s.snd.engine(null, false);
   if (m === 'paused') s.snd.suspend(); else s.snd.resume();
   hud(s, true);
 }
 // the leaderboard opens over the title or the card, and Back goes back to it (the Leaderboard button focused)
 function openBoard(s) { if (s.mode !== 'title' && s.mode !== 'over') return; s.boardFrom = s.mode; setMode(s, 'board'); }
-function closeBoard(s) { if (s.mode !== 'board') return; s.focusBoard = true; setMode(s, s.boardFrom === 'over' && s.run ? 'over' : 'title'); }
+function closeBoard(s) { if (s.mode !== 'board') return; s.focusBoard = 'board'; setMode(s, s.boardFrom === 'over' && s.run ? 'over' : 'title'); }
+// the shop the same way (and the card it opened over shows what's changed: the coins, the Head Start switch)
+function openShop(s) { if (s.mode !== 'title' && s.mode !== 'over') return; s.shopFrom = s.mode; setMode(s, 'shop'); }
+function closeShop(s) { if (s.mode !== 'shop') return; s.focusBoard = 'shop'; setMode(s, s.shopFrom === 'over' && s.run ? 'over' : 'title'); }
+function setShopTab(s, tab, focus) {
+  if (s.mode !== 'shop' || !SHOP_TABS.some(([k]) => k === tab)) return;
+  s.shopTab = tab;
+  s.el.querySelectorAll('[data-bb-stab]').forEach(b => { const on = b.dataset.bbStab === tab; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; if (on && focus) b.focus(); });
+  const rows = s.el.querySelector('[data-bb-shoprows]');
+  if (rows) { rows.setAttribute('aria-labelledby', 'bb-stab-' + tab); rows.innerHTML = shopBody(tab, B.load()); rows.scrollTop = 0; }
+}
+// after a purchase or a change: the list and the purse redrawn in place (the list keeps its scroll, focus goes to the
+// item's own button again), what he wears put on
+function shopChanged(s, what) {
+  const rows = s.el.querySelector('[data-bb-shoprows]'), r = B.load();
+  if (rows) {
+    const top = rows.scrollTop;
+    rows.innerHTML = shopBody(s.shopTab || 'gear', r); rows.scrollTop = top;
+    const li = rows.querySelector(`[data-bb-item="${what}"]`), b = li && (li.querySelector('button:not([disabled])') || li);
+    if (b) { if (b === li) li.tabIndex = -1; b.focus({preventScroll: true}); }
+  }
+  const purse = s.el.querySelector('[data-bb-purse]');
+  if (purse) { purse.querySelector('b').textContent = nf(r.coins); purse.setAttribute('aria-label', `${plural(r.coins, 'coin')} to spend`); }
+  looks(s);
+}
+const nameOf = what => (what === 'magnet' ? SHOP.MAGNET.name : SHOP.ITEMS[what] ? SHOP.ITEMS[what].name
+  : what.startsWith('suit:') ? SHOP.suitOf(what.slice(5)).name : SHOP.flameOf(what.slice(6)).name);
+function doBuy(s, what) {
+  const res = SHOP.buy(what);
+  if (!res.ok) { ui.toast(res.why === 'storage' ? 'This phone couldn’t save that, so nothing was bought.' : res.why === 'coins' ? 'Not enough coins yet.' : 'You have that already.'); return; }
+  s.snd.unlock(); s.snd.play('buy'); buzz(s, 'success');
+  ui.announce(`Bought ${nameOf(what)}. ${plural(res.rec.coins, 'coin')} left.`);
+  shopChanged(s, what);
+}
+function doEquip(s, what) {
+  const res = SHOP.equip(what);
+  if (!res.ok) { ui.toast(res.why === 'storage' ? 'This phone couldn’t save that.' : 'That isn’t yours yet.'); return; }
+  ui.announce(`${nameOf(what)} on.`);
+  shopChanged(s, what);
+}
+// What he wears and flies with, from this profile's record: the uniform (views/blitz-sprites.js recolours his sheets) and
+// the flame style
+function looks(s) {
+  const r = B.load();
+  SP.setSuit(SHOP.suitOf(r.shop.suit));
+  s.flame = SHOP.flameOf(r.shop.flame);
+  // (the sheets loaded are recoloured one at a time, between frames, never mid-run)
+  clearTimeout(s.warmT);
+  let i = 0;
+  const next = () => { if (s.dead || i >= SP.SHEETS.length) return; SP.suitImage(SP.SHEETS[i++]); s.warmT = setTimeout(next, 40); };
+  s.warmT = setTimeout(next, 30);
+}
 // the board as it comes in or changes: the rows (focus stays where it is) and the place by the Leaderboard button
 function boardChanged(s) {
   if (s.dead) return;
@@ -300,10 +436,16 @@ function boardChanged(s) {
   if (rows && s.mode === 'board') rows.innerHTML = boardBody(s.boardTab === 'season' ? 'season' : 'today');
   const place = s.el.querySelector('[data-bb-place]');
   if (place) { const t = placeText(); if (place.textContent !== t) place.textContent = t; }
+  const wallet = s.el.querySelector('[data-bb-wallet]');
+  if (wallet) wallet.textContent = plural(B.load().coins, 'coin');
 }
 function start(s) {
   clearSelection();
-  s.run = B.newRun(undefined, s.vw);
+  // the shop's gear: the magnet's reach, a Head Start (switched on, and used up now: none if the phone can't save that), a
+  // Second Wind (used up when it saves him)
+  const opts = SHOP.runOptions(B.load());
+  if (opts.head && !SHOP.useItem('head')) opts.head = 0;
+  s.run = B.newRun(undefined, s.vw, opts);
   s.fx = []; s.wallGone = false; s.zoneShown = 0; s.scorch = 0; s.beamAt = -9; s.result = null; s.held = false; s.keys.clear(); s.ptrs.clear();
   setMode(s, 'play');
   ui.lsSet('gg-blitz-seen', '1');
@@ -323,6 +465,8 @@ function hud(s, force) {
   s.el.querySelector('[data-bb-yd]').textContent = nf(yd);
   s.el.querySelector('[data-bb-coins]').textContent = nf(coins);
   if (force) s.el.querySelector('[data-bb-best]').textContent = `BEST ${nf(B.load().best)}`;
+  const w = s.el.querySelector('[data-bb-wind]'), ready = !!(run && run.wind > 0 && s.mode === 'play');
+  if (w && w.hidden === ready) w.hidden = !ready;
 }
 
 function setTab(s, tab, focus) {
@@ -373,6 +517,16 @@ function draw(s) {
   ctx.save(); ctx.translate(-cam, 0);
   // the scenery: Evan's panoramas, each place anchored to the world, the next blending in (views/blitz-scenes.js)
   SC.draw(ctx, v);
+  // a Head Start: speed lines streaming past
+  if (run && run.boostTo) {
+    ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineCap = 'round';
+    for (let i = 0; i < 16; i++) {
+      const y = B.CEIL + A.hash(i, 3) * (B.FLOOR - B.CEIL), L = 40 + A.hash(i, 5) * 70, span = s.vw + 200;
+      const x = cam + s.vw + 100 - ((t * 1400 + A.hash(i, 7) * span) % span);
+      ctx.lineWidth = 1 + A.hash(i, 9) * 1.5; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + L, y); ctx.stroke();
+    }
+    ctx.restore();
+  }
   if (run && !s.wallGone) A.drawWall(ctx, run.wallX, t);
   else if (!run) A.drawWall(ctx, B.playerX(s.vw) + 22, t);
   // pickups and hazards
@@ -469,18 +623,26 @@ function drawPlayer(s, ctx, t) {
     // no longer played), the landing (its last frames), and back to the run
     let a, i, bob = 0, sway = 0;
     const air = SP.anim('runner', 'hover').length > 0;
+    // a flame of the shop's (not Classic), or a Head Start's big one, is drawn: he flies on glide (no painted flame) with
+    // it coming out of the nozzle behind him; Classic keeps the sheet's own (hover, the takeoff's)
+    const drawn = air && (s.flame && s.flame.id !== 'classic' || !!run.boostTo);
     if (p.ground) {
       if (p.land > 0) { a = SP.anim('runner', 'landpack').length ? 'landpack' : 'land'; const n = SP.anim('runner', a).length; i = Math.min(n - 1, n - 3 + Math.floor((1 - p.land / 0.24) * 3)); } // (landpack: the last frame keeps the jetpack on)
       else { a = pack; i = SP.frameAt('runner', pack, stride / (Math.PI * 2) * 8, {fps: 1, loop: true}); } // (8 frames a stride)
-    } else if (p.thrust && p.air < 0.24) { a = 'takeoff'; const n = SP.anim('runner', 'takeoff').length; i = Math.min(n - 1, 2 + Math.floor(p.air / 0.24 * (n - 2))); }
+    } else if (p.thrust && p.air < 0.24 && !drawn) { a = 'takeoff'; const n = SP.anim('runner', 'takeoff').length; i = Math.min(n - 1, 2 + Math.floor(p.air / 0.24 * (n - 2))); }
     else if (air) {
       // held in the air by the pack: a gentle bob and sway as it carries him (none under reduced motion)
-      a = p.thrust ? 'hover' : 'glide'; i = 0;
+      a = p.thrust && !drawn ? 'hover' : 'glide'; i = 0;
       if (!ui.RM) { bob = Math.sin(t * 6.5) * 1.1; sway = Math.sin(t * 4.3) * 0.03; }
     } else if (p.thrust) { a = 'fly'; i = SP.frameAt('runner', 'fly', t, {fps: 14, loop: true}); } // (an older atlas)
     else { a = 'land'; i = Math.min(2, Math.floor(t * 8) % 3); }
     const rot = p.ground ? 0 : Math.max(-0.18, Math.min(0.18, p.vy / 2400)) + sway;
     s.pose = a; s.rot = rot; // (for the exhaust, and the checks)
+    if (drawn && a === 'glide' && p.thrust) {
+      const [nx, ny] = nozzleAt(s, x, p.y + bob), boost = !!run.boostTo;
+      s.flameDrawn = true;
+      A.drawJetFlame(ctx, nx, ny, NOZZLE_ANG + rot, (boost ? 34 : 17) * (0.92 + 0.08 * Math.sin(t * 29)), t, s.flame && s.flame.id !== 'classic' ? s.flame : SHOP.flameOf('classic'));
+    } else s.flameDrawn = false;
     SP.draw(ctx, 'runner', a, i, x, p.y + bob, kR, {alpha, rot, pivot: RUN_H * 0.5});
     return;
   }
@@ -532,6 +694,12 @@ function bind(s) {
     if (!s.ctx.visible) return;
     if (e.type === 'keydown' && e.code === 'Escape' && s.mode === 'play') { pause(s); e.preventDefault(); return; }
     if (e.type === 'keydown' && e.code === 'Escape' && s.mode === 'board') { closeBoard(s); e.preventDefault(); return; }
+    if (e.type === 'keydown' && e.code === 'Escape' && s.mode === 'shop') { closeShop(s); e.preventDefault(); return; }
+    // the shop's three tabs: the arrows move between them
+    if (e.type === 'keydown' && s.mode === 'shop' && (e.code === 'ArrowLeft' || e.code === 'ArrowRight') && e.target.closest && e.target.closest('[data-bb-stab]')) {
+      const i = SHOP_TABS.findIndex(([k]) => k === (s.shopTab || 'gear')), n = SHOP_TABS.length;
+      setShopTab(s, SHOP_TABS[(i + (e.code === 'ArrowRight' ? 1 : n - 1)) % n][0], true); e.preventDefault(); return;
+    }
     // the leaderboard's two tabs: the arrows move between them
     if (e.type === 'keydown' && s.mode === 'board' && (e.code === 'ArrowLeft' || e.code === 'ArrowRight') && e.target.closest && e.target.closest('[data-bb-tab]')) {
       setTab(s, s.boardTab === 'season' ? 'today' : 'season', true); e.preventDefault(); return;
@@ -541,7 +709,7 @@ function bind(s) {
       // off play, a key held from the run, and any auto-repeat, is swallowed: it never presses Resume or Run it back
       if (e.type === 'keyup') { if (s.swallow.delete(e.code)) e.preventDefault(); }
       // (but the leaderboard's list scrolls with a held ↑ or Space: only a key still down from the run is swallowed there)
-      else if (s.swallow.has(e.code) || (e.repeat && !(s.mode === 'board' && e.target.closest && e.target.closest('[data-bb-rows]')))) e.preventDefault();
+      else if (s.swallow.has(e.code) || (e.repeat && !((s.mode === 'board' || s.mode === 'shop') && e.target.closest && e.target.closest('[data-bb-rows], [data-bb-shoprows]')))) e.preventDefault();
       return;
     }
     if (e.target && e.target.closest && e.target.closest('button') && e.code === 'Space') e.target.blur();
@@ -560,6 +728,20 @@ function bind(s) {
     if (e.target.closest('[data-bb-sound]')) { s.snd.set(!s.snd.on()); soundButton(s); return; }
     if (e.target.closest('[data-bb-play]')) { buzz(s, 'light'); s.snd.unlock(); start(s); return; }
     if (e.target.closest('[data-bb-board]')) { openBoard(s); return; }
+    if (e.target.closest('[data-bb-shop]')) { openShop(s); return; }
+    if (e.target.closest('[data-bb-shop-done]')) { closeShop(s); return; }
+    const stab = e.target.closest('[data-bb-stab]');
+    if (stab) { setShopTab(s, stab.dataset.bbStab, false); return; }
+    const buy = e.target.closest('[data-bb-buy]');
+    if (buy) { doBuy(s, buy.dataset.bbBuy); return; }
+    const eq = e.target.closest('[data-bb-equip]');
+    if (eq) { doEquip(s, eq.dataset.bbEquip); return; }
+    const hs = e.target.closest('[data-bb-hs]');
+    if (hs) {
+      const on = !B.load().shop.useHead;
+      if (SHOP.setUseHead(on)) { hs.outerHTML = headChipHTML(B.load()); const nb = s.el.querySelector('[data-bb-hs]'); if (nb) nb.focus({preventScroll: true}); ui.announce(`Head Start ${on ? 'on' : 'off'} for the next run`); }
+      return;
+    }
     if (e.target.closest('[data-bb-board-done]')) { closeBoard(s); return; }
     const tab = e.target.closest('[data-bb-tab]');
     if (tab) { setTab(s, tab.dataset.bbTab, false); return; }
@@ -580,6 +762,7 @@ export default {
       + `<div class="bb-hud">`
       + `<button type="button" class="bb-icon" data-bb-back data-back aria-label="Back">${ui.icon('chevron-left')}</button>`
       + `<div class="bb-score" aria-live="off"><b data-bb-yd>0</b><small>YDS</small><span class="bb-best" data-bb-best></span></div>`
+      + `<span class="bb-windb" data-bb-wind hidden role="img" aria-label="Second Wind ready">${GEAR_ICON.wind}</span>`
       + `<div class="bb-coins"><i class="bb-coin" aria-hidden="true"></i><b data-bb-coins>0</b></div>`
       + `<button type="button" class="bb-icon" data-bb-sound aria-label="Sound" aria-pressed="${SFX.soundOn()}">${SPEAKER(SFX.soundOn())}</button>`
       + `<button type="button" class="bb-icon" data-bb-pause hidden aria-label="Pause">${ui.icon('pause-fill')}</button>`
@@ -598,7 +781,8 @@ export default {
     ST.set(ctx, s);
     document.documentElement.classList.add('is-blitz');
     SC.loadAll(); // (the locker room first, for the title; the rest after it, in the order they come)
-    SP.loadAll(); // (Evan's sprites: the runner and the rides)
+    looks(s); // (his uniform and flame, this profile's: the shop's)
+    SP.loadAll().then(() => { if (!s.dead) looks(s); }); // (Evan's sprites: the runner and the rides; recoloured once loaded)
     // the leaderboard: the board starts once the day's puzzles have loaded (core/daily.js), and comes in by itself
     daily.ensure().catch(() => {});
     s.unsubBoard = daily.subscribe(type => { if (type === 'lb' || type === 'ready' || type === 'error') boardChanged(s); });
@@ -614,7 +798,9 @@ export default {
   update(ctx) {
     const s = ST.get(ctx);
     if (!s || s.dead) return;
+    looks(s); // (another profile wears its own)
     if (s.mode === 'title') setMode(s, 'title'); // (the title card's best, coins and runs are the profile's)
+    else if (s.mode === 'shop') { const rows = s.el.querySelector('[data-bb-shoprows]'); if (rows) rows.innerHTML = shopBody(s.shopTab || 'gear', B.load()); shopChanged(s, ''); }
     else { hud(s, true); boardChanged(s); }
     BB.autoPost();
   },
@@ -641,7 +827,7 @@ export default {
     if (!s) return;
     s.dead = true;
     cancelAnimationFrame(s.raf);
-    clearTimeout(s.bannerT);
+    clearTimeout(s.bannerT); clearTimeout(s.warmT);
     s.snd.close();
     s.unsubBoard && s.unsubBoard();
     s.ro && s.ro.disconnect();

@@ -134,6 +134,21 @@ export function create() {
       tone({type: 'sine', f0: NOTE(83), t: t + 0.12, a: 0.02, d: 1.1, v: 0.06});
       hiss({t, a: 0.3, d: 0.6, v: 0.06, type: 'bandpass', f0: 600, f1: 3000, q: 0.7});
     },
+    buy() { // the shop: ka-ching
+      const t = now();
+      [[84, 0], [88, 0.06], [91, 0.12], [96, 0.18]].forEach(([n, dt]) => tone({type: 'triangle', f0: NOTE(n), t: t + dt, d: dt > 0.15 ? 0.32 : 0.07, v: 0.1}));
+      hiss({t: t + 0.18, a: 0.005, d: 0.2, v: 0.08, type: 'highpass', f0: 5000});
+    },
+    boost() { // a Head Start: the roar off the line
+      const t = now();
+      hiss({t, a: 0.05, d: 1.4, v: 0.45, type: 'bandpass', f0: 300, f1: 1800, q: 0.9});
+      tone({type: 'sawtooth', f0: 70, f1: 220, t, a: 0.05, d: 1.2, v: 0.12});
+    },
+    wind() { // a Second Wind: up and away
+      const t = now();
+      tone({type: 'sine', f0: 300, f1: 900, t, d: 0.4, v: 0.25});
+      [[79, 0.1], [84, 0.2], [88, 0.3]].forEach(([n, dt]) => tone({type: 'triangle', f0: NOTE(n), t: t + dt, d: 0.25, v: 0.11}));
+    },
     over(o = {}) { // the card
       const t = now();
       if (o.best) [60, 64, 67, 72, 76].forEach((n, i) => tone({type: 'triangle', f0: NOTE(n), t: t + i * 0.09, d: i === 4 ? 0.7 : 0.12, v: 0.13}));
