@@ -3,8 +3,8 @@
 // chains, the first-down line's warning and beam, a flaming football's alarm and whoosh, the hit, a ride's wreck, a ride
 // picked up, a hop, a landing, a new place, and the card (a fanfare for a new best).
 // Sound is on unless this phone turned it off (localStorage gg-blitz-sound '0'; the speaker in the corner). The audio
-// starts only from a tap or key (browsers allow nothing before), is suspended while the game is hidden or paused, and
-// closed when the screen goes. A phone without Web Audio plays nothing and the game goes on.
+// starts only from a tap or key (browsers allow nothing before), is suspended while the game is hidden or paused (and
+// while it's off), and closed when the screen goes. A phone without Web Audio plays nothing and the game goes on.
 // Exports: create() -> {on(), set(on), unlock(), play(name, o), engine(kind, on, speed), suspend(), resume(), close()}.
 import * as ui from '../core/ui.js';
 
@@ -175,13 +175,13 @@ export function create() {
     set(v) {
       on = !!v; ui.lsSet(KEY, on ? '1' : '0');
       if (ac) out.gain.setTargetAtTime(on ? 0.8 : 0, now(), 0.02);
-      if (on) this.unlock();
+      if (on) this.unlock(); else this.suspend(); // (off: the audio stops altogether, nothing left rendering)
     },
     /** From a tap or key: makes (or wakes) the audio. */
     unlock() {
       if (!on || dead) return;
       make();
-      if (ac && ac.state === 'suspended') ac.resume().catch(() => {});
+      this.resume();
     },
     play(name, o) {
       if (!on || dead || !ac || ac.state !== 'running' || !FX[name]) return;
@@ -189,7 +189,9 @@ export function create() {
     },
     engine,
     suspend() { if (ac && ac.state === 'running') { engine(null, false); ac.suspend().catch(() => {}); } },
-    resume() { if (ac && on && !dead && ac.state === 'suspended') ac.resume().catch(() => {}); },
+    // (any state but running or closed: 'suspended', and iOS's 'interrupted' after a call, Siri or the app put away, which
+    // never ends by itself when another app kept the audio)
+    resume() { if (ac && on && !dead && ac.state !== 'running' && ac.state !== 'closed') ac.resume().catch(() => {}); },
     close() { dead = true; if (ac) { ac.close().catch(() => {}); ac = null; } },
     __dev: () => ({ac, state: ac ? ac.state : 'none', on})
   };

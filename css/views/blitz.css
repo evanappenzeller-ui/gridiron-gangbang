@@ -23,7 +23,9 @@ html.is-blitz #tabbar { opacity: 0; visibility: hidden; pointer-events: none; }
 .bb-icon svg { width: 22px; height: 22px; }
 .bb-icon:active { background: rgba(255,255,255,.2); }
 .bb-icon[hidden] { display: none; }
-.bb-score { display: flex; align-items: baseline; gap: 5px; pointer-events: none; text-shadow: 0 2px 8px rgba(0,0,0,.6); }
+/* (the score gives way, never the buttons: a long run's yards and best clip before Pause or the speaker leave the screen) */
+.bb-score { display: flex; align-items: baseline; gap: 5px; min-width: 0; overflow: hidden; white-space: nowrap; pointer-events: none; text-shadow: 0 2px 8px rgba(0,0,0,.6); }
+@media (max-width: 380px) { .bb-score .bb-best { display: none; } }
 .bb-score b { font-size: 34px; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: .01em; }
 .bb-score small { font: 800 14px/1 "Barlow Condensed", "Arial Narrow", sans-serif; color: #FFD23F; letter-spacing: .08em; }
 .bb-best { margin-left: 6px; font-size: 12px; color: rgba(255,255,255,.65); letter-spacing: .08em; }
@@ -100,8 +102,12 @@ html.rm .bb-card { animation: none; }
 .bb-btn:active { transform: translateY(2px); }
 .bb-btn.is-go:active { box-shadow: 0 2px 0 #A9780A; }
 .bb-btn:focus-visible, .bb-icon:focus-visible { outline: 3px solid #7FE3FF; outline-offset: 2px; }
+/* (a small phone: the how-to goes, so the title card clears him crouched behind the wall; the run shows HOLD TO FLY) */
+@media (max-height: 600px) { .bb-title-card .bb-how { display: none; } }
 @media (max-height: 520px) {
   .bb-cardw { align-items: center; padding-bottom: 12px; }
+  .bb-over-card .bb-link { min-height: 40px; margin-bottom: 6px; }
+  .bb-over-card .bb-stats { margin-bottom: 8px; } .bb-over-card .bb-best { margin-bottom: 8px; }
   .bb-logo span { font-size: 46px; } .bb-logo b { font-size: 32px; }
   .bb-how { display: none; }
   .bb-yd b { font-size: 52px; }
@@ -122,9 +128,10 @@ html.rm .bb-card { animation: none; }
 .bb-link:focus-visible, .bb-tab:focus-visible { outline: 3px solid #7FE3FF; outline-offset: 2px; }
 
 /* ---------------------------------------------------------------- The leaderboard */
-.bb[data-mode="board"] .bb-cardw { align-items: center; background: rgba(7,10,20,.66); padding-top: calc(var(--sa-t) + 60px); }
+/* (sized by the layout, not the viewport: the app's portrait lock turns a sideways phone, so 100svh would be its short side) */
+.bb[data-mode="board"] .bb-cardw { align-items: center; grid-template-rows: minmax(0, 1fr); background: rgba(7,10,20,.66); padding-top: calc(var(--sa-t) + 60px); }
 .bb[data-mode="board"] .bb-score, .bb[data-mode="board"] .bb-coins { visibility: hidden; }
-.bb-board-card { display: flex; flex-direction: column; max-height: calc(100svh - var(--sa-t) - var(--sa-b) - 96px); text-align: left; }
+.bb-board-card { display: flex; flex-direction: column; max-height: 100%; min-height: 0; text-align: left; }
 .bb-board-h { display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 10px; font-size: 30px; }
 .bb-board-h svg { width: 24px; height: 24px; color: #FFD23F; }
 .bb-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin: 0 0 10px; border-radius: 12px; background: rgba(255,255,255,.07); }
@@ -133,7 +140,8 @@ html.rm .bb-card { animation: none; }
   font: 800 17px/1 "Barlow Condensed", "Arial Narrow", sans-serif; letter-spacing: .08em; text-transform: uppercase;
 }
 .bb-tab[aria-selected="true"] { background: #FFD23F; color: #0A0F20; }
-.bb-board { flex: 1 1 auto; min-height: 120px; overflow-y: auto; overscroll-behavior: contain; margin: 0 -6px 12px; padding: 0 6px; touch-action: pan-y; }
+.bb-board { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 0 -6px 12px; padding: 0 6px; touch-action: pan-y; border-radius: 10px; }
+.bb-board:focus-visible { outline: 3px solid #7FE3FF; outline-offset: 2px; }
 .bb-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .bb-r { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 12px; background: rgba(255,255,255,.05); }
 .bb-r.is-me { background: rgba(255,210,63,.14); box-shadow: inset 0 0 0 1.5px rgba(255,210,63,.7); }

@@ -24,9 +24,18 @@ boost too) and a ride's motor, coins (rising on a streak), the wall, the chains,
 football's alarm and whoosh and its burst, the hit, a landing, a ride picked up and wrecked, a hop, a new place, the card
 (a fanfare for a new best). The speaker in the corner turns it off and on (`gg-blitz-sound`, per phone); the audio starts
 with Break out (a gesture), is suspended on pause and while hidden, and closed when the screen goes.
-Verify `node tools/blitz/check-blitz.cjs` (now also: a stand-in board with a member, an app user, a guest and no one's row,
-Today and Season, the post under Mason's key once and not for a worse run, his place, the speaker, every effect, suspend
-on pause; the clock set to Dec 3 2026), and the home, case-flip, launch, swipe-back and media-room checks.
+A review (each finding checked by a second agent) fixed: a phone whose own row daily.js `HIDDEN` takes off the board
+(a duplicate phone) looked for its doc in `LB.raw`, never found it and posted again after every snapshot: `autoPost` finds
+its own doc in `LB.all` (reading your own doc to decide a write isn't a scoreboard read) and never sends a day it has sent;
+a guest who renames keeps one row (their old name's runs count under the doc's name); the board's list takes the keyboard
+(Safari); the HUD's score gives way so Pause and the speaker stay on screen on a long run at 320 px (BEST hides under 380
+px); the board card is sized by its container, not 100svh, so a turned phone (the portrait lock) shows the list; the
+title's how-to hides under 600 px tall so the card clears him behind the wall; the sound suspends whenever the app hides
+(the title and card too) and while it's off, and wakes from iOS's 'interrupted'.
+Verify `node tools/blitz/check-blitz.cjs` (now also: a stand-in board with a member, an app user, a guest who renamed and
+no one's row, Today and Season, the post under Mason's key once and not for a worse run, a hidden phone posting once, his
+place, a turned phone's board, the HUD's buttons on a long run at 320 px, the title clear of him, the speaker, every
+effect, suspend on pause; the clock set to Dec 3 2026), and the home, case-flip, launch, swipe-back and media-room checks.
 
 ## Blitz Breakout: a side-on flight game, first design (December 1, 2026)
 

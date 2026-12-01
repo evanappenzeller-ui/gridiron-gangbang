@@ -64,7 +64,7 @@ function cardBoard(s) {
     + `<h2 class="bb-h bb-board-h">${ui.icon('trophy-fill')}<span>Leaderboard</span></h2>`
     + `<div class="bb-tabs" role="tablist" aria-label="Leaderboard">`
     + [['today', 'Today'], ['season', 'Season']].map(([k, w]) => `<button type="button" role="tab" class="bb-tab" id="bb-tab-${k}" aria-controls="bb-rows" aria-selected="${k === tab}" tabindex="${k === tab ? 0 : -1}" data-bb-tab="${k}">${w}</button>`).join('')
-    + `</div><div class="bb-board" id="bb-rows" role="tabpanel" aria-labelledby="bb-tab-${tab}" data-bb-rows>${boardBody(tab)}</div>`
+    + `</div><div class="bb-board" id="bb-rows" role="tabpanel" tabindex="0" aria-labelledby="bb-tab-${tab}" data-bb-rows>${boardBody(tab)}</div>`
     + `<button type="button" class="bb-btn" data-bb-board-done>${ui.icon('chevron-left')}<span>Back</span></button>`
     + `</div>`;
 }
@@ -512,7 +512,8 @@ function bind(s) {
   window.addEventListener('keyup', s.onKey);
   s.onBlur = () => { s.held = false; s.keys.clear(); s.ptrs.clear(); pause(s); };
   window.addEventListener('blur', s.onBlur);
-  s.onVis = () => { if (document.hidden) s.onBlur(); };
+  // (hidden, the sound stops whatever's on screen, the card or the title too; back, it wakes unless the run is paused)
+  s.onVis = () => { if (document.hidden) { s.onBlur(); s.snd.suspend(); } else if (s.ctx.visible && s.mode !== 'paused') s.snd.resume(); };
   document.addEventListener('visibilitychange', s.onVis);
   s.root.addEventListener('pointerdown', s.onAny = e => { s.touch = e.pointerType === 'touch'; }, true);
   s.root.addEventListener('click', s.onClick = e => {
@@ -582,6 +583,7 @@ export default {
     const s = ST.get(ctx);
     document.documentElement.classList.add('is-blitz');
     if (s && !s.raf && !s.dead) { s.last = 0; s.raf = requestAnimationFrame(t => frame(s, t)); }
+    if (s && !s.dead && s.mode !== 'paused') s.snd.resume();
   },
 
   onHide(ctx) {

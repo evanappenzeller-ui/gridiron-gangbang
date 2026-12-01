@@ -21,14 +21,18 @@ export function entryOf(v) {
   if (!v || typeof v !== 'object' || !Number.isInteger(v.y) || v.y < 0 || v.y > MAX_YD) return null;
   return {y: v.y, c: Number.isInteger(v.c) && v.c >= 0 ? v.c : 0, t: Number(v.t) || 0};
 }
-// Every profile on the board: key -> {key, who, days: {n: the best entry across its docs}}
+// A guest's profile key, from their name (realm-active.js profileKey's)
+const guestKey = name => 'g_' + Array.from(String(name).trim().toLowerCase()).map(c => c.codePointAt(0).toString(16)).join('_');
+// Every profile on the board: key -> {key, who, days: {n: the best entry across its docs}}. A guest's runs under an
+// earlier name (a guest who renamed: their key is their name's) count under the doc's name now, so they're one row.
 function profiles(list) {
   const m = new Map();
   list.forEach(doc => {
     const all = doc && doc[F];
     if (!all || typeof all !== 'object') return;
-    Object.keys(all).forEach(key => {
-      const days = all[key], who = days && typeof days === 'object' ? visitWho(key, doc) : null;
+    Object.keys(all).forEach(raw => {
+      const key = raw.startsWith('g_') && doc.g && String(doc.nick || '').trim() ? guestKey(doc.nick) : raw;
+      const days = all[raw], who = days && typeof days === 'object' ? visitWho(key, doc) : null;
       if (!who) return;
       let p = m.get(key);
       if (!p) m.set(key, p = {key, who, days: {}});
@@ -84,23 +88,30 @@ export function boardState() {
 
 // ---------------------------------------------------------------- posting
 let posting = false;
+const sent = new Map(); // profile key + day -> the yards this phone has posted for it (so nothing is ever sent twice)
 /** Posts this profile's day bests its doc doesn't have yet (the last POST_BACK days). Resolves true when it posted. */
 export async function autoPost() {
   const LB = daily.LB, key = B.profileKey();
   if (posting || key === 'visitor' || !LB.merge || !LB.ready || LB.off || !LB.uid) return false;
-  const mine = docs().find(p => p.id === LB.uid);
+  // (this phone's own doc, to see what it holds: from every doc, not the board as shown, which leaves out the duplicate
+  // rows daily.js HIDDEN takes off; a doc not found would be written again after every snapshot)
+  const mine = (LB.all || docs()).find(p => p.id === LB.uid);
   const posted = (mine && mine[F] && typeof mine[F][key] === 'object' && mine[F][key]) || {};
   const rec = B.load(key), top = B.dayNumber(), out = {};
   Object.keys(rec.days).map(Number).filter(n => n <= top && n > top - POST_BACK).forEach(n => {
-    const d = rec.days[n], e = entryOf(posted[n]);
-    if (!e || d.y > e.y) out[n] = {y: d.y, c: d.c, t: d.t || Date.now()};
+    const d = rec.days[n], e = entryOf(posted[n]), had = sent.get(key + ':' + n);
+    if ((!e || d.y > e.y) && !(had != null && had >= d.y)) out[n] = {y: d.y, c: d.c, t: d.t || Date.now()};
   });
   if (!Object.keys(out).length) return false;
   const body = {[F]: {[key]: out}};
   // (a phone's first post makes its doc: the board's rules want a name and a total)
   if (!mine) Object.assign(body, {nick: (daily.postName() || '').trim().slice(0, 24), g: daily.asGuest(), total: 0});
   posting = true;
-  try { await LB.merge(body); return true; } catch (_) { return false; } finally { posting = false; }
+  try {
+    await LB.merge(body);
+    Object.keys(out).forEach(n => sent.set(key + ':' + n, out[n].y));
+    return true;
+  } catch (_) { return false; } finally { posting = false; }
 }
 try {
   daily.subscribe(type => { if (type === 'lb') autoPost(); });
