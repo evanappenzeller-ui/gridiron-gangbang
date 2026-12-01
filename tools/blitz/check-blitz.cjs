@@ -473,12 +473,23 @@ const real = e => !/ERR_FAILED|net::/.test(e); // (off-site requests are blocked
       await p.evaluate(() => { location.hash = '#/puzzles/blitz'; });
       await p.waitForSelector('.v-blitz .bb-title-card', {timeout: 20000});
       await lbOff(p);
+      // first a board from the cache, empty (a slow start): the new name posts, the move waits for the server's board
+      await p.evaluate(async () => {
+        const daily = await import('/js/core/daily.js');
+        window.__posts = [];
+        Object.assign(daily.LB, {ready: true, synced: false, off: false, err: null, uid: 'doc-zee', merge: async body => { window.__posts.push(JSON.parse(JSON.stringify(body))); }});
+        daily.LB.all = daily.LB.raw = [];
+        daily.__dev.emit('lb', {why: 'snapshot'});
+      });
+      await p.waitForTimeout(300);
+      const early = await p.evaluate(() => ({posts: window.__posts, moved: localStorage.getItem('gg-blitz-moved')}));
+      assert.ok(early.moved && !early.posts.some(b => b.bb1 && Object.values(b.bb1).some(v => v === null)), `nothing cleared or dropped before the server's board (${JSON.stringify(early)})`);
       await standIn(p, 'doc-zee', 0, [{id: 'doc-zee', nick: 'Zeb', g: true, total: 0, bb1: {[zee]: {'@N': {y: 500, c: 12, t: 1}, 2: {y: 3000, c: 40, t: 1}}}}]);
-      await p.waitForFunction(([zeb]) => window.__posts.some(b => b.bb1 && b.bb1[zeb]), [zeb], {timeout: 4000});
+      await p.waitForFunction(([zee, zeb]) => window.__posts.some(b => b.bb1 && b.bb1[zeb] && b.bb1[zee] === null), [zee, zeb], {timeout: 4000});
       const after = await p.evaluate(async ([zee, zeb]) => {
         const BB = await import('/js/core/blitz-board.js');
         return {log: localStorage.getItem('gg-guest-renames'), moved: localStorage.getItem('gg-blitz-moved'), old: localStorage.getItem(`gg-blitz:${zee}:v1`),
-          rec: JSON.parse(localStorage.getItem(`gg-blitz:${zeb}:v1`)), post: window.__posts.find(b => b.bb1 && b.bb1[zeb]).bb1,
+          rec: JSON.parse(localStorage.getItem(`gg-blitz:${zeb}:v1`)), post: window.__posts.find(b => b.bb1 && b.bb1[zeb] && b.bb1[zee] === null).bb1,
           season: BB.seasonRows().map(r => `${r.name}:${r.y}:${r.played}:${r.me}`), title: document.querySelector('.bb-title-card .bb-stats b').textContent};
       }, [zee, zeb]);
       assert.ok(after.log === null && after.moved === null && after.old === null && after.rec.best === 3000 && after.rec.runs === 6, `the record moved when Blitz opened (${JSON.stringify(after)})`);

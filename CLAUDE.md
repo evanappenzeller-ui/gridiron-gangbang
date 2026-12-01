@@ -31,7 +31,8 @@ a guest who renames keeps one row: `data.js` `setGuest` logs a rename where it h
 app user either side: `RENAMES`, `gg-guest-renames`), and whenever Blitz loads (or the profile changes with it open)
 `blitz-board.js` `drain` moves their record on the phone to the new name (`core/blitz.js` `moveRecord`) and `autoPost`
 carries every day the old name posted (the season's too) to the new name and clears the old one (`bb1.<old>: null`) in one
-write (`gg-blitz-moved` till then; renaming back works the same way). Folding by the doc's name was tried and dropped: on a
+write, only from a board the server has confirmed (`LB.synced`: a first snapshot from the cache can be empty) (`gg-blitz-moved`
+till then; renaming back works the same way). Folding by the doc's name was tried and dropped: on a
 shared phone it gave one guest's runs to another. The board's list takes the keyboard (Safari), a held ↑ or Space
 scrolling it; the HUD's score gives way so Pause and the speaker stay on screen (BEST, then YDS, wrap whole onto a line the
 box doesn't show; the yards come down to 25 px by the HUD's width, `cqw`, so a long run with four-digit coins shows whole); the board card is sized by its container, not 100svh, so a turned phone (the portrait lock) shows the list; the

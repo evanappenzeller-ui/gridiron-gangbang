@@ -101,8 +101,10 @@ export async function autoPost() {
     const d = rec.days[n], e = entryOf(posted[n]), had = sent.get(key + ':' + n);
     if ((!e || d.y > e.y) && !(had != null && had >= d.y)) out[n] = {y: d.y, c: d.c, t: d.t || Date.now()};
   });
-  // a renamed guest's old names: every day they posted comes over (the season's too), and the old name comes off
-  const moved = readMoved(), olds = Object.keys(moved).filter(k => k !== key && endOf(moved, k) === key);
+  // a renamed guest's old names: every day they posted comes over (the season's too), and the old name comes off. Only
+  // from a board the server has confirmed (LB.synced): a first snapshot from the cache can be empty (offline, a slow start),
+  // and an old name missing from it would be taken as cleared and never come off. Till then the new name posts as usual.
+  const moved = LB.synced ? readMoved() : {}, olds = Object.keys(moved).filter(k => k !== key && endOf(moved, k) === key);
   const clear = olds.filter(o => o in held && held[o] !== null);
   clear.forEach(o => {
     if (typeof held[o] !== 'object') return;
