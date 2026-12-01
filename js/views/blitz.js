@@ -3,25 +3,36 @@
 // avoid with a moving background. The scenery changes every so often. The game should include coins to pick up and
 // vehicles to collect. Once the vehicle crashes, the player will continue on. Defenders come flying on to make the tackle
 // similar to the missiles in joyride. The game will start with the player breaking through the wall. The sprite
-// animations should include running, landing, and flying on their Jetpack"). Everyone; BETA on its case.
+// animations should include running, landing, and flying on their Jetpack"). Everyone; BETA on its case. The
+// defenders became flaming footballs the same day (Evan: "Replace defenders with flaming footballs").
 // The screen is the game, full screen (no tab bar): the title (he waits in his stance behind the locker-room wall), the
-// charge through the wall, the run (hold anywhere, Space, W or ↑ to fire the jetpack; let go to fall), the tackle and
-// the card (yards, coins, best). Pause: the button, Escape, or leaving the screen or the app.
-// The rules are core/blitz.js; the drawing views/blitz-art.js. Each profile's best and coins stay on this phone
-// (core/blitz.js load/bank); no board yet. Owner: BLITZ.
+// charge through the wall, the run (hold anywhere, Space, W or ↑ to fire the jetpack; let go to fall), the hit and the
+// card (yards, coins, best). Pause: the button, Escape, or leaving the screen or the app.
+// The rules are core/blitz.js; the drawing views/blitz-art.js; the sound views/blitz-sound.js (the speaker in the corner
+// turns it off). Each profile's best and coins stay on this phone (core/blitz.js load/bank); its best run of each day
+// goes on the leaderboard (core/blitz-board.js: Today and the Season, from the title's and the card's Leaderboard).
+// Owner: BLITZ.
 import * as ui from '../core/ui.js';
 import * as data from '../core/data.js';
+import * as daily from '../core/daily.js';
 import * as B from '../core/blitz.js';
+import * as BB from '../core/blitz-board.js';
 import * as A from './blitz-art.js';
+import * as SFX from './blitz-sound.js';
 import * as SC from './blitz-scenes.js';
 import * as SP from './blitz-sprites.js';
 
 const esc = data.esc;
 const nf = n => Number(n || 0).toLocaleString('en-US');
+const plural = (n, w) => `${nf(n)} ${w}${n === 1 ? '' : 's'}`;
+// the speaker in the corner (no speaker in the app's icon set)
+const SPEAKER = on => `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.5 9.2h3.8L12 5.3v13.4l-4.7-3.9H3.5z" fill="currentColor"/>`
+  + (on ? `<path d="M15.6 8.6a4.8 4.8 0 0 1 0 6.8M18.2 6.1a8.4 8.4 0 0 1 0 11.8" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/>`
+    : `<path d="M15.8 9.4l5 5.2m0-5.2l-5 5.2" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/>`) + `</svg>`;
 const ST = new Map();
 const VEH_NAME = {eagle: 'The Eagle', buggy: 'The Buggy', truck: 'The Truck'};
 const VEH_HINT = {eagle: 'Hold to climb', buggy: 'Tap to hop', truck: 'Tap to hop · faster'};
-const WHY = {zap: 'Zapped by the chains', laser: 'Caught on the first-down line', tackle: 'Tackled'};
+const WHY = {zap: 'Zapped by the chains', laser: 'Caught on the first-down line', fire: 'Torched by a flaming football'};
 
 // ============================================================================ Markup
 function cardTitle(s) {
@@ -29,20 +40,62 @@ function cardTitle(s) {
   return `<div class="bb-card bb-title-card">`
     + `<p class="bb-kick">GRIDIRON HUB <i>BETA</i></p>`
     + `<h1 class="bb-logo"><span>BLITZ</span><b>BREAKOUT</b></h1>`
-    + `<p class="bb-how">Hold to fire the jetpack, let go to fall. Dodge the chains, the first-down line and the defenders flying in. A crate gives you a ride that takes one hit for you.</p>`
+    + `<p class="bb-how">Hold to fire the jetpack, let go to fall. Dodge the chains, the first-down line and the flaming footballs. A crate gives you a ride that takes one hit for you.</p>`
     + `<div class="bb-stats"><span><b>${nf(r.best)}</b><small>Best yards</small></span><span><b>${nf(r.coins)}</b><small>Coins</small></span><span><b>${nf(r.runs)}</b><small>Runs</small></span></div>`
     + `<button type="button" class="bb-btn is-go" data-bb-play>${ui.icon('play-fill')}<span>Break out</span></button>`
+    + boardLinkHTML()
     + `</div>`;
   void s;
 }
+// The way to the leaderboard, with where you stand today (patched as the board comes in: placeText)
+function placeText() {
+  if (BB.boardState() !== 'ready') return '';
+  const me = BB.myPlace();
+  if (me) return `${ui.ordinal(me.rank)} of ${nf(me.of)} today`;
+  const top = BB.boardRows()[0];
+  return top ? `Leader: ${top.name} ${nf(top.y)}` : '';
+}
+const boardLinkHTML = () => `<button type="button" class="bb-link" data-bb-board>${ui.icon('trophy-fill')}<span>Leaderboard</span>`
+  + `<em data-bb-place>${esc(placeText())}</em>${ui.icon('chevron-right')}</button>`;
+// The leaderboard: Today (everyone's best run today) and the Season (everyone's best run so far)
+function cardBoard(s) {
+  const tab = s.boardTab === 'season' ? 'season' : 'today';
+  return `<div class="bb-card bb-board-card" role="dialog" aria-label="Leaderboard">`
+    + `<h2 class="bb-h bb-board-h">${ui.icon('trophy-fill')}<span>Leaderboard</span></h2>`
+    + `<div class="bb-tabs" role="tablist" aria-label="Leaderboard">`
+    + [['today', 'Today'], ['season', 'Season']].map(([k, w]) => `<button type="button" role="tab" class="bb-tab" id="bb-tab-${k}" aria-controls="bb-rows" aria-selected="${k === tab}" tabindex="${k === tab ? 0 : -1}" data-bb-tab="${k}">${w}</button>`).join('')
+    + `</div><div class="bb-board" id="bb-rows" role="tabpanel" aria-labelledby="bb-tab-${tab}" data-bb-rows>${boardBody(tab)}</div>`
+    + `<button type="button" class="bb-btn" data-bb-board-done>${ui.icon('chevron-left')}<span>Back</span></button>`
+    + `</div>`;
+}
+function boardBody(tab) {
+  const st = BB.boardState(), note = t => `<p class="bb-note">${esc(t)}</p>`;
+  if (st === 'off') return note('The leaderboard isn’t available on this phone.');
+  if (st === 'wait') return note('The leaderboard couldn’t load. Check your connection and come back.');
+  if (st === 'loading') return note('Loading the leaderboard…');
+  const rows = tab === 'season' ? BB.seasonRows() : BB.boardRows();
+  const foot = B.profileKey() === 'visitor' ? note('Pick who you are (Who are you?) to put your runs on the board.') : '';
+  if (!rows.length) return note(tab === 'season' ? 'No runs on the board yet.' : 'No runs on the board today. Be the first.') + foot;
+  return `<ol class="bb-rows">${rows.map(r => rowHTML(r, tab)).join('')}</ol>${foot}`;
+}
+function rowHTML(r, tab) {
+  const sub = tab === 'season' ? `${plural(r.played, 'day')} played` : plural(r.c, 'coin');
+  const label = `${ui.ordinal(r.rank)}, ${r.name}${r.me ? ', you' : ''}${r.guest ? ', guest' : ''}: ${nf(r.y)} yards. ${sub}`;
+  return `<li class="bb-r${r.me ? ' is-me' : ''}" aria-label="${esc(label)}">`
+    + `<span class="bb-r-rk${r.rank <= 3 ? ' is-r' + r.rank : ''}" aria-hidden="true">${r.rank}</span>`
+    + `<span class="bb-r-av" aria-hidden="true">${ui.nickAvatar(r.name, {size: 30, managerId: r.managerId || null, you: r.me})}</span>`
+    + `<span class="bb-r-nm" aria-hidden="true"><b>${esc(r.name)}${r.me ? ' <i>YOU</i>' : r.guest ? ' <i class="is-g">GUEST</i>' : ''}</b><small>${esc(sub)}</small></span>`
+    + `<span class="bb-r-v" aria-hidden="true"><b>${nf(r.y)}</b><small>YDS</small></span></li>`;
+}
 function cardOver(s) {
   const run = s.run, yd = B.yards(run), res = s.result || {rec: B.load(), newBest: false};
-  const why = run.why === 'tackle' && run.by !== '' ? `Tackled by #${run.by}` : WHY[run.why] || 'Down';
+  const why = WHY[run.why] || 'Down';
   return `<div class="bb-card bb-over-card" role="group" aria-label="Run over">`
     + `<p class="bb-kick">${esc(why)}</p>`
     + `<p class="bb-yd"><b>${nf(yd)}</b><small>YARDS</small></p>`
     + (res.newBest ? `<p class="bb-best is-new">NEW BEST</p>` : `<p class="bb-best">Best ${nf(res.rec.best)} yds</p>`)
     + `<div class="bb-stats"><span><b>${nf(run.coins)}</b><small>Coins this run</small></span><span><b>${nf(res.rec.coins)}</b><small>Coins banked</small></span><span><b>${nf(run.vehicles)}</b><small>Rides</small></span></div>`
+    + boardLinkHTML()
     + `<div class="bb-row"><button type="button" class="bb-btn is-go" data-bb-play>${ui.icon('football')}<span>Run it back</span></button>`
     + `<button type="button" class="bb-btn" data-back>${ui.icon('chevron-left')}<span>Leave</span></button></div>`
     + `</div>`;
@@ -97,6 +150,40 @@ function exhaust(s, dt) {
       : {k: 'smoke', x: px - 9 * B.SIZE + rnd(-3, 3), y: p.y - 6 * B.SIZE + rnd(0, 4), vx: -run.speed * 0.35 + rnd(-30, 10), vy: rnd(60, 140), life: rnd(0.35, 0.6), max: 0.6, r0: rnd(2.5, 4.5), c: '215,215,222'});
   }
 }
+// Embers and smoke off each flaming football in flight, and smoke off him for a moment after one's caught him.
+function embers(s, dt) {
+  const run = s.run;
+  s.emT = (s.emT || 0) + dt;
+  const n = Math.floor(s.emT / 0.03);
+  s.emT -= n * 0.03;
+  for (let i = 0; i < n; i++) {
+    for (const e of run.ents) {
+      if (e.k !== 'ball' || e.state !== 'fly' || e.fx > run.x + s.vw + 30) continue;
+      const fly = run.speed + B.FIRE_V;
+      s.fx.push(Math.random() < 0.6
+        ? {k: 'spark', x: e.fx + rnd(10, 40) * B.SIZE, y: e.y + rnd(-6, 6) * B.SIZE, vx: fly * 0.55 + rnd(-30, 30), vy: rnd(-50, 40), life: rnd(0.2, 0.45), max: 0.45, c: Math.random() < 0.5 ? '#FFB21E' : '#FF6A1A'}
+        : {k: 'smoke', x: e.fx + rnd(40, 70) * B.SIZE, y: e.y + rnd(-5, 5) * B.SIZE, vx: fly * 0.4 + rnd(-20, 20), vy: rnd(-50, -10), life: rnd(0.35, 0.6), max: 0.6, r0: rnd(3, 6), c: '64,58,56'});
+    }
+    if (s.scorch > 0 && run.phase !== 'run') {
+      const x = run.x + B.playerX(run.vw), y = run.p.y - rnd(10, 40);
+      s.fx.push(Math.random() < 0.35
+        ? {k: 'flame', x: x + rnd(-8, 8), y, vx: rnd(-30, 30), vy: rnd(-90, -40), life: rnd(0.15, 0.3), max: 0.3, r0: rnd(2, 4)}
+        : {k: 'smoke', x: x + rnd(-8, 8), y, vx: rnd(-20, 20), vy: rnd(-70, -30), life: rnd(0.5, 0.9), max: 0.9, r0: rnd(3, 6), c: '80,74,70'});
+    }
+  }
+  if (s.scorch > 0) s.scorch = Math.max(0, s.scorch - dt);
+}
+// What sounds as long as it lasts: the jetpack while he holds (the Eagle's boost too), a ride's motor; and the
+// first-down line's beam as it comes on (the core says when the warning starts; the beam is its warning's end).
+function sounds(s) {
+  const run = s.run, v = run.veh && run.veh.kind;
+  s.snd.engine(run.phase !== 'run' ? null : v && v !== 'eagle' ? 'motor' : 'jet', run.p.thrust, run.speed);
+  for (const e of run.ents) {
+    if (e.k !== 'laser' || e.beamed || run.t - e.t0 < e.warn) continue;
+    e.beamed = true;
+    if (!(run.t - (s.beamAt || -9) < 0.4)) { s.beamAt = run.t; s.snd.play('beam'); }
+  }
+}
 function stepFx(s, dt) {
   for (const f of s.fx) {
     f.life -= dt;
@@ -125,22 +212,40 @@ function drawFx(ctx, s) {
 function takeEvents(s) {
   const run = s.run, px = run.x + B.playerX(run.vw);
   for (const e of run.ev) {
-    if (e.k === 'smash') { smash(s, e.x); hint(s, true); }
-    else if (e.k === 'coin') { s.coinPop = 1; burst(s, 4, () => ({k: 'spark', x: e.x, y: e.y, vx: rnd(-60, 60), vy: rnd(-80, 30), life: 0.3, max: 0.3, c: '#FFE27A'})); }
-    else if (e.k === 'land') burst(s, 8, i => ({k: 'dust', x: px + (i < 4 ? -1 : 1) * rnd(2, 10), y: B.FLOOR - 2, vx: (i < 4 ? -1 : 1) * rnd(20, 60) - run.speed * 0.3, vy: rnd(-30, -6), life: 0.4, max: 0.4, r0: rnd(2, 4)}));
+    const snd = s.snd;
+    if (e.k === 'smash') { smash(s, e.x); hint(s, true); snd.play('smash'); }
+    else if (e.k === 'coin') { s.coinPop = 1; snd.play('coin'); burst(s, 4, () => ({k: 'spark', x: e.x, y: e.y, vx: rnd(-60, 60), vy: rnd(-80, 30), life: 0.3, max: 0.3, c: '#FFE27A'})); }
+    else if (e.k === 'land') {
+      snd.play('thud', {k: Math.min(1, e.v / 900) * 0.6});
+      burst(s, 8, i => ({k: 'dust', x: px + (i < 4 ? -1 : 1) * rnd(2, 10), y: B.FLOOR - 2, vx: (i < 4 ? -1 : 1) * rnd(20, 60) - run.speed * 0.3, vy: rnd(-30, -6), life: 0.4, max: 0.4, r0: rnd(2, 4)}));
+    }
     else if (e.k === 'mount') {
-      banner(s, VEH_NAME[e.kind], VEH_HINT[e.kind]); buzz(s, 'success');
+      banner(s, VEH_NAME[e.kind], VEH_HINT[e.kind]); buzz(s, 'success'); snd.play('mount');
       burst(s, 1, () => ({k: 'ring', x: px, y: run.p.y - 20, vx: 0, vy: 0, life: 0.5, max: 0.5, c: '#FFD23F'}));
     } else if (e.k === 'crash') {
-      shake(s, 7); s.flash = 0.5; buzz(s, 'warning');
+      shake(s, 7); s.flash = 0.5; buzz(s, 'warning'); snd.play('crash');
       const col = e.kind === 'eagle' ? ['#F4EFE6', '#8E2A1E', '#C9962E'] : e.kind === 'buggy' ? ['#C8202E', '#5A606C', '#2A2D33'] : ['#C8402A', '#E8E8E8', '#2A2D33'];
       burst(s, 34, () => ({k: 'debris', x: e.x + rnd(-20, 20), y: e.y - rnd(4, e.kind === 'eagle' ? 50 : 30), vx: rnd(-120, 260), vy: rnd(-420, -60), r: 0, vr: rnd(-12, 12), life: rnd(0.9, 1.6), max: 1.6, c: col[Math.floor(Math.random() * 3)], w: rnd(3, 9), h: rnd(2, 6)}));
       burst(s, 18, () => ({k: 'smoke', x: e.x + rnd(-20, 20), y: e.y - rnd(0, 50), vx: rnd(-30, 60), vy: rnd(-60, 0), life: rnd(0.6, 1.1), max: 1.1, r0: rnd(6, 14), c: '90,90,95'}));
       burst(s, 14, () => ({k: 'flame', x: e.x + rnd(-14, 14), y: e.y - rnd(0, 40), vx: rnd(-80, 80), vy: rnd(-120, 40), life: rnd(0.2, 0.4), max: 0.4, r0: rnd(3, 6)}));
       banner(s, 'Wrecked!', 'Keep going');
-    } else if (e.k === 'hit') { shake(s, 10); s.flash = 0.6; buzz(s, 'error'); s.tackler = e.why === 'tackle'; }
-    else if (e.k === 'thud') { shake(s, 4); burst(s, 6, () => ({k: 'dust', x: px + rnd(-8, 8), y: B.FLOOR - 2, vx: rnd(-40, 40), vy: rnd(-40, -10), life: 0.5, max: 0.5, r0: rnd(3, 5)})); }
-    else if (e.k === 'zone') { const sc = B.SCENES[e.sc]; s.zoneShown = e.sc; banner(s, sc.name, sc.tag, true); }
+    } else if (e.k === 'hit') {
+      shake(s, 10); s.flash = 0.6; buzz(s, 'error'); snd.play(e.why === 'zap' ? 'zap' : 'hit');
+      if (e.why === 'fire') s.scorch = 1.6;
+    }
+    else if (e.k === 'burst') {
+      // the ball bursts on him: a puff of fire, embers, smoke
+      snd.play('burst');
+      burst(s, 22, () => ({k: 'flame', x: e.x + rnd(-8, 8), y: e.y + rnd(-8, 8), vx: rnd(-160, 160), vy: rnd(-180, 120), life: rnd(0.25, 0.5), max: 0.5, r0: rnd(3, 7)}));
+      burst(s, 16, () => ({k: 'spark', x: e.x, y: e.y, vx: rnd(-220, 220), vy: rnd(-240, 120), life: rnd(0.3, 0.7), max: 0.7, c: Math.random() < 0.5 ? '#FFB21E' : '#FFE27A'}));
+      burst(s, 12, () => ({k: 'smoke', x: e.x + rnd(-10, 10), y: e.y + rnd(-10, 6), vx: rnd(-40, 60), vy: rnd(-70, -10), life: rnd(0.7, 1.2), max: 1.2, r0: rnd(5, 11), c: '70,62,58'}));
+    }
+    else if (e.k === 'thud') { shake(s, 4); snd.play('thud', {k: 0.8}); burst(s, 6, () => ({k: 'dust', x: px + rnd(-8, 8), y: B.FLOOR - 2, vx: rnd(-40, 40), vy: rnd(-40, -10), life: 0.5, max: 0.5, r0: rnd(3, 5)})); }
+    else if (e.k === 'zone') { const sc = B.SCENES[e.sc]; s.zoneShown = e.sc; banner(s, sc.name, sc.tag, true); snd.play('zone'); }
+    else if (e.k === 'warn') snd.play('ballWarn');
+    else if (e.k === 'fire') snd.play('whoosh');
+    else if (e.k === 'laser') snd.play('lineWarn');
+    else if (e.k === 'hop') snd.play('hop');
     else if (e.k === 'over') finish(s);
   }
   run.ev.length = 0;
@@ -164,23 +269,39 @@ function setMode(s, m) {
   s.mode = m;
   s.root.dataset.mode = m;
   const card = s.el.querySelector('[data-bb-card]');
-  card.innerHTML = m === 'title' ? cardTitle(s) : m === 'over' ? cardOver(s) : m === 'paused' ? cardPause() : '';
+  card.innerHTML = m === 'title' ? cardTitle(s) : m === 'over' ? cardOver(s) : m === 'paused' ? cardPause() : m === 'board' ? cardBoard(s) : '';
   card.hidden = !card.innerHTML;
   s.el.querySelector('[data-bb-pause]').hidden = m !== 'play';
   s.el.querySelector('[data-bb-back]').hidden = m === 'play';
-  const go = card.querySelector('[data-bb-play], [data-bb-resume]');
-  if (go && m !== 'title') setTimeout(() => { if (s.mode === m) go.focus({preventScroll: true}); }, 60);
+  const go = card.querySelector(m === 'board' ? '[aria-selected="true"]' : s.focusBoard ? '[data-bb-board]' : '[data-bb-play], [data-bb-resume]');
+  if (go && (m !== 'title' || s.focusBoard)) setTimeout(() => { if (s.mode === m) go.focus({preventScroll: true}); }, 60);
+  s.focusBoard = false;
+  if (m !== 'play') s.snd.engine(null, false);
+  if (m === 'paused') s.snd.suspend(); else s.snd.resume();
   hud(s, true);
+}
+// the leaderboard opens over the title or the card, and Back goes back to it (the Leaderboard button focused)
+function openBoard(s) { if (s.mode !== 'title' && s.mode !== 'over') return; s.boardFrom = s.mode; setMode(s, 'board'); }
+function closeBoard(s) { if (s.mode !== 'board') return; s.focusBoard = true; setMode(s, s.boardFrom === 'over' && s.run ? 'over' : 'title'); }
+// the board as it comes in or changes: the rows (focus stays where it is) and the place by the Leaderboard button
+function boardChanged(s) {
+  if (s.dead) return;
+  const rows = s.el.querySelector('[data-bb-rows]');
+  if (rows && s.mode === 'board') rows.innerHTML = boardBody(s.boardTab === 'season' ? 'season' : 'today');
+  const place = s.el.querySelector('[data-bb-place]');
+  if (place) { const t = placeText(); if (place.textContent !== t) place.textContent = t; }
 }
 function start(s) {
   s.run = B.newRun(undefined, s.vw);
-  s.fx = []; s.wallGone = false; s.zoneShown = 0; s.tackler = false; s.result = null; s.held = false; s.keys.clear(); s.ptrs.clear();
+  s.fx = []; s.wallGone = false; s.zoneShown = 0; s.scorch = 0; s.beamAt = -9; s.result = null; s.held = false; s.keys.clear(); s.ptrs.clear();
   setMode(s, 'play');
   ui.lsSet('gg-blitz-seen', '1');
 }
 function pause(s) { if (s.mode === 'play' && s.run && (s.run.phase === 'run' || s.run.phase === 'intro')) { s.held = false; setMode(s, 'paused'); } }
 function finish(s) {
   s.result = B.bank(s.run);
+  BB.autoPost().then(posted => { if (posted) boardChanged(s); });
+  s.snd.play('over', {best: s.result.newBest});
   setMode(s, 'over');
   ui.announce(`${B.yards(s.run)} yards, ${s.run.coins} coins${s.result.newBest ? ', a new best' : ''}.`);
 }
@@ -191,6 +312,20 @@ function hud(s, force) {
   s.el.querySelector('[data-bb-yd]').textContent = nf(yd);
   s.el.querySelector('[data-bb-coins]').textContent = nf(coins);
   if (force) s.el.querySelector('[data-bb-best]').textContent = `BEST ${nf(B.load().best)}`;
+}
+
+function setTab(s, tab, focus) {
+  if (s.mode !== 'board' || (tab !== 'today' && tab !== 'season')) return;
+  s.boardTab = tab;
+  s.el.querySelectorAll('[data-bb-tab]').forEach(b => { const on = b.dataset.bbTab === tab; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; if (on && focus) b.focus(); });
+  const rows = s.el.querySelector('[data-bb-rows]');
+  if (rows) { rows.setAttribute('aria-labelledby', 'bb-tab-' + tab); rows.innerHTML = boardBody(tab); rows.scrollTop = 0; }
+}
+function soundButton(s) {
+  const b = s.el.querySelector('[data-bb-sound]'), on = s.snd.on();
+  if (!b) return;
+  b.setAttribute('aria-pressed', String(on)); b.innerHTML = SPEAKER(on);
+  ui.announce(on ? 'Sound on' : 'Sound off');
 }
 
 // ============================================================================ The frame
@@ -204,6 +339,8 @@ function frame(s, now) {
     for (let i = 0; i < 2; i++) B.step(s.run, dt / 2, s.held || s.keys.size > 0);
     s.stride = (s.stride || 0) + dt * (s.run.speed || 0) * 0.075;
     exhaust(s, dt);
+    embers(s, dt);
+    sounds(s);
     takeEvents(s);
     if (s.hintOn && s.run.t > 3.2) hint(s, false);
     hud(s, false);
@@ -243,9 +380,9 @@ function draw(s) {
       if (e.k === 'laser' && age > 0) {
         const on = age > e.warn && age < e.warn + e.on;
         A.drawLaser(ctx, cam, cam + s.vw, e.y, t, Math.min(1, age / e.warn), on, on ? Math.min(1, (e.warn + e.on - age) / 0.15) : 1);
-      } else if (e.k === 'def' && age >= 0) {
+      } else if (e.k === 'ball' && age >= 0) {
         if (e.state === 'warn') A.drawWarn(ctx, cam + s.vw - 20, e.y, t, Math.min(1, age / e.warn), age >= e.warn);
-        else if (e.state === 'fly') at(ctx, e.fx, e.y, () => A.drawDefender(ctx, 0, 0, t, String(e.n)));
+        else if (e.state === 'fly') at(ctx, e.fx, e.y, () => A.drawFireball(ctx, t));
       }
     }
   }
@@ -255,7 +392,7 @@ function draw(s) {
   ctx.restore();
   if (s.flash > 0) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = `rgba(255,255,255,${Math.min(0.75, s.flash * 0.8)})`; ctx.fillRect(0, 0, s.cv.width, s.cv.height); }
 }
-// He (and his ride, and a tackler) is drawn SIZE times the art's units, about his feet.
+// He (and his ride, and a flaming football) is drawn SIZE times the art's units, about his feet (the ball about its middle).
 function at(ctx, x, y, fn) { ctx.save(); ctx.translate(x, y); ctx.scale(B.SIZE, B.SIZE); fn(); ctx.restore(); }
 // Evan's sprites when they've loaded (views/blitz-sprites.js); the drawn rig and rides until then. RUN_H: how tall the
 // runner's sprite stands (world units).
@@ -299,12 +436,8 @@ function drawPlayer(s, ctx, t) {
     const rot = p.ang;
     if (sp) {
       SP.draw(ctx, 'runner', 'stance', 0, x, p.y, kR, {rot, pivot: RUN_H * 0.35});
-      if (s.tackler) at(ctx, x, p.y, () => { ctx.save(); ctx.translate(-10, -14); ctx.rotate(rot * 0.8); A.drawDefender(ctx, 0, 0, 0, String(run.by)); ctx.restore(); });
     } else {
-      at(ctx, x, p.y, () => {
-        A.drawRunner(ctx, A.poseOf('tumble', t), 0, 0, t, {rot});
-        if (s.tackler) { ctx.save(); ctx.translate(-10, -14); ctx.rotate(rot * 0.8); A.drawDefender(ctx, 0, 0, 0, String(run.by)); ctx.restore(); }
-      });
+      at(ctx, x, p.y, () => A.drawRunner(ctx, A.poseOf('tumble', t), 0, 0, t, {rot}));
     }
     return;
   }
@@ -359,6 +492,11 @@ function bind(s) {
   s.onKey = e => {
     if (!s.ctx.visible) return;
     if (e.type === 'keydown' && e.code === 'Escape' && s.mode === 'play') { pause(s); e.preventDefault(); return; }
+    if (e.type === 'keydown' && e.code === 'Escape' && s.mode === 'board') { closeBoard(s); e.preventDefault(); return; }
+    // the leaderboard's two tabs: the arrows move between them
+    if (e.type === 'keydown' && s.mode === 'board' && (e.code === 'ArrowLeft' || e.code === 'ArrowRight') && e.target.closest && e.target.closest('[data-bb-tab]')) {
+      setTab(s, s.boardTab === 'season' ? 'today' : 'season', true); e.preventDefault(); return;
+    }
     if (!HOLD.includes(e.code)) return;
     if (s.mode !== 'play') {
       // off play, a key held from the run, and any auto-repeat, is swallowed: it never presses Resume or Run it back
@@ -378,9 +516,14 @@ function bind(s) {
   document.addEventListener('visibilitychange', s.onVis);
   s.root.addEventListener('pointerdown', s.onAny = e => { s.touch = e.pointerType === 'touch'; }, true);
   s.root.addEventListener('click', s.onClick = e => {
-    if (e.target.closest('[data-bb-play]')) { buzz(s, 'light'); start(s); return; }
+    if (e.target.closest('[data-bb-sound]')) { s.snd.set(!s.snd.on()); soundButton(s); return; }
+    if (e.target.closest('[data-bb-play]')) { buzz(s, 'light'); s.snd.unlock(); start(s); return; }
+    if (e.target.closest('[data-bb-board]')) { openBoard(s); return; }
+    if (e.target.closest('[data-bb-board-done]')) { closeBoard(s); return; }
+    const tab = e.target.closest('[data-bb-tab]');
+    if (tab) { setTab(s, tab.dataset.bbTab, false); return; }
     if (e.target.closest('[data-bb-pause]')) { pause(s); return; }
-    if (e.target.closest('[data-bb-resume]')) { s.last = 0; setMode(s, 'play'); return; }
+    if (e.target.closest('[data-bb-resume]')) { s.last = 0; s.snd.unlock(); setMode(s, 'play'); return; }
     if (e.target.closest('[data-bb-quit]')) { s.run.phase = 'over'; finish(s); }
   });
 }
@@ -397,6 +540,7 @@ export default {
       + `<button type="button" class="bb-icon" data-bb-back data-back aria-label="Back">${ui.icon('chevron-left')}</button>`
       + `<div class="bb-score" aria-live="off"><b data-bb-yd>0</b><small>YDS</small><span class="bb-best" data-bb-best></span></div>`
       + `<div class="bb-coins"><i class="bb-coin" aria-hidden="true"></i><b data-bb-coins>0</b></div>`
+      + `<button type="button" class="bb-icon" data-bb-sound aria-label="Sound" aria-pressed="${SFX.soundOn()}">${SPEAKER(SFX.soundOn())}</button>`
       + `<button type="button" class="bb-icon" data-bb-pause hidden aria-label="Pause">${ui.icon('pause-fill')}</button>`
       + `</div>`
       + `<div class="bb-banner" data-bb-banner aria-hidden="true"></div>`
@@ -408,12 +552,15 @@ export default {
   mount(el, ctx) {
     const root = el.querySelector('[data-bb]');
     const s = {ctx, el: root, root, cv: root.querySelector('canvas'), run: null, fx: [], mode: 'title', held: false, keys: new Set(), ptrs: new Set(), swallow: new Set(),
-      shake: 0, flash: 0, clock: 0, last: 0, zoneShown: 0, dead: false};
+      shake: 0, flash: 0, clock: 0, last: 0, zoneShown: 0, dead: false, boardTab: 'today', snd: SFX.create()};
     s.g = s.cv.getContext('2d');
     ST.set(ctx, s);
     document.documentElement.classList.add('is-blitz');
     SC.loadAll(); // (the locker room first, for the title; the rest after it, in the order they come)
     SP.loadAll(); // (Evan's sprites: the runner and the rides)
+    // the leaderboard: the board starts once the day's puzzles have loaded (core/daily.js), and comes in by itself
+    daily.ensure().catch(() => {});
+    s.unsubBoard = daily.subscribe(type => { if (type === 'lb' || type === 'ready' || type === 'error') boardChanged(s); });
     size(s);
     s.ro = new ResizeObserver(() => size(s));
     s.ro.observe(root);
@@ -427,7 +574,8 @@ export default {
     const s = ST.get(ctx);
     if (!s || s.dead) return;
     if (s.mode === 'title') setMode(s, 'title'); // (the title card's best, coins and runs are the profile's)
-    else hud(s, true);
+    else { hud(s, true); boardChanged(s); }
+    BB.autoPost();
   },
 
   onShow(ctx) {
@@ -441,6 +589,7 @@ export default {
     document.documentElement.classList.remove('is-blitz');
     if (!s) return;
     pause(s);
+    s.snd.suspend();
     cancelAnimationFrame(s.raf); s.raf = 0;
   },
 
@@ -451,6 +600,8 @@ export default {
     s.dead = true;
     cancelAnimationFrame(s.raf);
     clearTimeout(s.bannerT);
+    s.snd.close();
+    s.unsubBoard && s.unsubBoard();
     s.ro && s.ro.disconnect();
     window.removeEventListener('keydown', s.onKey); window.removeEventListener('keyup', s.onKey);
     window.removeEventListener('blur', s.onBlur);

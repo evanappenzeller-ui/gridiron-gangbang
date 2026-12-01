@@ -1,5 +1,33 @@
 # Gridiron Gangbang: rules for working on this app
 
+## Blitz Breakout: flaming footballs, a leaderboard and sound (December 1, 2026)
+
+Evan: "Replace defenders with flaming footballs. Continue with leaderboard, sound and ship." Everyone.
+Flaming footballs: the diving defenders are gone (their rig kit, dive pose and tackler on the tumble too). `core/blitz.js`
+`fireball` (k 'ball') keeps their clock and warning (the badge at the right edge follows his middle, locks, then the ball
+comes in at `FIRE_V` 400 over the run's speed, one to three in a row); its hit box is the ball alone (`BALL`, half 11 x 6.5,
+x `SIZE`), never its flames; a hit is `why: 'fire'` ("Torched by a flaming football") and bursts on him (fire, embers,
+smoke, smoke off him as he tumbles). `views/blitz-art.js` `drawFireball` (a football in a spiral, laces rolling, a trail of
+glowing puffs, flames licking its back) and `drawWarn` (the ball in a red badge with a !); `views/blitz.js` `embers`.
+The booklet's third tile is FIREBALLS (`blitz-book-v3.webp`, `tools/blitz/booklet.cjs`).
+Leaderboard: in the game (the case keeps Evan's printed back): a Leaderboard button on the title and the run's card, with
+where you stand today ("2nd of 5 today", or the leader), opens Today (everyone's best run of the day; as many runs as you
+like) and Season (everyone's best since the game's first day, with days played); Escape or Back goes back. Days count
+from `core/blitz.js` `START` (Dec 1 2026, day 1, local midnight); `bank` keeps each profile's best of each day (`days`,
+60 days). `core/blitz-board.js` posts a profile's day best when it beats what its phone's board doc has, under its own
+profile key (`bb1: {<profile key>: {<day>: {y, c, t}}}`, so a phone that changes who it is never posts one person's runs
+as another's), after a run, when the board comes in and when the app comes back; an unselected phone posts nothing.
+Rows read `daily.LB.raw` (THE RULE), names by `realm-active.js` `visitWho` (members, app users, guests from a guest's doc;
+no one's rows hidden); a day's best across a person's phones is the longest, ties to whoever ran it first.
+Sound: `views/blitz-sound.js`, every effect made with Web Audio (no files): the jetpack's roar while he holds (the Eagle's
+boost too) and a ride's motor, coins (rising on a streak), the wall, the chains, the line's warning beeps and beam, a
+football's alarm and whoosh and its burst, the hit, a landing, a ride picked up and wrecked, a hop, a new place, the card
+(a fanfare for a new best). The speaker in the corner turns it off and on (`gg-blitz-sound`, per phone); the audio starts
+with Break out (a gesture), is suspended on pause and while hidden, and closed when the screen goes.
+Verify `node tools/blitz/check-blitz.cjs` (now also: a stand-in board with a member, an app user, a guest and no one's row,
+Today and Season, the post under Mason's key once and not for a worse run, his place, the speaker, every effect, suspend
+on pause; the clock set to Dec 3 2026), and the home, case-flip, launch, swipe-back and media-room checks.
+
 ## Blitz Breakout: a side-on flight game, first design (December 1, 2026)
 
 Evan: "Start designing a Jetpack joyride like game called blitz breakout. The game will play like Jetpack joyride with
@@ -9,7 +37,7 @@ similar to the missiles in joyride. The game will start with the player breaking
 should include running, landing, and flying on their Jetpack (or whatever we decide is the propulsion system)." Everyone
 (the standing rule); its case says BETA while it's designed. Our own game in that genre: its own names, art and rules, no
 Jetpack Joyride names, characters or art. A case on the Home shelf after Return Man (`views/games.js` `blitz`, LASTING: no
-board yet, its printed back Evan's back cover (`g.back`), no flip control) opens `#/puzzles/blitz` (`views/blitz.js`, `chrome: 'none'`, full
+board on the case (the game has its own, below), its printed back Evan's back cover (`g.back`), no flip control) opens `#/puzzles/blitz` (`views/blitz.js`, `chrome: 'none'`, full
 screen, `html.is-blitz` hides the tab bar; no swipe back: `app.js` `NO_SWIPE_BACK`). Rules in `core/blitz.js` (seeded,
 world units: the band 0..400, 12 a yard); the drawn art in `views/blitz-art.js` (hazards, coins, crates, the wall, the
 stand-ins); styles `css/views/blitz.css`. The title: he waits crouched behind the locker-room wall; Break out: he charges
@@ -25,15 +53,16 @@ sized for play (`RIDE_FIT`: a matched helmet would make the buggy half a phone w
 (the buggy's rows by their own `helmet`, the truck's frames by their own `s`). Until a sheet loads the jointed rig
 (`poseOf`, in his colours) and the drawn rides stand in. The hit circles scale with `SIZE`; the rides' are fitted to
 their sprites (`VEH`; the check can draw them: `window.__bbHit`). The second eagle sheet (on wheels) is cut but not used.
-The defenders are purple and white (`DEF_KIT`), since the hero is red. The speed
+The speed
 climbs from 165 toward 345 units a second. Hazards: the chain gang's electrified chains (single, staggered pairs, spinning
 from 15% difficulty, gates from 30%), the first-down line (a warning, then a beam across; never while a chain is ahead) and
-defenders (a red warning at the right edge follows him, locks, then he dives in for the tackle; up to three in a row as it
-gets on). Coins in patterns. A crate (every 2,600-3,800 units, none while riding) gives a ride: the Eagle (hold to climb,
+flaming footballs (they replaced the defenders the same day, below: a red warning at the right edge follows him, locks,
+then the ball comes in on fire; up to three in a row as it gets on). Coins in patterns. A crate (every 2,600-3,800 units, none while riding) gives a ride: the Eagle (hold to climb,
 glide down when let go, a bigger coin pull), the Buggy (tap to hop), the Truck (tap to hop, 30% faster, flames on); any
 hit wrecks it
 (debris, smoke, "Wrecked!") and he flies on with 1.5 s of blinking safety. Any other hit: he tumbles, bounces, skids, and
-the card shows how (Tackled by #NN, the chains, the first-down line), yards, coins, NEW BEST, Run it back / Leave. The
+the card shows how (Torched by a flaming football, the chains, the first-down line), yards, coins, NEW BEST, the
+Leaderboard, Run it back / Leave. The
 scenery is Evan's panoramas (same day, nine pictures: "Use these for the background scenery"): `core/blitz.js` `SCENES`,
 `img/blitz/scenes/<id>-v1.webp` (2172 x 724, `tools/blitz/scenes.py`), drawn by `views/blitz-scenes.js`. The Locker Room
 first, then The Practice Field, Game Day, The Sports Bar, The Strip, The Highway, The Boardwalk, round again (not the
@@ -54,10 +83,10 @@ placed in slices with the gap built in (picking and retrying could find no room 
 ~1,250 yards); the view's `update()` keeps a run through the app's 'data'/'me' refreshes (they rebuilt it and lost the
 run); a fly key held through a pause is swallowed, never stuck on after Resume or pressing the card's buttons
 (`s.swallow`); every finger counts (`s.ptrs`); gateways draw in their own pass (no pop-in at the edge); the defenders'
-numbers read the right way (`DEF_KIT.flipNum`); the jetpack's exhaust is flame and smoke, the landing keeps the pack on
-(`landpack`). Each profile's best, banked coins and runs
-stay on the phone (`gg-blitz:<profile key>:v1`, `core/blitz.js` `load`/`bank`; nothing posted; the coins are for a later
-shop). The case (same day, Evan sent a picture of a Blitz Breakout case, cover, back, disc and a pamphlet: "Game case. Do
+numbers read the right way (retired with the defenders); the jetpack's exhaust is flame and smoke, the landing keeps the pack on
+(`landpack`). Each profile's best, banked coins, runs and
+its best run of each day stay on the phone (`gg-blitz:<profile key>:v1`, `core/blitz.js` `load`/`bank`; the coins are for
+a later shop); the day bests go on the leaderboard (below). The case (same day, Evan sent a picture of a Blitz Breakout case, cover, back, disc and a pamphlet: "Game case. Do
 not import that pamphlet. Create your own"): `tools/blitz/case_crop.py` cuts his cover, back cover and disc out of the
 picture (kept as `tools/blitz/src/case-source.png`), un-warping the photo's lean: `blitz-cover-v2.webp` (808 x 1040; the
 shelf shows its middle, the whole title), `blitz-back-v1.webp` (the printed back, `g.back`: fitted to the slot's width,
@@ -66,12 +95,13 @@ shelf shows its middle, the whole title), `blitz-back-v1.webp` (the printed back
 2x Coins, game modes or endzone: none of them are in the game): `tools/blitz/booklet.cjs` draws `blitz-book-v2.webp`,
 the arcade insert card three judges chose from three designs, with their fixes: HOLD TO FLY! in the cover's chrome and
 gold with its lightning, a finger held on the screen, Evan's runner (his flight frame, cut out) climbing out of the wall
-he broke with his flame carried on, coins, and DODGE! over the chains, the first-down line and the tacklers. The first design's v1 pictures stay for old caches.
-Not yet: a scoreboard, sound, a shop. Verify `node tools/blitz/check-blitz.cjs`
+he broke with his flame carried on, coins, and DODGE! over the chains, the first-down line and the tacklers (v3 since the
+footballs: FIREBALLS, below). The first design's v1 pictures stay for old caches.
+Not yet: a shop. Verify `node tools/blitz/check-blitz.cjs`
 (optional `--shots=<dir>`: the case for four profiles, up close every picture loaded (cover, back, booklet, disc), the title, the charge and the wall, fly/fall/land poses, Space,
 coins, every place in order (each panorama loaded and announced), a gateway and a mirrored join, hazards over the
-brightest sunsets, each ride's move and wreck (with its hit circles drawn), the first-down line, a defender's warning and dive, the tackle and
-card, the record per profile, pause on Escape and on hiding, Leave; 320 x 568, a turned phone and a desktop window), the
+brightest sunsets, each ride's move and wreck (with its hit circles drawn), the first-down line, a flaming football's warning and flight, the hit and
+card, the record per profile, the leaderboard and the sound (below), pause on Escape and on hiding, Leave; 320 x 568, a turned phone and a desktop window), the
 home, case-flip, launch and swipe-back checks.
 
 ## Survivor: a shared loss keeps everyone in, and nobody is out early (November 28, 2026)

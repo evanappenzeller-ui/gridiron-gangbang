@@ -47,7 +47,7 @@ export const GAMES = [
   // (Blitz Breakout, Dec 1 2026, Evan: "Start designing a Jetpack joyride like game called blitz breakout": views/blitz.js,
   // the side-on flight game; BETA while it's being designed, no board yet. Its cover, printed back and disc are Evan's art
   // (Dec 1 2026, cut from his picture of the case by tools/blitz/case_crop.py); the booklet is our own (tools/blitz/booklet.cjs))
-  {id: 'blitz', name: 'Blitz Breakout', title: 'Blitz Breakout', art: 'img/games/blitz-cover-v2.webp', back: 'img/games/blitz-back-v1.webp', book: 'img/games/blitz-book-v2.webp', disc: 'img/games/blitz-disc-v2.webp', beta: true},
+  {id: 'blitz', name: 'Blitz Breakout', title: 'Blitz Breakout', art: 'img/games/blitz-cover-v2.webp', back: 'img/games/blitz-back-v1.webp', book: 'img/games/blitz-book-v3.webp', disc: 'img/games/blitz-disc-v2.webp', beta: true},
   {id: 'keep', name: 'Keepfall', title: 'Keepfall', art: 'img/games/keepfall-cover-v2.webp', book: 'img/games/keepfall-book-v2.webp', disc: 'img/games/keepfall-disc-v2.webp'},
   // (the Media Room, Nov 24 2026, Evan: "Create a new disc on the Home Screen for the media room": every video in the app,
   // the press conferences and the Happy Meals, in views/media.js; it replaced League › Media. Last on the shelf, so a swipe
@@ -299,7 +299,7 @@ function dynastyState() {
 function mediaState() {
   return {kind: ui.lsGet('gg-media-seen') === '1' ? 'started' : 'new', go: 'Watch'};
 }
-// Blitz Breakout: no board yet (each profile's best stays on the phone, core/blitz.js); its case is NEW until first played.
+// Blitz Breakout: its leaderboard is in the game (core/blitz-board.js), its case keeps Evan's printed back; NEW until first played.
 function blitzState() {
   return {kind: ui.lsGet('gg-blitz-seen') === '1' ? 'started' : 'new'};
 }

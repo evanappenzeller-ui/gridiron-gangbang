@@ -1,8 +1,9 @@
-// Blitz Breakout's booklet, the insert in the lid of its game case (img/games/blitz-book-v2.webp, 620 x 910). Evan sent
+// Blitz Breakout's booklet, the insert in the lid of its game case (img/games/blitz-book-v3.webp, 620 x 910). Evan sent
 // the case's cover, back and disc (Dec 1 2026: tools/blitz/case_crop.py cuts them from his picture) and said of the
 // pamphlet in it: "Do not import that pamphlet. Create your own". This is our own: chosen from three designs by three
 // judges (the arcade insert card), with their fixes. It shows only what's in the game: hold to fly, and the three
-// things to dodge (the chains, the first-down line, the tacklers), drawn with the game's own art (js/views/blitz-art.js)
+// things to dodge (the chains, the first-down line, the flaming footballs: v3, Dec 1 2026, when they replaced the
+// tacklers), drawn with the game's own art (js/views/blitz-art.js)
 // and Evan's runner sprite (img/blitz/sprites/runner-v1: the flight loop), in the cover's electric blue, chrome and gold.
 // It shows on a phone at about 155 x 228 CSS px, so: six words, very large type, clear of the lid's two clips.
 // (The first design's generator, tools/blitz/case-art.cjs, drew v1 of the cover, booklet and disc from the game's art; it
@@ -10,12 +11,12 @@
 // views/games.js and sw.js).
 // Usage: node tools/blitz/booklet.cjs [--png <file>]
 const fs = require('node:fs'), path = require('node:path'), http = require('node:http'), os = require('node:os'), {execFileSync} = require('node:child_process');
-const root = path.resolve(__dirname, '../..'), OUT = path.join(root, 'img/games/blitz-book-v2.webp');
+const root = path.resolve(__dirname, '../..'), OUT = path.join(root, 'img/games/blitz-book-v3.webp');
 const mime = {'.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.json': 'application/json', '.webp': 'image/webp', '.png': 'image/png'};
 
 const PAGE = `<!doctype html><meta charset="utf-8"><body style="margin:0;background:#000">
 <script type="module">
-import {COLORS, DEF_KIT, poseOf, drawRig, drawWarn, drawZap, drawCoin, roundRect, shade, hash, BRICK} from '/js/views/blitz-art.js';
+import {COLORS, poseOf, drawRig, drawWarn, drawZap, drawFireball, drawCoin, roundRect, shade, hash, BRICK} from '/js/views/blitz-art.js';
 const ff = new FontFace('Barlow Condensed', 'url(/fonts/barlow-condensed-800.woff2)', {weight: '800'});
 await ff.load(); document.fonts.add(ff);
 // Evan's runner: a frame of his flight loop
@@ -256,11 +257,9 @@ const tiles = [
     ctx.fillStyle = g; ctx.fillRect(x, cy - 34, w, 68); ctx.restore();
     ctx.fillStyle = '#FFE95E'; ctx.fillRect(x, cy - 8, w, 16); ctx.fillStyle = '#FFFDE8'; ctx.fillRect(x, cy - 3, w, 6);
   }},
-  {label: 'TACKLERS', draw(x, y, w, h) {
-    ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineCap = 'round';
-    [[-22, 60, 6], [0, 80, 7], [20, 56, 6]].forEach(([dy, l, lw]) => { ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(x + w - 54, y + h / 2 + 10 + dy); ctx.lineTo(x + w - 54 + l, y + h / 2 + 10 + dy); ctx.stroke(); });
-    ctx.restore();
-    sticker(c => { c.save(); c.translate(x + w / 2 + 4, y + h / 2 + 12); c.scale(3.7, 3.7); c.rotate(-Math.PI / 2); c.scale(-1, 1); c.translate(0, 17); drawRig(c, poseOf('dive', 0.22), DEF_KIT, '54', 0.22); c.restore(); }, 3, 2);
+  {label: 'FIREBALLS', draw(x, y, w, h) {
+    // a flaming football coming in from the right, nose down a little, its fire streaming off the tile
+    ctx.save(); ctx.translate(x + w * 0.36, y + h / 2 + 14); ctx.rotate(-0.12); ctx.scale(2.5, 2.5); drawFireball(ctx, 0.5); ctx.restore();
     ctx.save(); ctx.translate(x + w - 22, y + 24); ctx.scale(1.2, 1.2); drawWarn(ctx, 0, 0, 0, 1, true); ctx.restore();
   }}
 ];

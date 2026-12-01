@@ -6,8 +6,13 @@
 //   holding fires the jetpack (he rises, flame and smoke), letting go drops him (fall), and he lands (the land pose);
 //   coins count; every place (Evan's panoramas) draws in order and is announced; each crate's ride (the buggy hops, the eagle
 //   climbs while held, the truck is faster and hops) takes one hit and he
-//   flies on; a defender's warning follows him, then he dives in and tackles; the first-down line warns, then fires;
-//   a tackle ends the run with the card (yards, coins, NEW BEST) and banks the best and coins for that profile only;
+//   flies on; a flaming football's warning follows him, locks, then the ball comes in on fire and bursts on him; the
+//   first-down line warns, then fires; a hit ends the run with the card (Torched by a flaming football, yards, coins,
+//   NEW BEST) and banks the best, the coins and the day's best for that profile only;
+//   the leaderboard (on a stand-in board): Today and the Season from the title and the card, everyone on it (a member,
+//   an app user, a guest; a row that's no one's hidden), the run posted once under Mason's own profile key (not again for
+//   a worse run), his place by the button, Escape and Back; sound: the audio starts with Break out, every effect plays,
+//   the speaker turns it off and on (kept on the phone), a pause suspends it;
 //   Escape and hiding the page pause; a refresh keeps a paused run; no stuck keys or fingers; lasers always fit;
 //   Run it back starts over; the layout holds at 320 x 568 and in landscape; no errors.
 // Usage: node tools/blitz/check-blitz.cjs [--shots=<directory>]
@@ -86,11 +91,11 @@ const real = e => !/ERR_FAILED|net::/.test(e); // (off-site requests are blocked
       const pics = async () => p.evaluate(() => [...document.querySelectorAll('.gm-z-stage img')].map(i => ({src: i.getAttribute('src'), ok: i.complete && i.naturalWidth > 0})));
       await p.waitForFunction(() => [...document.querySelectorAll('.gm-z-stage img')].every(i => i.complete && i.naturalWidth > 0), null, {timeout: 8000}).catch(() => {});
       const open = await pics();
-      for (const want of ['img/games/blitz-cover-v2.webp', 'img/games/blitz-book-v2.webp', 'img/games/blitz-disc-v2.webp', 'img/games/blitz-back-v1.webp']) {
+      for (const want of ['img/games/blitz-cover-v2.webp', 'img/games/blitz-book-v3.webp', 'img/games/blitz-disc-v2.webp', 'img/games/blitz-back-v1.webp']) {
         const hit = open.find(x => x.src === want);
         assert.ok(hit && hit.ok, `${me}: ${want} is on the case and loads (${JSON.stringify(open)})`);
       }
-      assert.ok(!open.some(x => /blitz-(cover|book|disc)-v1/.test(x.src)), `${me}: no first-design pictures left on the case`);
+      assert.ok(!open.some(x => /blitz-(cover|disc)-v1|blitz-book-v[12]/.test(x.src)), `${me}: no older pictures left on the case`);
       await shot(p, `00-${me}-open`);
       await p.click('[data-gm-zturn]');
       await p.waitForTimeout(1400);
@@ -101,6 +106,8 @@ const real = e => !/ERR_FAILED|net::/.test(e); // (off-site requests are blocked
 
     // ---- a game, start to finish (Mason)
     const {c, p, errors} = await phone('mason');
+    // (Dec 3 2026, the game's third day, so the season has an earlier day than today; the clock runs on from there)
+    await c.clock.install({time: new Date(2026, 11, 3, 12)}); await c.clock.resume();
     await boot(p, '#/puzzles');
     await p.evaluate(() => { location.hash = '#/puzzles/blitz'; });
     await p.waitForSelector('.v-blitz .bb-title-card', {timeout: 20000});
@@ -108,10 +115,59 @@ const real = e => !/ERR_FAILED|net::/.test(e); // (off-site requests are blocked
     await hook(p);
     assert.equal(await p.evaluate(() => getComputedStyle(document.getElementById('tabbar')).visibility), 'hidden', 'no tab bar over the game');
     assert.equal(await st(p, s => s.run), null, 'the title waits');
+    // a stand-in board (Firebase is off here): Evan, an app user, a guest, and a row that's no one's
+    await p.waitForFunction(async () => (await import('/js/core/daily.js')).LB.off === true, null, {timeout: 15000, polling: 100});
+    await p.evaluate(async () => {
+      const daily = await import('/js/core/daily.js'), B = await import('/js/core/blitz.js'), n = B.dayNumber(), t = Date.now() - 36e5;
+      const hex = w => Array.from(w).map(c => c.codePointAt(0).toString(16)).join('_');
+      window.__posts = [];
+      Object.assign(daily.LB, {ready: true, synced: true, off: false, err: null, uid: 'doc-mason'});
+      daily.LB.all = daily.LB.raw = [
+        {id: 'doc-evan', nick: 'Evan', bb1: {m_evan: {[n]: {y: 900, c: 41, t}, [n - 1]: {y: 2500, c: 90, t: t - 864e5}}}},
+        {id: 'doc-rs', nick: 'Ryan S', bb1: {'u_ryan-stewart': {[n]: {y: 450, c: 12, t}}}},
+        {id: 'doc-zed', nick: 'Zed', g: true, bb1: {['g_' + hex('zed')]: {[n]: {y: 300, c: 5, t}}}},
+        {id: 'doc-x', nick: 'Nobody', bb1: {m_nobody: {[n]: {y: 99999, c: 0, t}}, visitor: {[n]: {y: 88888, c: 0, t}}}}
+      ];
+      // a post lands on Mason's own doc (deep, as Firestore's merge), and the board says so
+      daily.LB.merge = async body => {
+        window.__posts.push(JSON.parse(JSON.stringify(body)));
+        let mine = daily.LB.raw.find(d => d.id === 'doc-mason');
+        if (!mine) { mine = {id: 'doc-mason'}; daily.LB.raw.push(mine); }
+        const deep = (a, b) => { for (const k of Object.keys(b)) { if (b[k] && typeof b[k] === 'object') deep(a[k] = a[k] && typeof a[k] === 'object' ? a[k] : {}, b[k]); else a[k] = b[k]; } };
+        deep(mine, body);
+        daily.__dev.emit('lb', {why: 'snapshot'});
+      };
+      daily.__dev.emit('lb', {why: 'snapshot'});
+    });
+    await p.waitForFunction(() => /Leader: Evan 900/.test(document.querySelector('[data-bb-place]').textContent), null, {timeout: 4000});
     await shot(p, '01-title');
+    // the leaderboard from the title: Today, then the Season; Escape and Back
+    await p.click('[data-bb-board]');
+    await p.waitForSelector('.bb-board-card .bb-r');
+    const today = await p.$$eval('.bb-board-card .bb-r', els => els.map(e => e.getAttribute('aria-label')));
+    assert.deepEqual(today, ['1st, Evan: 900 yards. 41 coins', '2nd, Ryan S: 450 yards. 12 coins', '3rd, Zed, guest: 300 yards. 5 coins'], `today's board: everyone, no one's row hidden (${JSON.stringify(today)})`);
+    await p.waitForFunction(() => document.activeElement && document.activeElement.dataset.bbTab === 'today', null, {timeout: 2000}); // (the board opens on Today, focused)
+    await shot(p, '01-board-today');
+    await p.keyboard.press('ArrowRight');
+    const season = await p.$$eval('.bb-board-card .bb-r', els => els.map(e => e.getAttribute('aria-label')));
+    const n = await p.evaluate(async () => (await import('/js/core/blitz.js')).dayNumber());
+    assert.equal(n, 3, 'the clock is on Dec 3');
+    assert.match(season[0], /^1st, Evan: 2,500 yards\. 2 days played$/, `the season's best first (${JSON.stringify(season)})`);
+    assert.equal(await p.$eval('[data-bb-tab="season"]', el => el.getAttribute('aria-selected')), 'true', 'the arrow keys switch tabs');
+    await shot(p, '01-board-season');
+    await p.keyboard.press('Escape');
+    await p.waitForSelector('.bb-title-card');
+    await p.waitForFunction(() => document.activeElement && document.activeElement.matches('[data-bb-board]'), null, {timeout: 2000});
+    await p.click('[data-bb-board]'); await p.waitForSelector('.bb-board-card');
+    assert.equal(await p.$eval('[data-bb-tab="season"]', el => el.getAttribute('aria-selected')), 'true', 'the tab is kept');
+    await p.click('[data-bb-board-done]'); await p.waitForSelector('.bb-title-card');
+    assert.equal(await p.evaluate(() => window.__posts.length), 0, 'nothing posted before a run');
     await p.click('[data-bb-play]');
     await p.waitForTimeout(260);
     assert.equal(await st(p, s => s.run.phase), 'intro', 'he charges the wall');
+    // the sound: started by Break out, every effect plays
+    const snd = await st(p, s => { for (const n of ['coin', 'smash', 'zap', 'lineWarn', 'beam', 'ballWarn', 'whoosh', 'burst', 'hit', 'thud', 'crash', 'mount', 'hop', 'zone', 'over']) s.snd.play(n, {best: true, k: 0.5}); s.snd.engine('jet', true, 200); s.snd.engine('motor', false, 300); return s.snd.__dev().state; });
+    assert.equal(snd, 'running', 'the audio is running after Break out');
     await shot(p, '02-charge');
     await until(p, "s.run && s.run.phase === 'run'", 3000);
     await p.waitForTimeout(160);
@@ -173,7 +229,8 @@ const real = e => !/ERR_FAILED|net::/.test(e); // (off-site requests are blocked
         B.ents.push({k: 'zap', x, y: 150, len: 120, ang: Math.PI / 4, spin: 0, t0: B.t});
         for (let i = 0; i < 8; i++) B.ents.push({k: 'coin', x: B.x + 70 + i * 18, y: 90});
         B.ents.push({k: 'laser', y: 250, t0: B.t - 1.7, warn: 1.55, on: 3});
-        B.ents.push({k: 'def', y: 320, t0: B.t, warn: 9, lock: 0.3, fx: 0, state: 'wait', n: 33}); });
+        B.ents.push({k: 'ball', y: 320, t0: B.t, warn: 9, lock: 0.3, fx: 0, state: 'wait'});
+        B.ents.push({k: 'ball', y: 200, t0: B.t - 2, warn: 1.35, lock: 0.3, fx: B.x + B.vw * 0.75, state: 'fly'}); });
       await p.waitForTimeout(250);
       await shot(p, `07-hazards-over-${name}`);
     }
@@ -207,31 +264,60 @@ const real = e => !/ERR_FAILED|net::/.test(e); // (off-site requests are blocked
     await p.waitForTimeout(700); await shot(p, '10-line-warning');
     await p.waitForTimeout(1100); await shot(p, '11-line-on');
     await p.waitForTimeout(1000);
-    // a defender: the warning follows him, then the dive
-    await st(p, s => { s.run.ents = []; s.run.ents.push({k: 'def', y: 100, t0: s.run.t, warn: 1.35, lock: 0.3, fx: 0, state: 'wait', n: 54}); });
+    // a flaming football: the warning follows him, locks, then the ball comes in on fire
+    await st(p, s => { s.run.ents = []; s.run.ents.push({k: 'ball', y: 100, t0: s.run.t, warn: 1.35, lock: 0.3, fx: 0, state: 'wait'}); });
     await p.waitForTimeout(900);
     const w = await st(p, s => ({y: s.run.ents[0].y, py: s.run.p.y, state: s.run.ents[0].state}));
-    assert.ok(w.state === 'warn' && Math.abs(w.y - (w.py - 25)) < 40, `the warning follows him down to the floor (${JSON.stringify(w)})`);
-    await shot(p, '12-defender-warning');
-    await until(p, "s.run.ents.some(e => e.k === 'def' && e.state === 'fly' && e.fx < s.run.x + s.vw * 0.7)");
-    await shot(p, '13-defender-dive');
-    // and the tackle
-    await st(p, s => { s.run.p.inv = 0; s.run.ents = [{k: 'def', y: s.run.p.y - 25, t0: s.run.t - 3, warn: 1.35, lock: 0.3, fx: s.run.x + 48 + 60, state: 'fly', n: 91}]; });
+    assert.ok(w.state === 'warn' && Math.abs(w.y - (w.py - 32)) < 40, `the warning follows him down to the floor (${JSON.stringify(w)})`);
+    await shot(p, '12-football-warning');
+    await until(p, "s.run.ents.some(e => e.k === 'ball' && e.state === 'fly' && e.fx < s.run.x + s.vw * 0.7)");
+    assert.ok(await st(p, s => s.fx.some(f => f.k === 'spark') && s.fx.some(f => f.k === 'smoke')), 'it trails embers and smoke');
+    await shot(p, '13-football-flying');
+    // one that misses (over his head) goes by; one at him hits
+    await st(p, s => { s.run.p.inv = 0; s.run.p.y = 372; s.run.p.vy = 0; s.run.ents = [{k: 'ball', y: 372 - 80, t0: s.run.t - 3, warn: 1.35, lock: 0.3, fx: s.run.x + 48 + 30, state: 'fly'}]; });
+    await p.waitForTimeout(400);
+    assert.equal(await st(p, s => s.run.phase), 'run', 'a football over his head misses');
+    await st(p, s => { s.run.p.inv = 0; s.run.ents = [{k: 'ball', y: s.run.p.y - 32, t0: s.run.t - 3, warn: 1.35, lock: 0.3, fx: s.run.x + 48 + 60, state: 'fly'}]; });
     await until(p, "s.run.phase === 'down'", 3000);
-    assert.equal(await st(p, s => s.run.why), 'tackle');
-    await p.waitForTimeout(250); await shot(p, '14-tackled');
+    const torched = await st(p, s => ({why: s.run.why, flames: s.fx.filter(f => f.k === 'flame').length, scorch: s.scorch}));
+    assert.ok(torched.why === 'fire' && torched.flames > 5 && torched.scorch > 0, `it bursts on him (${JSON.stringify(torched)})`);
+    await p.waitForTimeout(250); await shot(p, '14-torched');
     await p.waitForSelector('.bb-over-card', {timeout: 8000});
     const card = await p.$eval('.bb-over-card', el => el.textContent);
-    assert.match(card, /Tackled by #91/); assert.match(card, /NEW BEST/);
-    await shot(p, '15-card');
+    assert.match(card, /Torched by a flaming football/); assert.match(card, /NEW BEST/);
     const rec = await p.evaluate(() => JSON.parse(localStorage.getItem('gg-blitz:m_mason:v1')));
     assert.ok(rec.best > 0 && rec.runs === 1 && rec.coins >= 2, `banked for Mason (${JSON.stringify(rec)})`);
     assert.equal(await p.evaluate(() => localStorage.getItem('gg-blitz:m_evan:v1')), null, "nothing on Evan's record");
+    // posted once, under his own profile key, with the day's best; his place by the Leaderboard button
+    await p.waitForFunction(() => window.__posts.length === 1, null, {timeout: 4000});
+    const post = await p.evaluate(async () => ({body: window.__posts[0], n: (await import('/js/core/blitz.js')).dayNumber()}));
+    const day = rec.days[post.n];
+    assert.ok(day && day.y === rec.best && day.r === 1, `the day's best is kept (${JSON.stringify(rec.days)})`);
+    assert.deepEqual(Object.keys(post.body.bb1), ['m_mason'], `posted under Mason's key (${JSON.stringify(post.body)})`);
+    assert.deepEqual(post.body.bb1.m_mason[post.n], {y: day.y, c: day.c, t: day.t}, 'the post is the day best');
+    assert.ok(post.body.nick === 'Mason' && post.body.total === 0 && post.body.g === false, `a new doc gets its name and total (${JSON.stringify(post.body)})`);
+    await p.waitForFunction(() => / of 4 today$/.test(document.querySelector('.bb-over-card [data-bb-place]').textContent), null, {timeout: 4000});
+    await shot(p, '15-card');
+    // the board from the card: Mason on it, his row his
+    await p.click('.bb-over-card [data-bb-board]');
+    await p.click('[data-bb-tab="today"]');
+    const mine = await p.$$eval('.bb-board-card .bb-r.is-me', els => els.map(e => e.getAttribute('aria-label')));
+    assert.ok(mine.length === 1 && /Mason, you: /.test(mine[0]), `his row is his (${JSON.stringify(mine)})`);
+    await shot(p, '15-board-after');
+    await p.click('[data-bb-board-done]');
+    await p.waitForSelector('.bb-over-card');
+    // the speaker: off (kept on the phone), and on again
+    await p.click('[data-bb-sound]');
+    assert.equal(await p.evaluate(() => [document.querySelector('[data-bb-sound]').getAttribute('aria-pressed'), localStorage.getItem('gg-blitz-sound')].join()), 'false,0', 'the speaker turns the sound off');
+    assert.equal(await st(p, s => s.snd.on()), false);
+    await p.click('[data-bb-sound]');
+    assert.equal(await p.evaluate(() => localStorage.getItem('gg-blitz-sound')), '1', 'and on again');
     // run it back, pause on Escape and on hiding
     await p.click('[data-bb-play]');
     await until(p, "s.run && s.run.phase === 'run'", 3000);
     await p.keyboard.press('Escape');
     assert.equal(await st(p, s => s.mode), 'paused', 'Escape pauses');
+    await p.waitForFunction(() => window.__bbS().snd.__dev().state === 'suspended', null, {timeout: 2000});
     await shot(p, '16-paused');
     const t0 = await st(p, s => s.run.t); await p.waitForTimeout(400);
     assert.equal(await st(p, s => s.run.t), t0, 'nothing moves while paused');
@@ -244,6 +330,7 @@ const real = e => !/ERR_FAILED|net::/.test(e); // (off-site requests are blocked
     await p.click('[data-bb-resume]');
     await p.waitForTimeout(200);
     assert.equal(await st(p, s => s.mode), 'play');
+    assert.equal(await st(p, s => s.snd.__dev().state), 'running', 'Resume wakes the sound');
     // a fly key held through a pause and let go while paused doesn't stick after Resume
     await p.keyboard.down('Space'); await p.waitForTimeout(120);
     await p.keyboard.press('Escape');
@@ -270,15 +357,19 @@ const real = e => !/ERR_FAILED|net::/.test(e); // (off-site requests are blocked
         if (ys.length === 3) three++;
         if (ys.some((y, i) => (i && y - ys[i - 1] < 90) || y < B.CEIL + 34 || y > B.FLOOR - 14)) bad++;
       }
-      const A = await import('/js/views/blitz-art.js');
-      return {three, bad, flip: !!A.DEF_KIT.flipNum};
+      return {three, bad};
     });
-    assert.ok(lines.three > 20 && !lines.bad && lines.flip, `first-down lines always fit; defenders' numbers turned back round (${JSON.stringify(lines)})`);
+    assert.ok(lines.three > 20 && !lines.bad, `first-down lines always fit (${JSON.stringify(lines)})`);
     await p.evaluate(() => { Object.defineProperty(document, 'hidden', {value: true, configurable: true}); document.dispatchEvent(new Event('visibilitychange')); });
     assert.equal(await st(p, s => s.mode), 'paused', 'hiding the app pauses');
     await p.evaluate(() => { delete document.hidden; });
+    await st(p, s => { s.run.dist = 24; }); // (2 yards: shorter than the day's best)
     await p.click('[data-bb-quit]');
     await p.waitForSelector('.bb-over-card');
+    // a shorter run than the day's best posts nothing
+    await p.waitForTimeout(400);
+    const again = await p.evaluate(() => [window.__posts.length, JSON.parse(localStorage.getItem('gg-blitz:m_mason:v1')).runs]);
+    assert.ok(again[1] === 2 && again[0] === 1, `a worse run isn't posted (${again})`);
     // Leave goes back to the shelf
     await p.click('.bb-over-card [data-back]');
     await p.waitForFunction(() => !document.documentElement.classList.contains('is-blitz'), null, {timeout: 5000});

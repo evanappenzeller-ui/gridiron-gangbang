@@ -3,10 +3,10 @@
 //   The runner: a jointed rig (thighs, shins, arms, torso, helmet) posed by poseOf for each move: run (a stride that
 //   keeps his lower foot on the ground, so he bobs), fly (the jetpack firing, legs kicking behind), fall (arms up,
 //   legs reaching), land (a crouch that springs back), charge (shoulder down into the wall), stance (three-point, on the
-//   title), tumble (tackled, spinning), and the poses on each vehicle. Since Dec 1 2026 Evan's sprites draw him
+//   title), tumble (knocked down, spinning), and the poses on each vehicle. Since Dec 1 2026 Evan's sprites draw him
 //   (views/blitz-sprites.js) and this rig, in his colours, stands in while they load.
-//   Defenders: the same rig in purple and white (DEF_KIT), laid out flat in a diving tackle, arms first.
-//   Hazards: the chain gang's chains between two down markers, crackling; the first-down line's warning and beam.
+//   Hazards: the chain gang's chains between two down markers, crackling; the first-down line's warning and beam; the
+//   flaming footballs (drawFireball) and their warning badge (drawWarn). (They replaced the diving defenders, Dec 1 2026.)
 //   Pickups: coins (spinning), the gear crate (a vehicle inside).
 //   Vehicles: the injury cart, the blimp, the rocket sled: since Dec 1 2026 only the stand-ins for Evan's Buggy, Eagle and
 //   Truck while their sprites load (views/blitz.js FALLBACK_RIDE).
@@ -32,7 +32,7 @@ export const hash = (i, k = 0) => { let h = (i * 374761393 + k * 668265263) | 0;
 const THIGH = 8.2, SHIN = 8, UPPER = 6.2, FORE = 6, TORSO = 11.5, HEAD = 6.3;
 function limb(x, y, a, l) { return [x + Math.sin(a) * l, y + Math.cos(a) * l]; }
 /** The pose for a move. m: 'run' | 'fly' | 'fall' | 'land' | 'charge' | 'stance' | 'tumble' | 'idle' | 'cart' | 'blimp' |
- *  'sled' | 'dive'; t: seconds; u: the move's own 0..1 (run: the stride phase; land: how much crouch is left). */
+ *  'sled'; t: seconds; u: the move's own 0..1 (run: the stride phase; land: how much crouch is left). */
 export function poseOf(m, t = 0, u = 0) {
   const P = {lean: 0.12, legs: [{a: 0, k: 0.1}, {a: 0, k: 0.1}], arms: [{a: 0.3, e: 0.8}, {a: 0.2, e: 2.1}], ball: true, grounded: false, hip: -16, jets: false};
   if (m === 'run' || m === 'charge') {
@@ -81,16 +81,11 @@ export function poseOf(m, t = 0, u = 0) {
     P.legs = [{a: 1.0, k: 1.9}, {a: 0.5, k: 1.7}];
     P.arms = [{a: 1.3, e: 0.3}, {a: 0.25, e: 2.15}];
     P.lean = 0.85; P.grounded = true;
-  } else if (m === 'dive') {
-    const f = Math.sin(t * 18) * 0.12;
-    P.legs = [{a: -0.25 + f, k: 0.35}, {a: 0.05 - f, k: 0.55}];
-    P.arms = [{a: 2.85, e: 0.15}, {a: 2.6, e: 0.3}];
-    P.lean = 0; P.ball = false;
   }
   return P;
 }
-/** Draws a player with his feet at (0, 0) facing +x (the caller places, turns and flips him). kit: colours (COLORS or
- *  the defenders'); num: the number on his jersey. */
+/** Draws a player with his feet at (0, 0) facing +x (the caller places, turns and flips him). kit: colours (COLORS);
+ *  num: the number on his jersey. */
 export function drawRig(ctx, P, kit, num = '22', t = 0) {
   const K = kit;
   // where the hip sits: a grounded pose stands on its lower foot
@@ -141,9 +136,7 @@ export function drawRig(ctx, P, kit, num = '22', t = 0) {
   ctx.fillStyle = K.jersey2; ctx.fillRect(-4.6, -3.2, 9.8, 1.4);
   ctx.fillStyle = K.jersey; ctx.beginPath(); ctx.ellipse(0.6, -TORSO + 0.3, 6.6, 3.6, 0, 0, TAU); ctx.fill();
   ctx.fillStyle = K.trim; ctx.font = '800 6px "Barlow Condensed", "Arial Narrow", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  // (a kit drawn mirrored, the diving defenders', turns its number back round so it reads the right way)
-  if (K.flipNum) { ctx.save(); ctx.translate(0.6, -6.6); ctx.scale(-1, 1); ctx.fillText(num, 0, 0); ctx.restore(); }
-  else ctx.fillText(num, 0.6, -6.6);
+  ctx.fillText(num, 0.6, -6.6);
   ctx.restore();
   leg(P.legs[1], false);
   // helmet
@@ -177,11 +170,6 @@ function coolers(ctx, firing, t) {
   }
   ctx.strokeStyle = '#2A2D35'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(-4, -9); ctx.lineTo(-2.6, -9); ctx.moveTo(-4, -3); ctx.lineTo(-2.6, -3); ctx.stroke();
 }
-// the defenders: purple and white since the hero turned red (Dec 1 2026), so a tackler never looks like him
-export const DEF_KIT = {jersey: '#F4F4F6', jersey2: '#C9CBD3', trim: '#5B2A86', pants: '#5B2A86', pants2: '#3E1C5E', helmet: '#5B2A86',
-  helmet2: '#3E1C5E', stripe: '#F4F4F6', skin: '#8D5A3B', skin2: '#6E4329', sock: '#5B2A86', cleat: '#111', mask: '#D9DDE3', jets: false,
-  flipNum: true}; // (always drawn flipped, diving left: drawDefender and the booklet's tackler)
-
 /** The runner in a pose at (x, y) (feet) in world units. rot: turned about his middle; inv: blinking (just bailed out). */
 export function drawRunner(ctx, P, x, y, t, {rot = 0, alpha = 1, num = '22', kit = COLORS} = {}) {
   ctx.save(); ctx.globalAlpha = alpha; ctx.translate(x, y);
@@ -189,17 +177,69 @@ export function drawRunner(ctx, P, x, y, t, {rot = 0, alpha = 1, num = '22', kit
   drawRig(ctx, P, kit, num, t);
   ctx.restore();
 }
-/** A defender in his dive, his middle at (x, y), flying left. */
-export function drawDefender(ctx, x, y, t, num = '54') {
-  ctx.save(); ctx.translate(x, y);
-  // speed lines behind him
-  ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 1.2;
-  for (let i = 0; i < 4; i++) { const yy = -8 + i * 5.5, l = 12 + 10 * hash(i, Math.floor(t * 20)); ctx.beginPath(); ctx.moveTo(24, yy); ctx.lineTo(24 + l, yy); ctx.stroke(); }
-  ctx.rotate(-Math.PI / 2); ctx.scale(-1, 1); ctx.translate(0, 17);
-  drawRig(ctx, poseOf('dive', t), DEF_KIT, num, t);
+// A football's outline, pointed at both ends: half its length hx, half its height hy, about (0, 0).
+function ballPath(ctx, hx, hy) {
+  const c = hy * 1.33; // (a cubic's middle reaches 3/4 of its handles)
+  ctx.beginPath(); ctx.moveTo(-hx, 0);
+  ctx.bezierCurveTo(-hx * 0.62, -c, hx * 0.62, -c, hx, 0);
+  ctx.bezierCurveTo(hx * 0.62, c, -hx * 0.62, c, -hx, 0);
+  ctx.closePath();
+}
+// The fire streaming off the ball's back: a trail of glowing puffs, big and hot at the ball, smaller, redder and
+// fainter behind, each wavering. len: how far it streams; r: the first puff's radius; layer: 0 the outer red, 1 the
+// orange, 2 the white-hot core; x0: where it starts.
+const FIRE = [['255,70,24', '200,24,14', 1, 0.9], ['255,150,36', '255,90,20', 0.68, 0.95], ['255,246,200', '255,206,80', 0.38, 1]];
+function fire(ctx, t, len, r, layer, x0 = 2) {
+  const [c0, c1, k, a] = FIRE[layer], n = 11;
+  for (let i = n - 1; i >= 0; i--) {
+    const u = i / (n - 1), x = x0 + u * len * (layer === 2 ? 0.5 : layer === 1 ? 0.78 : 1);
+    const y = Math.sin(t * 21 + i * 1.35 + layer) * u * 4.2 + Math.sin(t * 9 + i) * u * 1.6;
+    const rr = (r * Math.pow(1 - u, 0.75) + 1.2) * k * (0.9 + 0.1 * Math.sin(t * 33 + i * 2.1));
+    const g = ctx.createRadialGradient(x, y, 0, x, y, rr);
+    g.addColorStop(0, `rgba(${c0},${a * (1 - u * 0.55)})`); g.addColorStop(0.6, `rgba(${c1},${a * 0.6 * (1 - u * 0.7)})`); g.addColorStop(1, `rgba(${c1},0)`);
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, rr, 0, TAU); ctx.fill();
+  }
+}
+/** A flaming football (Dec 1 2026, Evan: "Replace defenders with flaming footballs"), its middle at (0, 0) in the art's
+ *  units (the view scales by SIZE), flying left in a tight spiral, the fire streaming out behind it to the right. Its
+ *  ball is 22 x 13 (core/blitz.js BALL: half of each); the flames are never hit. */
+export function drawFireball(ctx, t) {
+  ctx.save();
+  // the heat round it
+  const glow = ctx.createRadialGradient(6, 0, 2, 6, 0, 30);
+  glow.addColorStop(0, 'rgba(255,150,40,.5)'); glow.addColorStop(1, 'rgba(255,90,20,0)');
+  ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(6, 0, 30, 0, TAU); ctx.fill();
+  // the flames: the red outside, the orange, the white-hot core
+  fire(ctx, t, 66, 16, 0, -3);
+  fire(ctx, t, 66, 16, 1, -3);
+  fire(ctx, t, 66, 16, 2, -1);
+  // the ball, the fire licking its back half
+  const hx = 11, hy = 6.5;
+  const bg = ctx.createLinearGradient(0, -hy, 0, hy);
+  bg.addColorStop(0, '#A85A2A'); bg.addColorStop(0.45, '#7A3F1C'); bg.addColorStop(1, '#4A220E');
+  ballPath(ctx, hx, hy); ctx.fillStyle = bg; ctx.fill();
+  ctx.save(); ballPath(ctx, hx, hy); ctx.clip();
+  const sc = ctx.createLinearGradient(-hx, 0, hx, 0);
+  sc.addColorStop(0, 'rgba(255,140,40,0)'); sc.addColorStop(0.55, 'rgba(255,120,30,.18)'); sc.addColorStop(1, 'rgba(255,170,60,.75)');
+  ctx.fillStyle = sc; ctx.fillRect(-hx, -hy, hx * 2, hy * 2);
+  // the spiral: the laces roll round it (on the far side they're out of sight)
+  const spin = t * 26, ly = Math.sin(spin) * hy * 0.5, near = Math.cos(spin) > -0.45;
+  if (near) {
+    ctx.strokeStyle = '#F6EFE2'; ctx.lineWidth = 1.1; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(-4.6, ly); ctx.lineTo(4.6, ly); ctx.stroke();
+    ctx.lineWidth = 0.9;
+    for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.moveTo(i * 2, ly - 1.5); ctx.lineTo(i * 2, ly + 1.5); ctx.stroke(); }
+  }
+  // a shine along its top
+  ctx.fillStyle = 'rgba(255,230,200,.22)'; ctx.beginPath(); ctx.ellipse(-2, -hy * 0.48, hx * 0.62, hy * 0.2, 0, 0, TAU); ctx.fill();
+  ctx.restore();
+  ballPath(ctx, hx, hy); ctx.strokeStyle = '#2B1407'; ctx.lineWidth = 0.9; ctx.stroke();
+  // and flames licking over its back
+  ctx.globalAlpha = 0.7; fire(ctx, t + 0.4, 24, 8, 1, 5); fire(ctx, t + 0.4, 24, 8, 2, 7);
   ctx.restore();
 }
-/** The warning for a defender at the right edge (x the edge's middle, y his line); k: 0..1 to launch; lock: the last beat. */
+/** The warning for a flaming football at the right edge (x the edge's middle, y its line, the line it will come in on);
+ *  k: 0..1 to launch; lock: the last beat (it stops following him). A football on fire in a red badge, and a !. */
 export function drawWarn(ctx, x, y, t, k, lock) {
   const pulse = lock ? 1 : 0.55 + 0.45 * Math.abs(Math.sin(t * (6 + k * 16)));
   ctx.save(); ctx.translate(x, y); ctx.scale(1.4, 1.4);
@@ -207,11 +247,18 @@ export function drawWarn(ctx, x, y, t, k, lock) {
   ctx.fillStyle = lock ? '#FF2D2D' : 'rgba(210,35,47,.85)';
   ctx.beginPath(); ctx.arc(0, 0, lock ? 11 : 9.5, 0, TAU); ctx.fill();
   ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.6; ctx.stroke();
-  // a helmet facing left, and the !
-  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(1, -0.5, 5, 4.6, 0, 0, TAU); ctx.fill();
-  ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(-3.5, -1); ctx.lineTo(-6.5, -0.5); ctx.lineTo(-6.3, 3); ctx.lineTo(-3, 3.4); ctx.stroke();
-  ctx.fillStyle = COLORS.red; ctx.font = '800 8px "Barlow Condensed", "Arial Narrow", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText('!', 1.4, 0);
+  // the ball, nose left, a flame off its back
+  ctx.save(); ctx.translate(-0.6, 0.8); ctx.rotate(-0.32);
+  ctx.fillStyle = '#FFC23A'; ctx.beginPath(); ctx.moveTo(2.5, -2.4); ctx.quadraticCurveTo(8.6 + Math.sin(t * 24), -0.4, 8.2, 0.2); ctx.quadraticCurveTo(8.6, 1, 2.5, 2.4); ctx.closePath(); ctx.fill();
+  ballPath(ctx, 5.4, 3.3); ctx.fillStyle = '#FFFFFF'; ctx.fill();
+  ctx.strokeStyle = COLORS.red; ctx.lineWidth = 0.8;
+  ctx.beginPath(); ctx.moveTo(-2.2, 0); ctx.lineTo(2.2, 0); ctx.stroke();
+  for (let i = -1; i <= 1; i++) { ctx.beginPath(); ctx.moveTo(i * 1.2, -0.9); ctx.lineTo(i * 1.2, 0.9); ctx.stroke(); }
+  ctx.restore();
+  // the !
+  ctx.fillStyle = '#FFE24A'; ctx.beginPath(); ctx.arc(7.6, -7.6, 3.6, 0, TAU); ctx.fill();
+  ctx.fillStyle = COLORS.red2; ctx.font = '800 6px "Barlow Condensed", "Arial Narrow", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('!', 7.6, -7.4);
   ctx.restore();
 }
 

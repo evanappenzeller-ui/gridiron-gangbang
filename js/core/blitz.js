@@ -3,14 +3,14 @@
 // wall, then holds to fire his jetpack and lets go to fall (Evan's sprites since Dec 1 2026: views/blitz-sprites.js). The world
 // scrolls right to left, faster the further he gets; the scenery is Evan's panoramas, one place after another (SCENES).
 // Hazards: the chain gang's electrified chains (fixed, tilted or spinning), the first-down line (a warning, then a beam
-// right across the field) and defenders who fly in from the right to make the tackle (a warning at the edge that follows
-// him, then the dive). Coins in patterns; a crate gives a ride (the Eagle, the Buggy, the Truck: VEH) that takes
+// right across the field) and flaming footballs fired in from the right (a warning at the edge that follows him, locks,
+// then the ball comes in on fire; Dec 1 2026, Evan: "Replace defenders with flaming footballs"). Coins in patterns; a crate gives a ride (the Eagle, the Buggy, the Truck: VEH) that takes
 // one hit for him: it crashes and he flies on. Anything else ends the run: he tumbles, skids to a stop, the card shows.
 // World units: y down, the band 0..H (ceiling CEIL, the floor FLOOR under his feet); x along the run, the camera's left
 // edge at s.x. 12 units are a yard.
 // Exports: H, FLOOR, CEIL, YD, SCENES, SCENE_TOP, sceneScale(sc), sceneWidth(sc), zoneAt(x), VEHICLES, newRun(seed, vw),
 // step(s, dt, held), yards(s),
-// playerBody(s), segDist, storage helpers (load, save, bank).
+// playerBody(s), segDist, FIRE_V, BALL, START, dayNumber(t), profileKey(), storageKey(p), load(p), bank(run, p, at).
 import {profileKey as selectedProfileKey} from './realm-active.js';
 
 export const H = 400, CEIL = 18, FLOOR = 372, YD = 12;
@@ -92,7 +92,7 @@ export function newRun(seed = (Date.now() ^ (Math.random() * 1e9)) >>> 0, vw = 2
   const s = {
     seed, rng: rngOf(seed), vw, t: 0, phase: 'intro', pt: 0, x: 0, dist: 0, speed: 0,
     p: {y: FLOOR, vy: 0, ground: true, land: 0, thrust: false, inv: 0, ix: STANCE_X, spin: 0, ang: 0, air: 0, bounce: 0, held: false},
-    veh: null, ents: [], ev: [], coins: 0, nextAt: 0, nextTok: 0, defT: 0, laserUntil: 0, why: '', by: '', zone: 0,
+    veh: null, ents: [], ev: [], coins: 0, nextAt: 0, nextTok: 0, defT: 0, laserUntil: 0, why: '', zone: 0,
     wallX: 0, vehicles: 0, crashes: 0
   };
   s.wallX = playerX(vw) + 22;
@@ -126,7 +126,7 @@ export function playerBody(s) {
 }
 
 // ---------------------------------------------------------------- Spawning
-// Chunks are laid ahead of the camera: coins, chains, crates; the first-down line and the defenders run on clocks.
+// Chunks are laid ahead of the camera: coins, chains, crates; the first-down line and the flaming footballs run on clocks.
 function coinsAt(s, x0, y0, shape) {
   const out = [];
   const add = (x, y) => out.push({k: 'coin', x: x0 + x, y: Math.max(CEIL + 16, Math.min(FLOOR - 12, y0 + y))});
@@ -201,35 +201,39 @@ function laser(s) {
   s.laserUntil = s.t + 2.9;
   s.ev.push({k: 'laser'});
 }
-function defender(s, delay = 0) {
-  s.ents.push({k: 'def', y: s.p.y - 20 * SIZE, t0: s.t + delay, warn: 1.35, lock: 0.3, fx: 0, state: 'wait', n: Math.floor(s.rng() * 99)});
+// A flaming football: its warning at the right edge follows him (aimed at his middle), locks, then the ball comes in
+// at FIRE_V over the run's speed. Its hit box is the ball (BALL: half its length and half its height, x SIZE), never
+// the flames trailing behind it.
+export const FIRE_V = 400, BALL = [11, 6.5];
+function fireball(s, delay = 0) {
+  s.ents.push({k: 'ball', y: s.p.y - 20 * SIZE, t0: s.t + delay, warn: 1.35, lock: 0.3, fx: 0, state: 'wait'});
 }
 function clock(s) {
   const d = diffOf(s.dist);
   if (s.t < s.laserUntil) return;
   s.defT -= 1;
   if (s.defT > 0) return;
-  // the first-down line now and then, otherwise defenders (one, two or three in a row as it gets on)
+  // the first-down line now and then, otherwise flaming footballs (one, two or three in a row as it gets on)
   // (never over a chain still ahead of him: a beam and a chain together could leave no way through)
   const clear = !s.ents.some(e => e.k === 'zap' && e.x + e.len / 2 > s.x);
   if (s.dist > 3200 && clear && s.rng() < 0.22 + d * 0.12) laser(s);
   else {
     const n = 1 + (s.rng() < d * 0.6 ? 1 : 0) + (s.rng() < d * 0.25 ? 1 : 0);
-    for (let i = 0; i < n; i++) defender(s, i * 0.55);
+    for (let i = 0; i < n; i++) fireball(s, i * 0.55);
     s.ev.push({k: 'warn'});
   }
   s.defT = R(s, 5.5, 8.5) - d * 2.8;
 }
 
 // ---------------------------------------------------------------- The step
-function hit(s, why, by = '') {
+function hit(s, why) {
   if (s.veh) { // the vehicle takes it and he flies on
     s.ev.push({k: 'crash', kind: s.veh.kind, x: s.x + playerX(s.vw), y: s.p.y});
     s.veh = null; s.crashes++;
     s.p.inv = 1.5; s.p.vy = -430; s.p.ground = false; s.p.held = true; // (a fresh press after the bail)
     return;
   }
-  s.phase = 'down'; s.pt = 0; s.why = why; s.by = by;
+  s.phase = 'down'; s.pt = 0; s.why = why;
   s.p.vy = -260; s.p.ground = false; s.p.spin = 9; s.p.bounce = 0;
   s.ev.push({k: 'hit', why});
 }
@@ -277,31 +281,33 @@ function collide(s) {
     if (s.p.inv > 0 || s.phase !== 'run') continue;
     if (e.k === 'zap') {
       const [ax, ay, bx, by] = zapEnds(e, s.t - e.t0);
-      if (B.some(c => segDist(c.x, c.y, ax, ay, bx, by) < c.r + 5)) { hit(s, 'zap', ''); if (s.phase !== 'run') return; }
+      if (B.some(c => segDist(c.x, c.y, ax, ay, bx, by) < c.r + 5)) { hit(s, 'zap'); if (s.phase !== 'run') return; }
     } else if (e.k === 'laser') {
       const on = s.t - e.t0 > e.warn && s.t - e.t0 < e.warn + e.on;
-      if (on && B.some(c => Math.abs(c.y - e.y) < c.r + 6)) { hit(s, 'laser', ''); if (s.phase !== 'run') return; }
-    } else if (e.k === 'def' && e.state === 'fly') {
-      if (B.some(c => Math.abs(c.x - (e.fx + 4 * SIZE)) < c.r + 22 * SIZE && Math.abs(c.y - e.y) < c.r + 8 * SIZE)) { e.dead = true; e.hit = true; hit(s, 'tackle', e.n); if (s.phase !== 'run') return; }
+      if (on && B.some(c => Math.abs(c.y - e.y) < c.r + 6)) { hit(s, 'laser'); if (s.phase !== 'run') return; }
+    } else if (e.k === 'ball' && e.state === 'fly') {
+      if (B.some(c => Math.abs(c.x - e.fx) < c.r + BALL[0] * SIZE && Math.abs(c.y - e.y) < c.r + BALL[1] * SIZE)) {
+        e.dead = true; s.ev.push({k: 'burst', x: e.fx, y: e.y}); hit(s, 'fire'); if (s.phase !== 'run') return;
+      }
     }
   }
 }
 function moveEnts(s, dt) {
   for (const e of s.ents) {
-    if (e.k !== 'def' || e.dead) continue;
+    if (e.k !== 'ball' || e.dead) continue;
     const age = s.t - e.t0;
     if (age < 0) continue;
     if (e.state === 'wait') e.state = 'warn';
     if (e.state === 'warn') {
       if (age < e.warn) e.y += ((s.p.y - 20 * SIZE) - e.y) * Math.min(1, dt * 3.2); // follows him
-      if (age >= e.warn + e.lock) { e.state = 'fly'; e.fx = s.x + s.vw + 40; s.ev.push({k: 'dive', y: e.y}); }
-    } else if (e.state === 'fly') e.fx -= (s.speed + 380) * dt;
+      if (age >= e.warn + e.lock) { e.state = 'fly'; e.fx = s.x + s.vw + 40; s.ev.push({k: 'fire', y: e.y}); }
+    } else if (e.state === 'fly') e.fx -= (s.speed + FIRE_V) * dt;
   }
   const left = s.x - 120;
   s.ents = s.ents.filter(e => {
-    if (e.dead && e.k !== 'def') return false;
+    if (e.dead) return false;
     if (e.k === 'laser') return s.t - e.t0 < e.warn + e.on + 0.2;
-    if (e.k === 'def') return !e.dead && (e.state !== 'fly' || e.fx > left);
+    if (e.k === 'ball') return e.state !== 'fly' || e.fx > left;
     if (e.k === 'zap') return e.x + e.len / 2 + 20 > left;
     return e.x > left;
   });
@@ -353,20 +359,44 @@ export function step(s, dt, held) {
   return s;
 }
 
+// ---------------------------------------------------------------- Days (the leaderboard's: core/blitz-board.js)
+// Day 1 is START (the game's first day), a new day at local midnight. As many runs a day as you like: the best counts.
+export const START = '2026-12-01';
+/** The day number for a moment (local date): 1 on START, never below 1. */
+export function dayNumber(t = new Date()) {
+  const [y, m, d] = START.split('-').map(Number);
+  return 1 + Math.max(0, Math.round((Date.UTC(t.getFullYear(), t.getMonth(), t.getDate()) - Date.UTC(y, m - 1, d)) / 86400000));
+}
+
 // ---------------------------------------------------------------- Each profile's record (this phone)
+// gg-blitz:<profile key>:v1 = {best (yards), coins (banked), runs, coinsBest, days: {n: {y (the day's best yards), c (that
+// run's coins), t (when it was run), r (runs that day)}}}: the last KEEP_DAYS days, for the leaderboard to post.
 export const profileKey = () => selectedProfileKey() || 'visitor';
 export const storageKey = (profile = profileKey()) => `gg-blitz:${profile}:v1`;
-/** {best (yards), coins (banked), runs, coinsBest} for this profile on this phone. */
+const KEEP_DAYS = 60, MAX_YD = 999999;
+const whole = (x, max = Infinity) => (Number.isFinite(+x) && +x >= 0 ? Math.min(max, Math.floor(+x)) : 0);
+function cleanDays(v) {
+  const out = {};
+  if (!v || typeof v !== 'object') return out;
+  Object.keys(v).map(Number).filter(n => Number.isInteger(n) && n >= 1).sort((a, b) => b - a).slice(0, KEEP_DAYS).forEach(n => {
+    const d = v[n];
+    if (d && typeof d === 'object' && Number.isFinite(+d.y)) out[n] = {y: whole(d.y, MAX_YD), c: whole(d.c), t: Number(d.t) || 0, r: Math.max(1, whole(d.r))};
+  });
+  return out;
+}
+/** {best (yards), coins (banked), runs, coinsBest, days} for this profile on this phone. */
 export function load(profile = profileKey()) {
   let v = null;
   try { v = JSON.parse(localStorage.getItem(storageKey(profile)) || 'null'); } catch (_) { v = null; }
-  const n = x => (Number.isFinite(+x) && +x >= 0 ? Math.floor(+x) : 0);
-  return {best: n(v && v.best), coins: n(v && v.coins), runs: n(v && v.runs), coinsBest: n(v && v.coinsBest)};
+  return {best: whole(v && v.best), coins: whole(v && v.coins), runs: whole(v && v.runs), coinsBest: whole(v && v.coinsBest), days: cleanDays(v && v.days)};
 }
-/** Banks a finished run; returns {rec, newBest}. A storage failure changes nothing (newBest is still reported). */
-export function bank(run, profile = profileKey()) {
-  const rec = load(profile), yd = yards(run), newBest = yd > rec.best;
-  const next = {best: Math.max(rec.best, yd), coins: rec.coins + run.coins, runs: rec.runs + 1, coinsBest: Math.max(rec.coinsBest, run.coins)};
-  try { localStorage.setItem(storageKey(profile), JSON.stringify(next)); return {rec: next, newBest, saved: true}; }
-  catch (_) { return {rec, newBest, saved: false}; }
+/** Banks a finished run (its day's best too); returns {rec, newBest, dayBest, saved}. A storage failure changes nothing
+ *  (newBest and dayBest are still reported). */
+export function bank(run, profile = profileKey(), at = new Date()) {
+  const rec = load(profile), yd = Math.min(MAX_YD, yards(run)), newBest = yd > rec.best, n = dayNumber(at);
+  const day = rec.days[n], dayBest = !day || yd > day.y;
+  const days = Object.assign({}, rec.days, {[n]: dayBest ? {y: yd, c: run.coins, t: at.getTime(), r: (day ? day.r : 0) + 1} : {...day, r: day.r + 1}});
+  const next = {best: Math.max(rec.best, yd), coins: rec.coins + run.coins, runs: rec.runs + 1, coinsBest: Math.max(rec.coinsBest, run.coins), days: cleanDays(days)};
+  try { localStorage.setItem(storageKey(profile), JSON.stringify(next)); return {rec: next, newBest, dayBest, saved: true}; }
+  catch (_) { return {rec, newBest, dayBest, saved: false}; }
 }

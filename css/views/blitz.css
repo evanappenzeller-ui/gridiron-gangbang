@@ -106,3 +106,46 @@ html.rm .bb-card { animation: none; }
   .bb-how { display: none; }
   .bb-yd b { font-size: 52px; }
 }
+
+/* ---------------------------------------------------------------- The speaker, and the way to the leaderboard */
+.bb-icon[data-bb-sound][aria-pressed="false"] { color: rgba(255,255,255,.6); }
+.bb-link {
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; margin: 10px 0 0; padding: 0 12px;
+  border: 0; border-radius: 12px; cursor: pointer; background: rgba(255,210,63,.1); color: #FFD23F;
+  font: 800 16px/1 "Barlow Condensed", "Arial Narrow", sans-serif; letter-spacing: .06em; text-transform: uppercase;
+}
+.bb-over-card .bb-link { margin: 0 0 10px; }
+.bb-link svg { width: 18px; height: 18px; flex: 0 0 18px; }
+.bb-link em { margin-left: auto; font-style: normal; color: #fff; letter-spacing: .03em; text-transform: none; font-size: 15px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.bb-link:active { background: rgba(255,210,63,.2); }
+.bb-link:focus-visible, .bb-tab:focus-visible { outline: 3px solid #7FE3FF; outline-offset: 2px; }
+
+/* ---------------------------------------------------------------- The leaderboard */
+.bb[data-mode="board"] .bb-cardw { align-items: center; background: rgba(7,10,20,.66); padding-top: calc(var(--sa-t) + 60px); }
+.bb[data-mode="board"] .bb-score, .bb[data-mode="board"] .bb-coins { visibility: hidden; }
+.bb-board-card { display: flex; flex-direction: column; max-height: calc(100svh - var(--sa-t) - var(--sa-b) - 96px); text-align: left; }
+.bb-board-h { display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 10px; font-size: 30px; }
+.bb-board-h svg { width: 24px; height: 24px; color: #FFD23F; }
+.bb-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin: 0 0 10px; border-radius: 12px; background: rgba(255,255,255,.07); }
+.bb-tab {
+  min-height: 40px; border: 0; border-radius: 9px; cursor: pointer; background: transparent; color: rgba(255,255,255,.72);
+  font: 800 17px/1 "Barlow Condensed", "Arial Narrow", sans-serif; letter-spacing: .08em; text-transform: uppercase;
+}
+.bb-tab[aria-selected="true"] { background: #FFD23F; color: #0A0F20; }
+.bb-board { flex: 1 1 auto; min-height: 120px; overflow-y: auto; overscroll-behavior: contain; margin: 0 -6px 12px; padding: 0 6px; touch-action: pan-y; }
+.bb-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.bb-r { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 12px; background: rgba(255,255,255,.05); }
+.bb-r.is-me { background: rgba(255,210,63,.14); box-shadow: inset 0 0 0 1.5px rgba(255,210,63,.7); }
+.bb-r-rk { flex: 0 0 26px; text-align: center; font: 800 20px/1 "Barlow Condensed", "Arial Narrow", sans-serif; color: rgba(255,255,255,.75); font-variant-numeric: tabular-nums; }
+.bb-r-rk.is-r1 { color: #FFD23F; } .bb-r-rk.is-r2 { color: #D9E1EA; } .bb-r-rk.is-r3 { color: #E3A06B; }
+.bb-r-av { flex: 0 0 30px; display: grid; }
+.bb-r-nm { flex: 1 1 auto; min-width: 0; display: grid; gap: 2px; }
+.bb-r-nm b { font-size: 15px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bb-r-nm i { font-style: normal; margin-left: 4px; padding: 1px 5px; border-radius: 4px; background: #FFD23F; color: #0A0F20; font: 800 10px/1.3 "Barlow Condensed", "Arial Narrow", sans-serif; letter-spacing: .1em; vertical-align: 2px; }
+.bb-r-nm i.is-g { background: rgba(255,255,255,.2); color: #fff; }
+.bb-r-nm small { font-size: 12px; color: rgba(255,255,255,.62); }
+.bb-r-v { flex: 0 0 auto; display: flex; align-items: baseline; gap: 3px; }
+.bb-r-v b { font: 800 22px/1 "Barlow Condensed", "Arial Narrow", sans-serif; font-variant-numeric: tabular-nums; }
+.bb-r-v small { font: 800 11px/1 "Barlow Condensed", "Arial Narrow", sans-serif; color: #FFD23F; letter-spacing: .08em; }
+.bb-note { margin: 18px 4px; text-align: center; font-size: 14px; line-height: 1.4; color: rgba(255,255,255,.72); }
