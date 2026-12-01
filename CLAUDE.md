@@ -16,7 +16,7 @@ world units: the band 0..400, 12 a yard); art in `views/blitz-art.js` (all canva
 the wall bursts (bricks, dust, a flash and a shake), then the run. Propulsion: the Cooler Jets, two sideline coolers on
 his back spraying sports drink and flame. Hold (touch, mouse, Space, W or ↑) to fly, let go to fall. His rig is jointed
 and posed per move (`poseOf`): run (a stride that stands on its lower foot, so he bobs), fly, fall, land (a crouch that
-springs back, with dust), charge, stance, tumble; drawn `SIZE` (1.25) times the art's units, hitboxes too. The speed
+springs back, with dust), charge, stance, tumble; drawn `SIZE` (1.45) times the art's units, hitboxes too. The speed
 climbs from 165 toward 345 units a second. Hazards: the chain gang's electrified chains (single, staggered pairs, spinning
 from 15% difficulty, gates from 30%), the first-down line (a warning, then a beam across; never while a chain is ahead) and
 defenders (a red warning at the right edge follows him, locks, then he dives in for the tackle; up to three in a row as it
@@ -24,9 +24,19 @@ gets on). Coins in patterns. A crate (every 2,600-3,800 units, none while riding
 hop), the Blimp (hold to float, a bigger coin pull), the Rocket Sled (hold to climb, 30% faster); any hit wrecks it
 (debris, smoke, "Wrecked!") and he flies on with 1.5 s of blinking safety. Any other hit: he tumbles, bounces, skids, and
 the card shows how (Tackled by #NN, the chains, the first-down line), yards, coins, NEW BEST, Run it back / Leave. The
-scenery changes every 350 yards (`ZONES`, cross-faded, "NOW ENTERING" banner): The Locker Room, The Field, The Tailgate,
-Downtown, The Upper Deck, then round again. The band shows at least 240 units across (a narrow phone gets a shorter band,
-the rest painted with the scenery); sized by layout, so the app's portrait lock on a turned phone draws it right.
+scenery is Evan's panoramas (same day, nine pictures: "Use these for the background scenery"): `core/blitz.js` `SCENES`,
+`img/blitz/scenes/<id>-v1.webp` (2172 x 724, `tools/blitz/scenes.py`), drawn by `views/blitz-scenes.js`. The Locker Room
+first, then The Practice Field, Game Day, The Sports Bar, The Strip, The Highway, The Boardwalk, round again (not the
+locker room). Each place is anchored to the world (`zoneAt`): its picture scaled so its `feet` line (the floor in front
+of the back wall) sits on FLOOR and its top at `SCENE_TOP` (-64, under the HUD on a phone), the room above and below
+filled with its own edge colours; shown twice, the second mirrored so the join is seamless (the practice field once:
+mirrored, its yard numbers and GG would read backwards), about 280 yards a place; between places a dark gateway hides
+the cut (a cross-fade ghosted one picture over the other), and crossing it announces the place ("NOW ENTERING"). A
+picture still loading is stood in for by the drawn scenery (`views/blitz-art.js` `ZONES`). Not used: his sheet of six
+sports-bar strips and his 3 x 3 sheet (too small to fill a phone; full-size ones slot in with a line in `SCENES`). The
+runner went from 1.25 to 1.45 times the art's size with them (he was as tall as a bar stool). The band shows at least
+240 units across (a narrow phone gets a shorter band, the rest filled with the scenery); sized by layout, so the app's
+portrait lock on a turned phone draws it right.
 Pause: the button, Escape, hiding the page or the app. Haptics only for touch. Each profile's best, banked coins and runs
 stay on the phone (`gg-blitz:<profile key>:v1`, `core/blitz.js` `load`/`bank`; nothing posted; the coins are for a later
 shop). The case (same day, Evan sent a picture of a Blitz Breakout case, cover, back, disc and a pamphlet: "Game case. Do
@@ -39,7 +49,8 @@ shelf shows its middle, the whole title), `blitz-back-v1.webp` (the printed back
 with the game's own art (chosen from three designs by three judges). The first design's v1 pictures stay for old caches.
 Not yet: a scoreboard, sound, a shop. Verify `node tools/blitz/check-blitz.cjs`
 (optional `--shots=<dir>`: the case for four profiles, the title, the charge and the wall, fly/fall/land poses, Space,
-coins, all five sceneries, each ride's move and wreck, the first-down line, a defender's warning and dive, the tackle and
+coins, every place in order (each panorama loaded and announced), a gateway and a mirrored join, hazards over the
+brightest sunsets, each ride's move and wreck, the first-down line, a defender's warning and dive, the tackle and
 card, the record per profile, pause on Escape and on hiding, Leave; 320 x 568, a turned phone and a desktop window), the
 home, case-flip, launch and swipe-back checks.
 

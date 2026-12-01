@@ -10,8 +10,8 @@
 //   Hazards: the chain gang's chains between two down markers, crackling; the first-down line's warning and beam.
 //   Pickups: coins (spinning), the gear crate (a vehicle inside).
 //   Vehicles: the injury cart, the blimp, the rocket sled.
-//   ZONES: the five sceneries (Locker Room, The Field, Tailgate, Downtown, Upper Deck), each painted in layers that move
-//   at their own pace past the band.
+//   ZONES: five drawn sceneries, each painted in layers that move at their own pace past the band. Since Dec 1 2026 the
+//   run's scenery is Evan's panoramas (views/blitz-scenes.js); these stand in while a picture loads, and draw the case.
 import {H, CEIL, FLOOR} from '../core/blitz.js';
 
 export const COLORS = {

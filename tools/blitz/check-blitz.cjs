@@ -4,7 +4,7 @@
 //   up close it has Evan's cover, back cover and disc (cut from his picture) and our own booklet, every picture loaded;
 //   the title waits (no run, the tab bar hidden); Break out charges him through the wall (bricks fly) into the run;
 //   holding fires the Cooler Jets (he rises, the fly pose), letting go drops him (fall), and he lands (the land pose);
-//   coins count; every scenery draws; each crate's ride (cart hops, blimp floats, sled is faster) takes one hit and he
+//   coins count; every place (Evan's panoramas) draws in order and is announced; each crate's ride (cart hops, blimp floats, sled is faster) takes one hit and he
 //   flies on; a defender's warning follows him, then he dives in and tackles; the first-down line warns, then fires;
 //   a tackle ends the run with the card (yards, coins, NEW BEST) and banks the best and coins for that profile only;
 //   Escape and hiding the page pause; Run it back starts over; the layout holds at 320 x 568 and in landscape; no errors.
@@ -140,15 +140,43 @@ const real = e => !/ERR_FAILED|net::/.test(e); // (off-site requests are blocked
     assert.ok(await st(p, s => s.run.coins) >= c0 + 2, 'coins count');
     assert.match(await p.$eval('[data-bb-coins]', el => el.textContent), /^\d+$/);
 
-    // every scenery
-    for (let z = 0; z < 5; z++) {
-      await st(p, (s, z) => { s.run.dist = z * 350 * 12 + 150; s.run.p.y = 372; }, z);
-      await p.waitForTimeout(1500);
-      assert.equal(await st(p, s => s.zoneShown), z, `scenery ${z} shows`);
-      await shot(p, `07-zone-${z}`);
+    // every place, in order, each from its own panorama; and a join between two
+    const go = (n, off) => p.evaluate(async ([n, off]) => {
+      const B = await import('/js/core/blitz.js'), s = window.__bbS();
+      let z = B.zoneAt(0); while (z.n < n) z = B.zoneAt(z.start + z.len);
+      const x = z.start + off; s.run.ents = []; s.run.x = x; s.run.dist = x; s.run.p.y = 372; s.run.p.vy = 0;
+      return z.sc;
+    }, [n, off]);
+    await p.evaluate(async () => (await import('/js/views/blitz-scenes.js')).loadAll());
+    const loaded = await p.evaluate(async () => { const SC = await import('/js/views/blitz-scenes.js'), B = await import('/js/core/blitz.js'); return B.SCENES.map((sc, i) => sc.id + ':' + SC.ready(i)); });
+    assert.ok(loaded.every(x => /:true$/.test(x)), `every panorama loads (${loaded})`);
+    const ids = await p.evaluate(async () => (await import('/js/core/blitz.js')).SCENES.map(s => s.id));
+    for (let n = 0; n < 8; n++) {
+      const sc = await go(n, 420);
+      assert.equal(sc, n === 0 ? 0 : 1 + (n - 1) % 6, `place ${n} is scene ${sc}`);
+      await p.waitForTimeout(900);
+      assert.equal(await st(p, s => s.zoneShown), sc, `place ${n}: ${ids[sc]} shows and is announced`);
+      if (n < 7) await shot(p, `07-scene-${n}-${ids[sc]}`);
     }
-    await st(p, s => { s.run.dist = 200; });
-    await p.waitForTimeout(1400);
+    // a join: the stadium giving way to the sports bar, mid-screen
+    await go(3, -60); await p.waitForTimeout(150); await shot(p, '07-join-stadium-bar');
+    // and the mirrored second copy of a place
+    await p.evaluate(async () => { const B = await import('/js/core/blitz.js'), s = window.__bbS(); const z = B.zoneAt(0); const x = z.start + B.sceneWidth(B.SCENES[0]) - 120; s.run.x = x; s.run.dist = x; });
+    await p.waitForTimeout(150); await shot(p, '07-mirror-join-locker');
+    // hazards and coins over the brightest place (the stadium's sunset): readable
+    for (const [n, name] of [[2, 'stadium'], [6, 'beach']]) {
+      await go(n, 300);
+      await st(p, s => { const B = s.run, x = B.x + B.vw * 0.55; B.p.inv = 1e9;
+        B.ents.push({k: 'zap', x, y: 150, len: 120, ang: Math.PI / 4, spin: 0, t0: B.t});
+        for (let i = 0; i < 8; i++) B.ents.push({k: 'coin', x: B.x + 70 + i * 18, y: 90});
+        B.ents.push({k: 'laser', y: 250, t0: B.t - 1.7, warn: 1.55, on: 3});
+        B.ents.push({k: 'def', y: 320, t0: B.t, warn: 9, lock: 0.3, fx: 0, state: 'wait', n: 33}); });
+      await p.waitForTimeout(250);
+      await shot(p, `07-hazards-over-${name}`);
+    }
+    await go(0, 200);
+    await st(p, s => { s.run.ents = []; });
+    await p.waitForTimeout(400);
 
     // each ride takes one hit and he flies on
     for (const kind of ['cart', 'blimp', 'sled']) {

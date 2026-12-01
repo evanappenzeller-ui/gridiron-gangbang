@@ -13,6 +13,7 @@ import * as ui from '../core/ui.js';
 import * as data from '../core/data.js';
 import * as B from '../core/blitz.js';
 import * as A from './blitz-art.js';
+import * as SC from './blitz-scenes.js';
 
 const esc = data.esc;
 const nf = n => Number(n || 0).toLocaleString('en-US');
@@ -136,7 +137,7 @@ function takeEvents(s) {
       banner(s, 'Wrecked!', 'Keep going');
     } else if (e.k === 'hit') { shake(s, 10); s.flash = 0.6; buzz(s, 'error'); s.tackler = e.why === 'tackle'; }
     else if (e.k === 'thud') { shake(s, 4); burst(s, 6, () => ({k: 'dust', x: px + rnd(-8, 8), y: B.FLOOR - 2, vx: rnd(-40, 40), vy: rnd(-40, -10), life: 0.5, max: 0.5, r0: rnd(3, 5)})); }
-    else if (e.k === 'zone') banner(s, A.ZONES[e.z].name, A.ZONES[e.z].tag, true), s.fade = {from: s.zoneShown, t: 0}, s.zoneShown = e.z;
+    else if (e.k === 'zone') { const sc = B.SCENES[e.sc]; s.zoneShown = e.sc; banner(s, sc.name, sc.tag, true); }
     else if (e.k === 'over') finish(s);
   }
   run.ev.length = 0;
@@ -166,7 +167,7 @@ function setMode(s, m) {
 }
 function start(s) {
   s.run = B.newRun(undefined, s.vw);
-  s.fx = []; s.wallGone = false; s.fade = null; s.zoneShown = 0; s.tackler = false; s.result = null; s.held = false; s.keys.clear();
+  s.fx = []; s.wallGone = false; s.zoneShown = 0; s.tackler = false; s.result = null; s.held = false; s.keys.clear();
   setMode(s, 'play');
   ui.lsSet('gg-blitz-seen', '1');
 }
@@ -205,7 +206,6 @@ function frame(s, now) {
   if (s.mode !== 'paused') stepFx(s, dt);
   s.shake = Math.max(0, s.shake - dt * 30);
   s.flash = Math.max(0, s.flash - dt * 2.4);
-  if (s.fade) s.fade.t += dt;
   draw(s);
 }
 function draw(s) {
@@ -216,14 +216,8 @@ function draw(s) {
   ctx.setTransform(k, 0, 0, k, s.dpr * sx, s.dpr * (s.oy + sy));
   const v = {cam, vw: s.vw, top: -s.oy / s.sc - 10, bot: (s.Hc - s.oy) / s.sc + 10, t};
   ctx.save(); ctx.translate(-cam, 0);
-  // the scenery (cross-fading into the next)
-  const z = s.zoneShown || 0;
-  if (s.fade && s.fade.t < 1.2 && s.fade.from != null) {
-    A.ZONES[s.fade.from].draw(ctx, v);
-    ctx.globalAlpha = Math.min(1, s.fade.t / 1.2);
-    A.ZONES[z].draw(ctx, v);
-    ctx.globalAlpha = 1;
-  } else A.ZONES[z].draw(ctx, v);
+  // the scenery: Evan's panoramas, each place anchored to the world, the next blending in (views/blitz-scenes.js)
+  SC.draw(ctx, v);
   if (run && !s.wallGone) A.drawWall(ctx, run.wallX, t);
   else if (!run) A.drawWall(ctx, B.playerX(s.vw) + 22, t);
   // pickups and hazards
@@ -356,6 +350,7 @@ export default {
     s.g = s.cv.getContext('2d');
     ST.set(ctx, s);
     document.documentElement.classList.add('is-blitz');
+    SC.loadAll(); // (the locker room first, for the title; the rest after it, in the order they come)
     size(s);
     s.ro = new ResizeObserver(() => size(s));
     s.ro.observe(root);

@@ -1,21 +1,55 @@
 // Blitz Breakout (Dec 1 2026, Evan: "Start designing a Jetpack joyride like game called blitz breakout"): the run's rules,
 // pure and seeded so the checks can play it in node. A side-on endless flight: the runner bursts through the locker-room
 // wall, then holds to fire his Cooler Jets (two sideline coolers strapped to his back) and lets go to fall. The world
-// scrolls right to left, faster the further he gets; the scenery changes every ZONE_YD yards (views/blitz-art.js ZONES).
+// scrolls right to left, faster the further he gets; the scenery is Evan's panoramas, one place after another (SCENES).
 // Hazards: the chain gang's electrified chains (fixed, tilted or spinning), the first-down line (a warning, then a beam
 // right across the field) and defenders who fly in from the right to make the tackle (a warning at the edge that follows
 // him, then the dive). Coins in patterns; a crate gives a vehicle (the injury cart, the blimp, the rocket sled) that takes
 // one hit for him: it crashes and he flies on. Anything else ends the run: he tumbles, skids to a stop, the card shows.
 // World units: y down, the band 0..H (ceiling CEIL, the floor FLOOR under his feet); x along the run, the camera's left
 // edge at s.x. 12 units are a yard.
-// Exports: H, FLOOR, CEIL, YD, ZONE_YD, ZONE_COUNT, VEHICLES, newRun(seed, vw), step(s, dt, held), yards(s), zoneOf(yd),
+// Exports: H, FLOOR, CEIL, YD, SCENES, SCENE_TOP, sceneScale(sc), sceneWidth(sc), zoneAt(x), VEHICLES, newRun(seed, vw),
+// step(s, dt, held), yards(s),
 // playerBody(s), segDist, storage helpers (load, save, bank).
 import {profileKey as selectedProfileKey} from './realm-active.js';
 
-export const H = 400, CEIL = 18, FLOOR = 372, YD = 12, ZONE_YD = 350, ZONE_COUNT = 5;
+export const H = 400, CEIL = 18, FLOOR = 372, YD = 12;
+
+// ---------------------------------------------------------------- The places he runs through
+// Evan's panoramas (Dec 1 2026, "Use these for the background scenery": img/blitz/scenes/<id>-v1.webp, 2172 x 724, made
+// by tools/blitz/scenes.py). Each is scaled so its `feet` line (image pixels: the floor in front of the back wall) sits on
+// FLOOR and its top at SCENE_TOP (above the band, under the HUD on a phone). A place plays its picture `reps` times, every
+// other one mirrored, so each join is seamless (the practice field once: mirrored, its yard numbers and GG would read
+// backwards). The locker room comes first, once; the rest go round in order. Between two places, a dark gateway.
+export const SCENE_TOP = -64;
+export const SCENES = [
+  {id: 'locker', name: 'The Locker Room', tag: 'TUNNEL', feet: 545, reps: 2},
+  {id: 'practice', name: 'The Practice Field', tag: 'TWO-A-DAYS', feet: 575, reps: 1},
+  {id: 'stadium', name: 'Game Day', tag: 'UNDER THE LIGHTS', feet: 585, reps: 2},
+  {id: 'bar', name: 'The Sports Bar', tag: 'POSTGAME', feet: 560, reps: 2},
+  {id: 'strip', name: 'The Strip', tag: 'HIGH ROLLERS', feet: 540, reps: 2},
+  {id: 'desert', name: 'The Highway', tag: 'ROAD TRIP', feet: 590, reps: 2},
+  {id: 'beach', name: 'The Boardwalk', tag: 'OFFSEASON', feet: 580, reps: 2}
+].map(x => ({...x, w: 2172, h: 724}));
+/** World units per image pixel for scene sc. */
+export const sceneScale = sc => (FLOOR - SCENE_TOP) / sc.feet;
+/** One picture's width in world units. */
+export const sceneWidth = sc => sc.w * sceneScale(sc);
+/** The place at world x: {n (the nth place of the run), sc (its SCENES index), start, len}. */
+const ZCACHE = [{n: 0, sc: 0, start: 0, len: SCENES[0].reps * sceneWidth(SCENES[0])}];
+export function zoneAt(x) {
+  if (x < 0) return ZCACHE[0];
+  while (ZCACHE[ZCACHE.length - 1].start + ZCACHE[ZCACHE.length - 1].len <= x) {
+    const last = ZCACHE[ZCACHE.length - 1], n = last.n + 1, sc = 1 + (n - 1) % (SCENES.length - 1);
+    ZCACHE.push({n, sc, start: last.start + last.len, len: SCENES[sc].reps * sceneWidth(SCENES[sc])});
+  }
+  let lo = 0, hi = ZCACHE.length - 1;
+  while (lo < hi) { const m = (lo + hi + 1) >> 1; if (ZCACHE[m].start <= x) lo = m; else hi = m - 1; }
+  return ZCACHE[lo];
+}
 export const VEHICLES = ['cart', 'blimp', 'sled'];
 /** How much bigger than the art's own units he (and his rides, and the defenders) are drawn and hit. */
-export const SIZE = 1.25;
+export const SIZE = 1.45;
 const BODY = 34 * SIZE;      // feet to helmet top
 const G = 1550, THRUST = 3350, VMAX_UP = -470, VMAX_DN = 640;
 const INTRO = 0.62;          // his charge from his stance into the wall
@@ -37,7 +71,6 @@ const R = (s, a, b) => a + s.rng() * (b - a);
 const pick = (s, arr) => arr[Math.floor(s.rng() * arr.length) % arr.length];
 
 export const yards = s => Math.max(0, Math.floor(s.dist / YD));
-export const zoneOf = yd => Math.floor(Math.max(0, yd) / ZONE_YD) % ZONE_COUNT;
 /** His x on screen (units from the camera's left edge): a fifth of the way in, more room ahead on a narrow phone. */
 export const playerX = vw => Math.max(PX_MIN, Math.min(PX_MAX, vw * 0.2));
 /** The run's speed (units a second) by how far it's gone: 165 at the start, toward 345. */
@@ -284,8 +317,9 @@ export function step(s, dt, held) {
     s.x += s.speed * dt; s.dist += s.speed * dt;
     if (s.veh) s.veh.t += dt;
     movePlayer(s, dt, held);
-    const z = zoneOf(yards(s));
-    if (z !== s.zone) { s.zone = z; s.ev.push({k: 'zone', z}); }
+    // a new place once he's crossed into it
+    const z = zoneAt(s.x + playerX(s.vw)).n;
+    if (z !== s.zone) { s.zone = z; s.ev.push({k: 'zone', n: z, sc: zoneAt(s.x + playerX(s.vw)).sc}); }
     if (s.x + s.vw >= s.nextAt && s.t >= s.laserUntil - 0.6) chunk(s);
     if (!s.veh && s.dist >= s.nextTok) crate(s);
     s.tick = (s.tick || 0) + dt;
