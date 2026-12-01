@@ -292,6 +292,7 @@ function boardChanged(s) {
   if (place) { const t = placeText(); if (place.textContent !== t) place.textContent = t; }
 }
 function start(s) {
+  clearSelection();
   s.run = B.newRun(undefined, s.vw);
   s.fx = []; s.wallGone = false; s.zoneShown = 0; s.scorch = 0; s.beamAt = -9; s.result = null; s.held = false; s.keys.clear(); s.ptrs.clear();
   setMode(s, 'play');
@@ -472,15 +473,35 @@ function drawPlayer(s, ctx, t) {
 }
 
 // ============================================================================ Input
+// (a selection already made, say by a long press before this view took the touches, goes)
+function clearSelection() {
+  try { const sel = window.getSelection && window.getSelection(); if (sel && sel.rangeCount && !sel.isCollapsed) sel.removeAllRanges(); } catch (_) {}
+}
+
 function bind(s) {
   const st = s.root.querySelector('[data-bb-stage]');
   const down = e => {
     if (s.mode !== 'play') return;
     if (e.target.closest('button')) return;
     e.preventDefault();
+    clearSelection();
     s.ptrs.add(e.pointerId); s.held = true;
     try { st.setPointerCapture(e.pointerId); } catch (_) {}
   };
+  // A finger held on the game is a hold to fly, never a long press (Dec 1 2026, Evan: "The screen keeps trying to select
+  // something to copy and paste when im playing"): iOS starts selecting text (the loupe, Copy | Paste) under a finger held
+  // still, whatever the CSS says, unless the touch itself is cancelled. The stage's touches are the game's alone (the
+  // pointer events that fly him still come); a card's buttons are outside the stage, so their taps still click.
+  s.onTouch = e => { if (e.cancelable && !(e.target.closest && e.target.closest('button'))) e.preventDefault(); };
+  st.addEventListener('touchstart', s.onTouch, {passive: false});
+  st.addEventListener('touchmove', s.onTouch, {passive: false});
+  // and no selection starts anywhere while the game is on screen (a text field, were one ever shown over it, keeps its own)
+  s.onSel = e => {
+    if (!s.ctx.visible) return;
+    const el = e.target && e.target.nodeType === 1 ? e.target : e.target && e.target.parentElement;
+    if (!(el && el.closest && el.closest('input, textarea, [contenteditable="true"]'))) e.preventDefault();
+  };
+  document.addEventListener('selectstart', s.onSel);
   // (every finger counts: lifting a second one never cuts the jets while the first stays down)
   const up = e => { s.ptrs.delete(e.pointerId); s.held = s.ptrs.size > 0; };
   st.addEventListener('pointerdown', s.onDown = down);
@@ -609,6 +630,7 @@ export default {
     window.removeEventListener('keydown', s.onKey); window.removeEventListener('keyup', s.onKey);
     window.removeEventListener('blur', s.onBlur);
     document.removeEventListener('visibilitychange', s.onVis);
+    document.removeEventListener('selectstart', s.onSel);
     ST.delete(ctx);
   }
 };

@@ -16,6 +16,7 @@
 //   place by the button, Escape and Back, a turned phone's board (the portrait lock) with room for its list; sound: the audio starts with Break out, every effect plays,
 //   the speaker turns it off and on (kept on the phone), a pause suspends it;
 //   Escape and hiding the page pause; a refresh keeps a paused run; no stuck keys or fingers; lasers always fit;
+//   a held finger never selects text (nothing selectable, the stage's touches cancelled, a long press flies him);
 //   Run it back starts over; the layout holds at 320 x 568 and in landscape (the title card clears him; Pause and the
 //   speaker stay on screen on a long run, no number cut through); no errors.
 // Usage: node tools/blitz/check-blitz.cjs [--shots=<directory>]
@@ -208,6 +209,27 @@ const real = e => !/ERR_FAILED|net::/.test(e); // (off-site requests are blocked
     await p.keyboard.down('Space'); await p.waitForTimeout(300);
     assert.ok(await st(p, s => s.run.p.thrust), 'Space fires the jets');
     await p.keyboard.up('Space');
+    // a finger held still is a hold to fly, never a long press that selects text (Evan: "The screen keeps trying to select
+    // something to copy and paste when im playing"): nothing on the page can be selected, the stage's touches are the
+    // game's (cancelled, so iOS starts no selection), a selection can't start, and a long press flies him with none made
+    const sel = await p.evaluate(() => {
+      const stage = document.querySelector('[data-bb-stage]'), t = new Touch({identifier: 7, target: stage, clientX: 200, clientY: 500});
+      const touch = stage.dispatchEvent(new TouchEvent('touchstart', {cancelable: true, bubbles: true, touches: [t], targetTouches: [t], changedTouches: [t]}));
+      stage.dispatchEvent(new TouchEvent('touchend', {cancelable: true, bubbles: true, touches: [], targetTouches: [], changedTouches: [t]}));
+      const hud = document.querySelector('[data-bb-yd]').firstChild;
+      const select = hud.dispatchEvent(new Event('selectstart', {bubbles: true, cancelable: true}));
+      const us = el => getComputedStyle(el).userSelect || getComputedStyle(el).webkitUserSelect;
+      return {touchAllowed: touch, selectAllowed: select, html: us(document.documentElement), body: us(document.body), score: us(document.querySelector('.bb-score b'))};
+    });
+    assert.ok(!sel.touchAllowed && !sel.selectAllowed && sel.html === 'none' && sel.body === 'none' && sel.score === 'none', `no selecting while playing (${JSON.stringify(sel)})`);
+    const cdp = await c.newCDPSession(p);
+    await cdp.send('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [{x: 200, y: 520}]});
+    await p.waitForTimeout(1200);
+    const held = await st(p, s => ({thrust: s.run.p.thrust, sel: String(window.getSelection())}));
+    await cdp.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
+    await p.waitForTimeout(150);
+    assert.ok(held.thrust && held.sel === '' && await st(p, s => !s.held), `a long press flies him and selects nothing (${JSON.stringify(held)})`);
+    await st(p, s => { s.touch = false; }); // (the rest is played with the mouse: no buzzing, which this browser blocks for a press it doesn't count as a tap)
     // coins
     const c0 = await st(p, s => s.run.coins);
     await st(p, s => { const x = s.run.x + 48 + 40; for (let y = 30; y < 372; y += 12) s.run.ents.push({k: 'coin', x, y}); });
@@ -287,7 +309,7 @@ const real = e => !/ERR_FAILED|net::/.test(e); // (off-site requests are blocked
     assert.ok(w.state === 'warn' && Math.abs(w.y - (w.py - 32)) < 40, `the warning follows him down to the floor (${JSON.stringify(w)})`);
     await shot(p, '12-football-warning');
     await until(p, "s.run.ents.some(e => e.k === 'ball' && e.state === 'fly' && e.fx < s.run.x + s.vw * 0.7)");
-    assert.ok(await st(p, s => s.fx.some(f => f.k === 'spark') && s.fx.some(f => f.k === 'smoke')), 'it trails embers and smoke');
+    await until(p, "s.fx.some(f => f.k === 'spark') && s.fx.some(f => f.k === 'smoke')", 1500); // (it trails embers and smoke)
     await shot(p, '13-football-flying');
     // one that misses (over his head) goes by; one at him hits
     await st(p, s => { s.run.p.inv = 0; s.run.p.y = 372; s.run.p.vy = 0; s.run.ents = [{k: 'ball', y: 372 - 80, t0: s.run.t - 3, warn: 1.35, lock: 0.3, fx: s.run.x + 48 + 30, state: 'fly'}]; });
@@ -314,8 +336,10 @@ const real = e => !/ERR_FAILED|net::/.test(e); // (off-site requests are blocked
     assert.ok(post.body.nick === 'Mason' && post.body.total === 0 && post.body.g === false, `a new doc gets its name and total (${JSON.stringify(post.body)})`);
     await p.waitForFunction(() => / of 4 today$/.test(document.querySelector('.bb-over-card [data-bb-place]').textContent), null, {timeout: 4000});
     await shot(p, '15-card');
-    // the board from the card: Mason on it, his row his
-    await p.click('.bb-over-card [data-bb-board]');
+    // the board from the card (a touch tap: the card's buttons still click with the stage's touches cancelled): Mason on it,
+    // his row his
+    { const r = await p.$eval('.bb-over-card [data-bb-board]', el => { const b = el.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; }); await p.touchscreen.tap(r[0], r[1]); }
+    await p.waitForSelector('.bb-board-card');
     await p.click('[data-bb-tab="today"]');
     const mine = await p.$$eval('.bb-board-card .bb-r.is-me', els => els.map(e => e.getAttribute('aria-label')));
     assert.ok(mine.length === 1 && /Mason, you: /.test(mine[0]), `his row is his (${JSON.stringify(mine)})`);

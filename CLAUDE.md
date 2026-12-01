@@ -1,5 +1,16 @@
 # Gridiron Gangbang: rules for working on this app
 
+## Blitz Breakout: a held finger never selects text (December 1, 2026)
+
+Evan: "The screen keeps trying to select something to copy and paste when im playing." Everyone. Holding to fly is a long
+press to iOS, which starts selecting text (the loupe, Copy | Paste) under a still finger whatever the CSS says unless the
+touch is cancelled. `views/blitz.js` `bind`: the stage's `touchstart`/`touchmove` are non-passive and cancelled (not on a
+button; the pointer events that fly him still come, and the cards' buttons, outside the stage, still click on a tap); a
+document `selectstart` is cancelled while the game shows (a text field keeps its own); a selection already made goes on
+Break out and on each press (`clearSelection`). `css/views/blitz.css`: no selecting or callout on `html.is-blitz`, its
+body and everything in `.bb`. Verify `node tools/blitz/check-blitz.cjs` (nothing selectable, a stage touch cancelled, a
+selection can't start, a 1.2 s long press flies him with nothing selected, a touch tap on the card's Leaderboard opens it).
+
 ## Blitz Breakout: easier, then harder as it goes (December 1, 2026)
 
 Evan: "The game is too difficult. Make the gravity less and slow it down. The game should get progressively harder by
