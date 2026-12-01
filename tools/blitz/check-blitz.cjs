@@ -61,6 +61,7 @@ const real = e => !/ERR_FAILED|net::/.test(e); // (off-site requests are blocked
       if (me) localStorage.setItem('gg-me', me);
       if (guest) localStorage.setItem('gg-guest', guest);
       localStorage.setItem('gg-welcome', '1'); localStorage.setItem('gg-release-3.0:' + (me || 'visitor'), '1');
+      sessionStorage.setItem('gg-skip-title', '1'); // (no launch splash: its buzz, blocked before a tap, would read as Blitz's)
     }, [me, guest]);
     const p = await c.newPage(), errors = [];
     p.on('pageerror', e => errors.push(e.message));
@@ -442,8 +443,9 @@ const real = e => !/ERR_FAILED|net::/.test(e); // (off-site requests are blocked
       await shot(p, `21-${n}-run`);
       // a long run's numbers never push Pause or the speaker off the screen
       await hook(p);
-      await st(p, s => { s.run.p.inv = 1e9; s.run.ents = []; s.run.nextAt = s.run.nextTok = 1e12; s.run.defT = 1e9; s.run.dist = 12345 * 12; s.run.coins = 1234; s.el.querySelector('[data-bb-best]').textContent = 'BEST 23,456'; });
+      await st(p, s => { s.run.p.inv = 1e9; s.run.ents = []; s.run.nextAt = s.run.nextTok = 1e12; s.run.defT = 1e9; s.run.dist = 12345 * 12; s.run.coins = 1234; s.run.wind = 1; s.el.querySelector('[data-bb-best]').textContent = 'BEST 23,456'; });
       await p.waitForTimeout(200);
+      assert.ok(await p.$eval('[data-bb-wind]', el => !el.hidden && el.getBoundingClientRect().left >= 0), `${n}: a Second Wind held shows`);
       const icons = await p.$$eval('.bb-hud .bb-icon:not([hidden])', els => els.map(e => { const r = e.getBoundingClientRect(); return [e.getAttribute('aria-label'), Math.round(r.left), Math.round(r.right)]; }).concat([['W', 0, innerWidth]]));
       const W = icons.pop()[2];
       assert.ok(icons.length === 2 && icons.every(([, l, r]) => l >= 0 && r <= W), `${n}: the speaker and Pause stay on screen (${JSON.stringify(icons)})`);
@@ -453,7 +455,7 @@ const real = e => !/ERR_FAILED|net::/.test(e); // (off-site requests are blocked
         const cut = await p.evaluate(() => { const box = document.querySelector('.bb-score').getBoundingClientRect(); return [...document.querySelectorAll('.bb-score > *')].map(e => { const r = e.getBoundingClientRect(); return {t: e.textContent, whole: r.right <= box.right + 0.5, gone: r.top >= box.bottom - 0.5}; }).filter(x => !x.whole && !x.gone); });
         assert.deepEqual(cut, [], `${n}: ${best}: no piece of the score cut through`);
       }
-      assert.deepEqual(errors, [], `${n}: no errors`);
+      assert.deepEqual(errors, [], `${n}: no errors (${JSON.stringify(errors)})`);
       await c.close();
     }
     // the title card clears him crouched behind the wall on a small phone
@@ -470,7 +472,7 @@ const real = e => !/ERR_FAILED|net::/.test(e); // (off-site requests are blocked
     for (const [w, h, me] of [[568, 320, 'evan'], [844, 390, null]]) {
       const ctx = await b.newContext({viewport: {width: w, height: h}, serviceWorkers: 'block', hasTouch: true, isMobile: true});
       await ctx.route('https://**/*', r => r.abort());
-      await ctx.addInitScript(me => { if (me) localStorage.setItem('gg-me', me); localStorage.setItem('gg-welcome', '1'); localStorage.setItem('gg-release-3.0:' + (me || 'visitor'), '1'); }, me);
+      await ctx.addInitScript(me => { if (me) localStorage.setItem('gg-me', me); localStorage.setItem('gg-welcome', '1'); localStorage.setItem('gg-release-3.0:' + (me || 'visitor'), '1'); sessionStorage.setItem('gg-skip-title', '1'); }, me);
       const q = await ctx.newPage(), errs = [];
       q.on('pageerror', e => errs.push(e.message));
       await ctx.clock.install({time: new Date(2026, 11, 3, 12)}); await ctx.clock.resume();
@@ -575,11 +577,16 @@ const real = e => !/ERR_FAILED|net::/.test(e); // (off-site requests are blocked
       assert.equal(await p.$('.bb-title-card [data-bb-hs]'), null, 'no Head Start switch without one');
       await p.click('[data-bb-shop]');
       await p.waitForSelector('.bb-shop-card');
-      const rec = () => p.evaluate(() => JSON.parse(localStorage.getItem('gg-blitz:m_mason:v1')));
+      const rec = () => p.evaluate(async () => (await import('/js/core/blitz.js')).load('m_mason'));
       const purse = () => p.$eval('[data-bb-purse]', el => el.textContent.replace(/\D/g, ''));
       // the tabs' words sit in the middle (the global button reset starts them at the left)
       const tabs = await p.$$eval('.bb-shop-card .bb-tab', els => els.map(e => { const r = e.getBoundingClientRect(), g = document.createRange(); g.selectNodeContents(e); const t = g.getBoundingClientRect(); return Math.abs((t.left + t.right) / 2 - (r.left + r.right) / 2); }));
       assert.ok(tabs.length === 3 && tabs.every(d => d < 3), `the tabs' words are centred (${tabs})`);
+      // and the tabs stay put from tab to tab (a card that grew or shrank round them moved them under a finger: a tap meant
+      // for a tab could buy a uniform)
+      const tops = [];
+      for (const k of ['gear', 'suits', 'flames', 'gear']) { await p.click(`[data-bb-stab="${k}"]`); tops.push(await p.$eval('.bb-shop-card .bb-tabs', el => Math.round(el.getBoundingClientRect().top))); }
+      assert.ok(tops.every(t => t === tops[0]), `the tabs don't move (${tops})`);
       // gear: a Head Start, a Second Wind, the magnet's first level
       for (const what of ['head', 'wind', 'magnet']) await p.click(`[data-bb-buy="${what}"]`);
       let r = await rec();
@@ -592,6 +599,12 @@ const real = e => !/ERR_FAILED|net::/.test(e); // (off-site requests are blocked
       r = await rec();
       assert.ok(r.coins === 2150 && r.shop.head === 1, `a purchase the phone can't save takes nothing (${JSON.stringify(r)})`);
       assert.equal(await purse(), '2150');
+      // nor one whose coins it saved but not the shop (the record goes back)
+      await p.evaluate(() => { Storage.prototype.setItem = function (k, v) { if (/^gg-blitz-shop:/.test(k)) throw new Error('full'); return window.__set.call(this, k, v); }; });
+      await p.click('[data-bb-buy="head"]');
+      await p.evaluate(() => { Storage.prototype.setItem = window.__set; });
+      r = await rec();
+      assert.ok(r.coins === 2150 && r.shop.head === 1, `half a purchase is put back (${JSON.stringify(r)})`);
       // a uniform and a flame: bought is put on; the old ones stay theirs to put back on
       await p.click('[data-bb-stab="suits"]');
       await p.click('[data-bb-buy="suit:royal"]');
@@ -601,6 +614,10 @@ const real = e => !/ERR_FAILED|net::/.test(e); // (off-site requests are blocked
       await p.click('[data-bb-buy="magnet"]');
       r = await rec();
       assert.ok(r.coins === 600 && r.shop.suit === 'royal' && r.shop.flame === 'blue' && r.shop.mag === 2 && r.shop.own.includes('suit:royal') && r.shop.own.includes('flame:blue'), `a uniform, a flame and the magnet's second level (${JSON.stringify(r)})`);
+      // a tab still on a build from before the shop banks a run (its record has no shop): the shop is untouched
+      await p.evaluate(() => { const k = 'gg-blitz:m_mason:v1', v = JSON.parse(localStorage.getItem(k)); delete v.shop; v.coins += 1; v.runs += 1; localStorage.setItem(k, JSON.stringify(v)); });
+      r = await rec();
+      assert.ok(r.coins === 601 && r.runs === 4 && r.shop.suit === 'royal' && r.shop.mag === 2 && r.shop.head === 1, `an old build's banking leaves the shop alone (${JSON.stringify(r)})`);
       assert.ok(await p.$eval('[data-bb-item="magnet"] .bb-buy', el => el.disabled && /2,200/.test(el.textContent)), "the magnet's top level waits for 2,200 coins");
       await p.click('[data-bb-stab="suits"]');
       assert.ok(await p.$eval('[data-bb-item="suit:gold"] .bb-buy', el => el.disabled), 'Gold Rush waits for 1,500 coins');
@@ -608,6 +625,7 @@ const real = e => !/ERR_FAILED|net::/.test(e); // (off-site requests are blocked
       assert.equal((await rec()).shop.suit, 'home', 'Home Red back on');
       await p.click('[data-bb-equip="suit:royal"]');
       assert.equal((await rec()).shop.suit, 'royal', 'and Royal Blue again');
+      assert.ok((await p.evaluate(async () => (await import('/js/views/blitz-sprites.js')).__dev.cached())).every(ids => ids.every(id => id === 'royal')), 'only the uniform on is kept');
       await shot(p, '30-shop-suits');
       // his sheets in the uniform: the jersey's red turned blue, the pack's yellow kept
       const tint = await p.evaluate(async () => {
@@ -635,7 +653,13 @@ const real = e => !/ERR_FAILED|net::/.test(e); // (off-site requests are blocked
       assert.ok(boost.inv > 0 && boost.mag === 105 && boost.wind === 1 && !boost.hint && boost.badge, `the Head Start's on, the magnet and Second Wind ready (${JSON.stringify(boost)})`);
       assert.equal((await rec()).shop.head, 0, 'the Head Start is used up');
       await shot(p, '31-head-start');
+      const blink = [];
+      for (let i = 0; i < 8; i++) { blink.push(await st(p, s => s.alpha)); await p.waitForTimeout(45); }
+      assert.ok(blink.every(a => a === 1), `no blinking while the Head Start carries him (${blink})`);
       await until(p, 's.run.boostTo === 0', 15000);
+      // it ends as he reaches the Practice Field: the place's name stays up, his turn is the hint under him
+      const turn = await st(p, s => ({banner: s.el.querySelector('[data-bb-banner]').textContent, on: s.el.querySelector('[data-bb-banner]').classList.contains('is-on'), hint: s.hintOn}));
+      assert.ok(/NOW ENTERING/.test(turn.banner) && turn.on && turn.hint, `the place's name stays up; the hint says hold (${JSON.stringify(turn)})`);
       const after = await st(p, s => ({yd: Math.floor(s.run.dist / 12), phase: s.run.phase, balls: s.run.ents.filter(e => e.k === 'ball').length}));
       assert.ok(after.yd >= 300 && after.phase === 'run' && !after.balls, `300 yards on, his turn (${JSON.stringify(after)})`);
       // the magnet: a coin behind him and over his head (one he'd never reach on foot) flies to him
@@ -666,14 +690,20 @@ const real = e => !/ERR_FAILED|net::/.test(e); // (off-site requests are blocked
       await chain();
       await p.waitForSelector('.bb-over-card', {timeout: 8000});
       r = await rec();
-      assert.ok(r.runs === 4 && r.shop.mag === 2 && r.shop.suit === 'royal' && !r.shop.head && !r.shop.wind && r.coins >= 601, `the run banked, the shop kept (${JSON.stringify(r)})`);
+      assert.ok(r.runs === 5 && r.shop.mag === 2 && r.shop.suit === 'royal' && !r.shop.head && !r.shop.wind && r.coins >= 602, `the run banked, the shop kept (${JSON.stringify(r)})`);
       assert.equal(await p.$('.bb-over-card [data-bb-hs]'), null, 'no Head Start left to switch');
       assert.equal(await p.evaluate(() => localStorage.getItem('gg-blitz:m_evan:v1')), null, "nothing on Evan's record");
-      // the shop from the run's card, and Escape back
+      // the shop from the run's card (a Head Start bought), and Escape back: the card's banked coins are what's left
       await p.click('.bb-over-card [data-bb-shop]');
       await p.waitForSelector('.bb-shop-card');
+      await p.click('[data-bb-stab="gear"]');
+      await p.click('[data-bb-buy="head"]');
       await p.keyboard.press('Escape');
       await p.waitForSelector('.bb-over-card');
+      const banked = await p.$$eval('.bb-over-card .bb-stats span', els => els.map(e => e.textContent));
+      r = await rec();
+      assert.ok(banked.some(t => t === `${r.coins.toLocaleString('en-US')}Coins banked`) && r.shop.head === 1, `the card's banked coins follow the shop (${banked}; ${r.coins})`);
+      assert.ok(await p.$('.bb-over-card [data-bb-hs]'), 'and the Head Start bought is by Run it back');
       // a renamed guest's shop goes with their record (core/blitz.js moveRecord)
       const moved = await p.evaluate(async () => {
         const B = await import('/js/core/blitz.js');
@@ -702,8 +732,30 @@ const real = e => !/ERR_FAILED|net::/.test(e); // (off-site requests are blocked
         return {back: r('[data-bb-shop-done]').bottom, H: innerHeight, card: [r('.bb-shop-card').left, r('.bb-shop-card').right], W: innerWidth, scrolls: L.scrollHeight > L.clientHeight + 10, sx: document.scrollingElement.scrollWidth}; });
       assert.ok(box.back <= box.H && box.card[0] >= 0 && box.card[1] <= box.W && box.scrolls && box.sx <= box.W, `320 x 568: the shop fits, its list scrolls (${JSON.stringify(box)})`);
       await shot(p, '33-shop-small');
-      // the game over card at 320 with a Head Start held: Leave keeps its place
+      // the gear's names show whole (how many are held, the magnet's level)
+      await p.click('[data-bb-stab="gear"]');
+      const names = await p.$$eval('.bb-item-nm b', els => els.map(e => [e.textContent, e.scrollWidth <= e.clientWidth + 1]));
+      assert.ok(names.length === 3 && names.every(([, ok]) => ok), `320: the gear's names show whole (${JSON.stringify(names)})`);
       await p.click('[data-bb-shop-done]');
+      await p.waitForSelector('.bb-title-card');
+      // the leader's line by Leaderboard shows whole (it may take two lines)
+      const lead = await p.$eval('[data-bb-place]', el => { el.textContent = 'Leader: Ryan Stewart 14,450'; return [el.scrollHeight, el.clientHeight]; });
+      assert.ok(lead[0] <= lead[1] + 1, `320: the leader's line shows whole (${lead})`);
+      // the run's card at 320 with a Head Start held (one, then 99): everything on it fits, Leave too
+      await st(p, s => { s.touch = false; });
+      await p.click('[data-bb-play]');
+      await until(p, "s.run && s.run.phase === 'run'", 6000);
+      await p.keyboard.press('Escape');
+      await p.click('[data-bb-quit]');
+      await p.waitForSelector('.bb-over-card');
+      for (const n of [1, 99]) {
+        await p.evaluate(async n => { const B = await import('/js/core/blitz.js'), r = B.load('m_evan'); B.save({...r, shop: {...r.shop, head: n}}, 'm_evan'); }, n);
+        await p.click('.bb-over-card [data-bb-shop]'); await p.waitForSelector('.bb-shop-card'); await p.click('[data-bb-shop-done]'); await p.waitForSelector('.bb-over-card');
+        const over = await p.evaluate(() => { const r = e => document.querySelector(e).getBoundingClientRect(), go = document.querySelector('.bb-over-card [data-bb-play] span');
+          return {card: r('.bb-over-card').right, leave: r('.bb-over-card [data-back]').right, chip: !!document.querySelector('.bb-over-card [data-bb-hs]'), W: innerWidth, go: go.scrollWidth <= go.clientWidth + 1}; });
+        assert.ok(over.chip && over.card <= over.W && over.leave <= over.W && over.go, `320, ${n} Head Starts held: the run's card fits (${JSON.stringify(over)})`);
+      }
+      await shot(p, '34-over-small');
       assert.deepEqual(errors, [], 'small shop: no errors');
       await c.close();
     }

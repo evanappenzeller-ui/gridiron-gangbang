@@ -10,7 +10,7 @@
 // flame and the whites never change. setSuit(null) or Home Red draws the sheets as they are.
 // Exports: SHEETS, load(name), loadAll(), ready(name), anim(name, a), frameAt(name, a, t, {fps, loop}),
 // draw(ctx, name, a, i, x, y, k, {rot, alpha, flip, pivot}), scaleOf('runner', height), fitScale(name, a, ref, width),
-// setSuit(suit), warm(), suitImage(name).
+// setSuit(suit), warm(), suitImage(name), __dev.
 export const SHEETS = ['runner', 'eagle', 'buggy', 'truck'];
 const S = {};
 // each sheet's version (a changed atlas gets a new one): the runner's v2 adds his flight frames, holding the jetpack's
@@ -78,16 +78,33 @@ export function draw(ctx, name, a, i, x, y, k, {rot = 0, alpha = 1, flip = false
   if (rot) { ctx.translate(0, -pivot); ctx.rotate(rot); ctx.translate(0, pivot); }
   const kk = k / (f.s || 1);
   ctx.scale(flip ? -kk : kk, kk);
-  ctx.drawImage(suitImage(name) || S[name].img, f.x, f.y, f.w, f.h, -f.ax, -f.ay, f.w, f.h);
+  ctx.drawImage(suitReady(name) || S[name].img, f.x, f.y, f.w, f.h, -f.ax, -f.ay, f.w, f.h);
   ctx.restore();
   return true;
 }
 
 // ---------------------------------------------------------------- uniforms
 let SUIT = null;
-/** Puts a uniform on (a SUITS entry with h, s, l), or takes it off (null, or Home Red). A sheet is recoloured the first
- *  time it's drawn in it, or ahead with suitImage/warm (the view does them one at a time, between runs). */
-export function setSuit(suit) { SUIT = suit && suit.h != null ? suit : null; }
+/** Puts a uniform on (a SUITS entry with h, s, l), or takes it off (null, or Home Red). Only the uniform on is kept (a
+ *  recoloured set of sheets is about 20 MB: another's go). A sheet is recoloured ahead with suitImage/warm (the view does
+ *  them one at a time, between frames), or just after the first frame that wants it: never inside a frame, which draws
+ *  the sheet as it is till then. */
+export function setSuit(suit) {
+  SUIT = suit && suit.h != null ? suit : null;
+  for (const n of SHEETS) {
+    const s = S[n];
+    if (s && s.suits) for (const id of Object.keys(s.suits)) if (!SUIT || id !== SUIT.id) delete s.suits[id];
+  }
+}
+// the sheet in the uniform on if it's been made, else null (and it's made just after this frame)
+function suitReady(name) {
+  const s = S[name];
+  if (!SUIT || !s || !s.ok) return null;
+  const im = s.suits && s.suits[SUIT.id];
+  if (im !== undefined) return im;
+  if (!s.queued) { s.queued = true; setTimeout(() => { s.queued = false; suitImage(name); }, 0); }
+  return null;
+}
 /** Recolours the loaded sheets for the uniform on, if they aren't yet. */
 export function warm() { SHEETS.forEach(suitImage); }
 // his red, by hue (either side of 0), saturation and lightness: the jersey (#C2202C), helmet, stripes and their shading,
@@ -126,3 +143,5 @@ export function suitImage(name) {
   if (!(SUIT.id in s.suits)) s.suits[SUIT.id] = recolour(s.img, SUIT);
   return s.suits[SUIT.id];
 }
+// (for the checks: the uniforms each sheet has kept)
+export const __dev = {cached: () => SHEETS.map(n => Object.keys((S[n] && S[n].suits) || {}))};

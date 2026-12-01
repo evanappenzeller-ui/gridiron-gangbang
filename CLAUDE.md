@@ -2,9 +2,11 @@
 
 ## Blitz Breakout: a shop (December 1, 2026)
 
-Evan: "Add a shop." Everyone. The coins a run banks are spent in the game's own shop, per profile on the phone like the rest of
-the record (`gg-blitz:<profile key>:v1` gains `shop: {own, suit, flame, mag, head, wind, useHead}`, `core/blitz.js` `cleanShop`;
-nothing is posted, no new board field). `core/blitz-shop.js` holds the catalog and the transactions (`buy`, `equip`, `useItem`,
+Evan: "Add a shop." Everyone. The coins a run banks are spent in the game's own shop, per profile on the phone: the coins stay
+in the record (`gg-blitz:<profile key>:v1`), what's bought under a key of its own, `gg-blitz-shop:<profile key>:v1` (`{own,
+suit, flame, mag, head, wind, useHead}`, `core/blitz.js` `shopKey`, `cleanShop`), so a tab still on a build from before the
+shop, banking a run, never writes over it; `load` gives both as one record, `save` writes both or neither (a shop the phone
+can't write puts the record back); nothing is posted, no new board field. `core/blitz-shop.js` holds the catalog and the transactions (`buy`, `equip`, `useItem`,
 `setUseHead`, `runOptions`); a purchase or change counts only once it's saved (storage that refuses it takes no coins).
 Gear: the Coin Magnet (400, 1,000, 2,200 for levels 1-3: coins within 70, 105, 145 units fly to him; coins only, never yards),
 Head Start (150 each: the run rockets him `ITEMS.head.yards` 300 yards out of the tunnel at `BOOST_V` 820, untouchable (through
@@ -18,10 +20,23 @@ drawn at its nozzle (`views/blitz-art.js` `drawJetFlame`, `flameCols`; Rainbow t
 The screen: a Shop button beside Leaderboard (the coins to spend under it) on the title and the run's card opens the shop card
 (Gear · Uniforms · Jet flames, a tablist with arrow keys; Buy with the price, greyed with how many more are needed; Wear/Use
 and ON for what's yours; Escape or Back). The HUD shows a Second Wind ready. Sounds `buy`, `boost`, `wind`. A renamed guest's
-shop moves with their record (`moveRecord`: owned things joined, counts added, the levels' best). The leaderboard is unchanged: a
+shop moves with their record (`moveRecord`: owned things joined, counts added, the levels' best, the Head Start switch as the
+new name had it or, new, as the old one did). A run is banked to, and its Second Wind taken from, the profile it started on
+(`run.key`, `runKey`), whatever another tab switches. A review (each finding checked by a second agent) fixed: the shop and
+board cards sit at the top (the card's height changed with the tab, moving the tabs under a finger: a tap could buy a
+uniform); the run's card fits 320 px with a Head Start's switch (and did not quite without: `minmax(0, 1fr)` column, a
+container query for narrow cards); the HUD's Second Wind badge sits on the coin pill's corner (it took the yards' width);
+the gear's names wrap (counts and levels show), the leader's line by Leaderboard takes two lines; the run's card shows the
+coins left after a trip to the shop; no blinking while a Head Start carries him, and when it ends on reaching the Practice
+Field the place's banner stays and "hold" is the hint under him; only the uniform on is kept (about 20 MB a set) and a sheet is
+never recoloured inside a frame. The leaderboard is unchanged: a
 run with a Head Start or a Second Wind posts like any other. Verify `node tools/blitz/check-blitz.cjs` (the shop: buying, the purse,
-what can't be afforded, storage that refuses, wearing, the recolour's pixels, the switch, a Head Start to 300 yards used up, the
-magnet pulling in a coin behind him, the bought flame, a Second Wind taking one hit, a moved record, 320 x 568) and
+the tabs holding still, what can't be afforded, storage that refuses (the record or only the shop), an old build banking a run,
+wearing, the recolour's pixels and one uniform kept, the switch, a Head Start to 300 yards used up without blinking and its end
+at the Practice Field, the magnet pulling in a coin behind him, the bought flame, a Second Wind taking one hit, the card's
+coins after shopping from it, a moved record, 320 x 568: the shop, the gear's names, the leader's line, the run's card with 1
+and 99 Head Starts, the HUD with a Second Wind; the check's phones skip the launch splash, whose buzz before a tap Chromium
+logs as an error) and
 `node tools/blitz/check-fair.cjs` (runs without gear are as before).
 
 ## Blitz Breakout: in the air he holds the jetpack (December 1, 2026)

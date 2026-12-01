@@ -160,17 +160,18 @@ function rowHTML(r, tab) {
     + `<span class="bb-r-v" aria-hidden="true"><b>${nf(r.y)}</b><small>YDS</small></span></li>`;
 }
 function cardOver(s) {
-  const run = s.run, yd = B.yards(run), res = s.result || {rec: B.load(), newBest: false};
+  // (the banked coins as they are now: a trip to the shop from this card spends them)
+  const run = s.run, yd = B.yards(run), now = B.load(), res = s.result || {rec: now, newBest: false};
   const why = WHY[run.why] || 'Down';
   return `<div class="bb-card bb-over-card" role="group" aria-label="Run over">`
     + `<p class="bb-kick">${esc(why)}</p>`
     + `<p class="bb-yd"><b>${nf(yd)}</b><small>YARDS</small></p>`
     + (res.newBest ? `<p class="bb-best is-new">NEW BEST</p>` : `<p class="bb-best">Best ${nf(res.rec.best)} yds</p>`)
-    + `<div class="bb-stats"><span><b>${nf(run.coins)}</b><small>Coins this run</small></span><span><b>${nf(res.rec.coins)}</b><small>Coins banked</small></span><span><b>${nf(run.vehicles)}</b><small>Rides</small></span></div>`
-    + linksHTML(B.load())
+    + `<div class="bb-stats"><span><b>${nf(run.coins)}</b><small>Coins this run</small></span><span><b>${nf(now.coins)}</b><small>Coins banked</small></span><span><b>${nf(run.vehicles)}</b><small>Rides</small></span></div>`
+    + linksHTML(now)
     + `<div class="bb-row"><button type="button" class="bb-btn is-go" data-bb-play>${ui.icon('football')}<span>Run it back</span></button>`
-    + headChipHTML(B.load())
-    + `<button type="button" class="bb-btn${B.load().shop.head ? ' is-icon' : ''}" data-back aria-label="Leave">${ui.icon('chevron-left')}<span>Leave</span></button></div>`
+    + headChipHTML(now)
+    + `<button type="button" class="bb-btn${now.shop.head ? ' is-icon' : ''}" data-back aria-label="Leave">${ui.icon('chevron-left')}<span>Leave</span></button></div>`
     + `</div>`;
 }
 function cardPause() {
@@ -325,16 +326,24 @@ function takeEvents(s) {
       burst(s, 12, () => ({k: 'smoke', x: e.x + rnd(-10, 10), y: e.y + rnd(-10, 6), vx: rnd(-40, 60), vy: rnd(-70, -10), life: rnd(0.7, 1.2), max: 1.2, r0: rnd(5, 11), c: '70,62,58'}));
     }
     else if (e.k === 'thud') { shake(s, 4); snd.play('thud', {k: 0.8}); burst(s, 6, () => ({k: 'dust', x: px + rnd(-8, 8), y: B.FLOOR - 2, vx: rnd(-40, 40), vy: rnd(-40, -10), life: 0.5, max: 0.5, r0: rnd(3, 5)})); }
-    else if (e.k === 'zone') { const sc = B.SCENES[e.sc]; s.zoneShown = e.sc; banner(s, sc.name, sc.tag, true); snd.play('zone'); }
+    else if (e.k === 'zone') { const sc = B.SCENES[e.sc]; s.zoneShown = e.sc; s.zoneAt = run.t; banner(s, sc.name, sc.tag, true); snd.play('zone'); }
     else if (e.k === 'warn') snd.play('ballWarn');
     else if (e.k === 'fire') snd.play('whoosh');
     else if (e.k === 'laser') snd.play('lineWarn');
     else if (e.k === 'hop') snd.play('hop');
     else if (e.k === 'boost') { banner(s, 'Head Start', `${SHOP.ITEMS.head.yards} yards`); snd.play('boost'); shake(s, 4); buzz(s, 'medium'); }
-    else if (e.k === 'boostEnd') { banner(s, 'Your turn', 'Hold to fly'); hud(s, true); }
+    else if (e.k === 'boostEnd') {
+      // his turn: a banner, unless a place was just announced (a Head Start ends as he reaches the Practice Field): then
+      // the hint under him, so the place's name stays up, and the words read out once it has been
+      if (run.t - (s.zoneAt == null ? -9 : s.zoneAt) < 1.7) {
+        hint(s, true, 2.5);
+        clearTimeout(s.turnT); s.turnT = setTimeout(() => { if (!s.dead && s.mode === 'play') ui.announce('Your turn. Hold to fly'); }, 1300);
+      } else banner(s, 'Your turn', 'Hold to fly');
+      hud(s, true);
+    }
     else if (e.k === 'wind') {
       // a Second Wind saves him: it's used up (on the phone), a gold ring, and up he goes
-      SHOP.useItem('wind');
+      SHOP.useItem('wind', runKey(s));
       shake(s, 6); s.flash = 0.35; buzz(s, 'success'); snd.play('wind');
       burst(s, 2, i => ({k: 'ring', x: e.x, y: e.y - 20 * B.SIZE, vx: 0, vy: 0, life: 0.5 + i * 0.25, max: 0.5 + i * 0.25, c: '#FFD23F'}));
       burst(s, 18, () => ({k: 'spark', x: e.x + rnd(-12, 12), y: e.y - rnd(10, 50), vx: rnd(-160, 160), vy: rnd(-240, 40), life: rnd(0.3, 0.6), max: 0.6, c: '#FFE27A'}));
@@ -353,7 +362,8 @@ function banner(s, big, small, zone = false) {
   clearTimeout(s.bannerT); s.bannerT = setTimeout(() => b.classList.remove('is-on'), 1700);
   ui.announce(`${big}${small ? '. ' + small : ''}`);
 }
-function hint(s, on) { const h = s.el.querySelector('[data-bb-hint]'); if (h) h.classList.toggle('is-on', on); s.hintOn = on; }
+// the hold hint under him: on for its first seconds (or `secs` from now)
+function hint(s, on, secs) { const h = s.el.querySelector('[data-bb-hint]'); if (h) h.classList.toggle('is-on', on); s.hintOn = on; s.hintUntil = on && secs && s.run ? s.run.t + secs : 3.2; }
 
 // ============================================================================ Modes
 function setMode(s, m) {
@@ -446,13 +456,22 @@ function start(s) {
   const opts = SHOP.runOptions(B.load());
   if (opts.head && !SHOP.useItem('head')) opts.head = 0;
   s.run = B.newRun(undefined, s.vw, opts);
+  s.run.key = B.profileKey(); // (whose run it is: banked there, its Second Wind taken from there, whatever another tab does)
+  s.zoneAt = null; s.hintUntil = 3.2; clearTimeout(s.turnT);
   s.fx = []; s.wallGone = false; s.zoneShown = 0; s.scorch = 0; s.beamAt = -9; s.result = null; s.held = false; s.keys.clear(); s.ptrs.clear();
   setMode(s, 'play');
   ui.lsSet('gg-blitz-seen', '1');
 }
 function pause(s) { if (s.mode === 'play' && s.run && (s.run.phase === 'run' || s.run.phase === 'intro')) { s.held = false; setMode(s, 'paused'); } }
+// The profile a run is banked to: the one it started on, even if another tab has since switched who this phone is (its
+// record is still there), else the one on now (a guest renamed mid-run: their record moved to the new name)
+function runKey(s) {
+  const k = s.run && s.run.key, now = B.profileKey();
+  if (!k || k === now) return now;
+  try { return localStorage.getItem(B.storageKey(k)) != null ? k : now; } catch (_) { return now; }
+}
 function finish(s) {
-  s.result = B.bank(s.run);
+  s.result = B.bank(s.run, runKey(s));
   BB.autoPost().then(posted => { if (posted) boardChanged(s); });
   s.snd.play('over', {best: s.result.newBest});
   setMode(s, 'over');
@@ -497,7 +516,7 @@ function frame(s, now) {
     embers(s, dt);
     sounds(s);
     takeEvents(s);
-    if (s.hintOn && s.run.t > 3.2) hint(s, false);
+    if (s.hintOn && s.run.t > (s.hintUntil || 3.2)) hint(s, false);
     hud(s, false);
   } else if (s.mode === 'over' && s.run) {
     // the scene keeps settling behind the card
@@ -589,7 +608,8 @@ function drawPlayer(s, ctx, t) {
     return;
   }
   const p = run.p, x = run.phase === 'intro' ? p.ix : run.x + B.playerX(run.vw);
-  const alpha = p.inv > 0 && run.phase === 'run' && Math.floor(t * 16) % 2 ? 0.45 : 1;
+  const alpha = p.inv > 0 && !run.boostTo && run.phase === 'run' && Math.floor(t * 16) % 2 ? 0.45 : 1; // (no blinking while a Head Start carries him)
+  s.alpha = alpha;
   const stride = s.stride || 0;
   if (run.phase === 'intro') {
     const u = run.pt / 0.62;
@@ -762,8 +782,7 @@ export default {
       + `<div class="bb-hud">`
       + `<button type="button" class="bb-icon" data-bb-back data-back aria-label="Back">${ui.icon('chevron-left')}</button>`
       + `<div class="bb-score" aria-live="off"><b data-bb-yd>0</b><small>YDS</small><span class="bb-best" data-bb-best></span></div>`
-      + `<span class="bb-windb" data-bb-wind hidden role="img" aria-label="Second Wind ready">${GEAR_ICON.wind}</span>`
-      + `<div class="bb-coins"><i class="bb-coin" aria-hidden="true"></i><b data-bb-coins>0</b></div>`
+      + `<div class="bb-coins"><span class="bb-windb" data-bb-wind hidden role="img" aria-label="Second Wind ready">${GEAR_ICON.wind}</span><i class="bb-coin" aria-hidden="true"></i><b data-bb-coins>0</b></div>`
       + `<button type="button" class="bb-icon" data-bb-sound aria-label="Sound" aria-pressed="${SFX.soundOn()}">${SPEAKER(SFX.soundOn())}</button>`
       + `<button type="button" class="bb-icon" data-bb-pause hidden aria-label="Pause">${ui.icon('pause-fill')}</button>`
       + `</div>`

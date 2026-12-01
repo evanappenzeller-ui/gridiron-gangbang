@@ -10,7 +10,7 @@
 // edge at s.x. 12 units are a yard.
 // Exports: H, FLOOR, CEIL, YD, SCENES, SCENE_TOP, sceneScale(sc), sceneWidth(sc), zoneAt(x), VEHICLES, newRun(seed, vw),
 // step(s, dt, held), yards(s), BOOST_V,
-// playerBody(s), segDist, G, THRUST, VMAX_UP, VMAX_DN, speedAt(dist), fireSpeed(dist), BALL, START, dayNumber(t), profileKey(), storageKey(p), load(p), bank(run, p, at),
+// playerBody(s), segDist, G, THRUST, VMAX_UP, VMAX_DN, speedAt(dist), fireSpeed(dist), BALL, START, dayNumber(t), profileKey(), storageKey(p), shopKey(p), load(p), save(rec, p), bank(run, p, at),
 // moveRecord(from, to).
 import {profileKey as selectedProfileKey} from './realm-active.js';
 
@@ -418,11 +418,14 @@ export function dayNumber(t = new Date()) {
 // ---------------------------------------------------------------- Each profile's record (this phone)
 // gg-blitz:<profile key>:v1 = {best (yards), coins (banked: what the shop spends), runs, coinsBest, days: {n: {y (the
 // day's best yards), c (that run's coins), t (when it was run), r (runs that day)}}: the last KEEP_DAYS days, for the
-// leaderboard to post, shop: {own (['suit:<id>', 'flame:<id>'] bought), suit, flame (what he wears: 'home', 'classic'
-// when nothing's picked), mag (the Coin Magnet's level, 0-3), head, wind (Head Starts and Second Winds held), useHead
-// (a Head Start goes on the next run)}} (core/blitz-shop.js sells them).
+// leaderboard to post}; and its shop, under a key of its own, gg-blitz-shop:<profile key>:v1 (so a tab still on a build
+// from before the shop, banking a run, can never write over it): {own (['suit:<id>', 'flame:<id>'] bought), suit, flame
+// (what he wears: 'home', 'classic' when nothing's picked), mag (the Coin Magnet's level, 0-3), head, wind (Head Starts and
+// Second Winds held), useHead (a Head Start goes on the next run)} (core/blitz-shop.js sells them). load() gives both as
+// one record ({..., shop}); save() writes both, or neither.
 export const profileKey = () => selectedProfileKey() || 'visitor';
 export const storageKey = (profile = profileKey()) => `gg-blitz:${profile}:v1`;
+export const shopKey = (profile = profileKey()) => `gg-blitz-shop:${profile}:v1`;
 const KEEP_DAYS = 60, MAX_YD = 999999;
 const whole = (x, max = Infinity) => (Number.isFinite(+x) && +x >= 0 ? Math.min(max, Math.floor(+x)) : 0);
 function cleanDays(v) {
@@ -442,17 +445,26 @@ function cleanShop(v) {
   return {own, suit: id(o.suit, 'home'), flame: id(o.flame, 'classic'), mag: whole(o.mag, 3), head: whole(o.head, ITEM_MAX),
     wind: whole(o.wind, ITEM_MAX), useHead: o.useHead !== false};
 }
+const read = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (_) { return null; } };
 /** {best (yards), coins (banked), runs, coinsBest, days, shop} for this profile on this phone. */
 export function load(profile = profileKey()) {
-  let v = null;
-  try { v = JSON.parse(localStorage.getItem(storageKey(profile)) || 'null'); } catch (_) { v = null; }
+  const v = read(storageKey(profile)), sh = read(shopKey(profile));
   return {best: whole(v && v.best), coins: whole(v && v.coins), runs: whole(v && v.runs), coinsBest: whole(v && v.coinsBest), days: cleanDays(v && v.days),
-    shop: cleanShop(v && v.shop)};
+    shop: cleanShop(sh || (v && v.shop))}; // (a record from before the shop had its own key kept it inside)
 }
-/** Writes a profile's whole record; false when the phone can't (and then nothing changed). */
+/** Writes a profile's whole record and its shop; false when the phone can't (and then nothing changed: a shop the phone
+ *  can't write puts the record back as it was). */
 export function save(rec, profile = profileKey()) {
-  const next = {best: whole(rec.best, MAX_YD), coins: whole(rec.coins), runs: whole(rec.runs), coinsBest: whole(rec.coinsBest), days: cleanDays(rec.days), shop: cleanShop(rec.shop)};
-  try { localStorage.setItem(storageKey(profile), JSON.stringify(next)); return true; } catch (_) { return false; }
+  const k = storageKey(profile), sk = shopKey(profile);
+  const next = JSON.stringify({best: whole(rec.best, MAX_YD), coins: whole(rec.coins), runs: whole(rec.runs), coinsBest: whole(rec.coinsBest), days: cleanDays(rec.days)});
+  const shop = JSON.stringify(cleanShop(rec.shop));
+  let was, wasShop;
+  try { was = localStorage.getItem(k); wasShop = localStorage.getItem(sk); } catch (_) { return false; }
+  try { if (was !== next) localStorage.setItem(k, next); } catch (_) { return false; }
+  try { if (wasShop !== shop) localStorage.setItem(sk, shop); return true; } catch (_) {
+    try { if (was == null) localStorage.removeItem(k); else localStorage.setItem(k, was); } catch (_) {}
+    return false;
+  }
 }
 /** Moves one profile's record onto another's (a guest who renamed: core/blitz-board.js), adding the two: bests the
  *  higher, coins and runs added, each day's best the longer (its runs added); the old record goes. Returns whether
@@ -461,18 +473,19 @@ export function moveRecord(from, to) {
   try {
     if (!from || from === to || localStorage.getItem(storageKey(from)) == null) return false;
     const a = load(from), b = load(to), days = Object.assign({}, b.days);
+    const fresh = localStorage.getItem(storageKey(to)) == null && localStorage.getItem(shopKey(to)) == null;
     Object.keys(a.days).forEach(n => {
       const x = a.days[n], y = days[n];
       days[n] = !y ? x : Object.assign({}, x.y > y.y ? x : y, {r: x.r + y.r});
     });
     // (the shop's too: everything either bought, what the new name wears unless it wears nothing yet, the better magnet,
-    // the items held added)
+    // the items held added, the Head Start switch as the new name had it, or as the old one did when the new name is new)
     const sa = a.shop, sb = b.shop;
     const shop = {own: [...new Set(sb.own.concat(sa.own))], suit: sb.suit !== 'home' ? sb.suit : sa.suit, flame: sb.flame !== 'classic' ? sb.flame : sa.flame,
-      mag: Math.max(sa.mag, sb.mag), head: Math.min(ITEM_MAX, sa.head + sb.head), wind: Math.min(ITEM_MAX, sa.wind + sb.wind), useHead: sb.useHead};
+      mag: Math.max(sa.mag, sb.mag), head: Math.min(ITEM_MAX, sa.head + sb.head), wind: Math.min(ITEM_MAX, sa.wind + sb.wind), useHead: fresh ? sa.useHead : sb.useHead};
     const next = {best: Math.max(a.best, b.best), coins: a.coins + b.coins, runs: a.runs + b.runs, coinsBest: Math.max(a.coinsBest, b.coinsBest), days: cleanDays(days), shop};
-    localStorage.setItem(storageKey(to), JSON.stringify(next));
-    localStorage.removeItem(storageKey(from));
+    if (!save(next, to)) return false;
+    localStorage.removeItem(storageKey(from)); localStorage.removeItem(shopKey(from));
     return true;
   } catch (_) { return false; }
 }
@@ -483,6 +496,5 @@ export function bank(run, profile = profileKey(), at = new Date()) {
   const day = rec.days[n], dayBest = !day || yd > day.y;
   const days = Object.assign({}, rec.days, {[n]: dayBest ? {y: yd, c: run.coins, t: at.getTime(), r: (day ? day.r : 0) + 1} : {...day, r: day.r + 1}});
   const next = {best: Math.max(rec.best, yd), coins: rec.coins + run.coins, runs: rec.runs + 1, coinsBest: Math.max(rec.coinsBest, run.coins), days: cleanDays(days), shop: rec.shop};
-  try { localStorage.setItem(storageKey(profile), JSON.stringify(next)); return {rec: next, newBest, dayBest, saved: true}; }
-  catch (_) { return {rec, newBest, dayBest, saved: false}; }
+  return save(next, profile) ? {rec: next, newBest, dayBest, saved: true} : {rec, newBest, dayBest, saved: false};
 }
