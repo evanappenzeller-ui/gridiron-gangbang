@@ -10,7 +10,7 @@
 // edge at s.x. 12 units are a yard.
 // Exports: H, FLOOR, CEIL, YD, SCENES, SCENE_TOP, sceneScale(sc), sceneWidth(sc), zoneAt(x), VEHICLES, newRun(seed, vw),
 // step(s, dt, held), yards(s),
-// playerBody(s), segDist, FIRE_V, BALL, START, dayNumber(t), profileKey(), storageKey(p), load(p), bank(run, p, at),
+// playerBody(s), segDist, G, THRUST, VMAX_UP, VMAX_DN, speedAt(dist), fireSpeed(dist), BALL, START, dayNumber(t), profileKey(), storageKey(p), load(p), bank(run, p, at),
 // moveRecord(from, to).
 import {profileKey as selectedProfileKey} from './realm-active.js';
 
@@ -55,14 +55,17 @@ export const VEHICLES = ['eagle', 'buggy', 'truck'];
 export const VEH = {
   // (fitted to Evan's sprites as drawn: views/blitz.js RIDE_FIT, the eagle 74 units wide, the buggy 94, the truck 96;
   // a little inside each outline, never its dust, flame or speed lines)
+  // (the hops' gravity came down with his, Dec 1 2026: the same heights, longer in the air)
   eagle: {body: [[-20, -13, 15], [7, -16, 17], [25, -25, 10], [-7, -34, 12]], top: CEIL + 47, g: 720, thr: 1950, up: -330, dn: 320, mag: 34},
-  buggy: {body: [[-22, -16, 16], [9, -17, 17], [31, -13, 11], [-4, -38, 12]], top: CEIL + 54, g: 2300, hop: -860},
-  truck: {body: [[-29, -16, 16], [0, -18, 18], [29, -16, 16], [11, -34, 10]], top: CEIL + 45, g: 2300, hop: -740, speed: 1.3}
+  buggy: {body: [[-22, -16, 16], [9, -17, 17], [31, -13, 11], [-4, -38, 12]], top: CEIL + 54, g: 1500, hop: -695},
+  truck: {body: [[-29, -16, 16], [0, -18, 18], [29, -16, 16], [11, -34, 10]], top: CEIL + 45, g: 1500, hop: -598, speed: 1.3}
 };
 /** How much bigger than the art's own units he (and his rides, and the defenders) are drawn and hit. */
 export const SIZE = 1.62;
 const BODY = 34 * SIZE;      // feet to helmet top
-const G = 1550, THRUST = 3350, VMAX_UP = -470, VMAX_DN = 640;
+// Gravity and the jetpack (Dec 1 2026, Evan: "The game is too difficult. Make the gravity less and slow it down": was
+// 1550 / 3350 / -470 / 640): he falls about two thirds as hard and floats, and climbs a little gentler
+export const G = 1000, THRUST = 2450, VMAX_UP = -430, VMAX_DN = 520;
 const INTRO = 0.62;          // his charge from his stance into the wall
 export const STANCE_X = 12;  // where he waits in his stance on the title screen
 const PX_MIN = 46, PX_MAX = 170;
@@ -84,8 +87,14 @@ const pick = (s, arr) => arr[Math.floor(s.rng() * arr.length) % arr.length];
 export const yards = s => Math.max(0, Math.floor(s.dist / YD));
 /** His x on screen (units from the camera's left edge): a fifth of the way in, more room ahead on a narrow phone. */
 export const playerX = vw => Math.max(PX_MIN, Math.min(PX_MAX, vw * 0.2));
-/** The run's speed (units a second) by how far it's gone: 165 at the start, toward 345. */
-export const speedAt = dist => 165 + 180 * (1 - Math.exp(-dist / 26000));
+// It gets harder as it goes (Dec 1 2026, Evan: "The game should get progressively harder by increasing the running speed
+// and football rocket speed"): the run starts slower (120 units a second, was 165) and keeps speeding up toward 320 (about
+// 180 at 1,000 yards, 250 at 3,000, 285 at 5,000); a flaming football flies at fireSpeed over the run's, 200 at the start
+// toward 460 (about 280 at 1,000 yards, 380 at 3,000), set as it's fired.
+/** The run's speed (units a second) by how far it's gone: 120 at the start, toward 320. */
+export const speedAt = dist => 120 + 200 * (1 - Math.exp(-dist / 36000));
+/** A flaming football's speed over the run's (units a second) by how far the run has gone: 200, toward 460. */
+export const fireSpeed = dist => 200 + 260 * (1 - Math.exp(-dist / 30000));
 const diffOf = dist => Math.min(1, dist / 30000);
 
 /** A new run. vw: the visible width in world units (the view sets s.vw as the screen changes). */
@@ -203,9 +212,9 @@ function laser(s) {
   s.ev.push({k: 'laser'});
 }
 // A flaming football: its warning at the right edge follows him (aimed at his middle), locks, then the ball comes in
-// at FIRE_V over the run's speed. Its hit box is the ball (BALL: half its length and half its height, x SIZE), never
-// the flames trailing behind it.
-export const FIRE_V = 400, BALL = [11, 6.5];
+// at fireSpeed (v, by how far the run has gone) over the run's speed. Its hit box is the ball (BALL: half its length and
+// half its height, x SIZE), never the flames trailing behind it.
+export const BALL = [11, 6.5];
 function fireball(s, delay = 0) {
   s.ents.push({k: 'ball', y: s.p.y - 20 * SIZE, t0: s.t + delay, warn: 1.35, lock: 0.3, fx: 0, state: 'wait'});
 }
@@ -301,8 +310,8 @@ function moveEnts(s, dt) {
     if (e.state === 'wait') e.state = 'warn';
     if (e.state === 'warn') {
       if (age < e.warn) e.y += ((s.p.y - 20 * SIZE) - e.y) * Math.min(1, dt * 3.2); // follows him
-      if (age >= e.warn + e.lock) { e.state = 'fly'; e.fx = s.x + s.vw + 40; s.ev.push({k: 'fire', y: e.y}); }
-    } else if (e.state === 'fly') e.fx -= (s.speed + FIRE_V) * dt;
+      if (age >= e.warn + e.lock) { e.state = 'fly'; e.fx = s.x + s.vw + 40; e.v = fireSpeed(s.dist); s.ev.push({k: 'fire', y: e.y}); }
+    } else if (e.state === 'fly') e.fx -= (s.speed + (e.v || fireSpeed(s.dist))) * dt;
   }
   const left = s.x - 120;
   s.ents = s.ents.filter(e => {

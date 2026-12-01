@@ -1,11 +1,25 @@
 # Gridiron Gangbang: rules for working on this app
 
+## Blitz Breakout: easier, then harder as it goes (December 1, 2026)
+
+Evan: "The game is too difficult. Make the gravity less and slow it down. The game should get progressively harder by
+increasing the running speed and football rocket speed." Everyone. `core/blitz.js`: gravity 1000 (was 1550) with the
+jetpack's thrust 2450 (was 3350), climbing at most 430 a second and falling at most 520 (were 470 and 640): he floats.
+The Buggy and the Truck hop with gravity 1500 (was 2300), their hops lowered to keep the same heights (-695, -598), longer
+in the air; the Eagle is unchanged. The run starts at 120 units a second (was 165) and keeps speeding up toward 320
+(`speedAt`: about 180 at 1,000 yards, 250 at 3,000, 285 at 5,000; was 165 toward 345); a flaming football flies at
+`fireSpeed` over the run's speed, 200 at the start toward 460 (about 285 at 1,000 yards, 380 at 3,000; was a fixed 400),
+set when it's fired (`e.v`). The hazards still come by distance as before. `tools/blitz/check-fair.cjs` (new): a beam
+search plays seeded runs on foot (no rides) at the narrowest band and reports any seed with no way through (`--seeds`,
+`--yards`, `--beam`, `--per`; `--core` to compare another copy of the rules). Verify it (480 seeds to 5,000 yards, beam 64,
+a choice every 1/20 s) and `node tools/blitz/check-blitz.cjs` (the truck faster than the run's own speed).
+
 ## Blitz Breakout: flaming footballs, a leaderboard and sound (December 1, 2026)
 
 Evan: "Replace defenders with flaming footballs. Continue with leaderboard, sound and ship." Everyone.
 Flaming footballs: the diving defenders are gone (their rig kit, dive pose and tackler on the tumble too). `core/blitz.js`
 `fireball` (k 'ball') keeps their clock and warning (the badge at the right edge follows his middle, locks, then the ball
-comes in at `FIRE_V` 400 over the run's speed, one to three in a row); its hit box is the ball alone (`BALL`, half 11 x 6.5,
+comes in at `FIRE_V` 400 over the run's speed, `fireSpeed` since the same day (above), one to three in a row); its hit box is the ball alone (`BALL`, half 11 x 6.5,
 x `SIZE`), never its flames; a hit is `why: 'fire'` ("Torched by a flaming football") and bursts on him (fire, embers,
 smoke, smoke off him as he tumbles). `views/blitz-art.js` `drawFireball` (a football in a spiral, laces rolling, a trail of
 glowing puffs, flames licking its back) and `drawWarn` (the ball in a red badge with a !); `views/blitz.js` `embers`.
@@ -69,10 +83,11 @@ sized for play (`RIDE_FIT`: a matched helmet would make the buggy half a phone w
 (`poseOf`, in his colours) and the drawn rides stand in. The hit circles scale with `SIZE`; the rides' are fitted to
 their sprites (`VEH`; the check can draw them: `window.__bbHit`). The second eagle sheet (on wheels) is cut but not used.
 The speed
-climbs from 165 toward 345 units a second. Hazards: the chain gang's electrified chains (single, staggered pairs, spinning
+climbed from 165 toward 345 units a second (120 toward 320 since the same day, above). Hazards: the chain gang's electrified chains (single, staggered pairs, spinning
 from 15% difficulty, gates from 30%), the first-down line (a warning, then a beam across; never while a chain is ahead) and
 flaming footballs (they replaced the defenders the same day, below: a red warning at the right edge follows him, locks,
-then the ball comes in on fire; up to three in a row as it gets on). Coins in patterns. A crate (every 2,600-3,800 units, none while riding) gives a ride: the Eagle (hold to climb,
+then the ball comes in on fire; up to three in a row as it gets on). The speeds, gravity and football speeds were eased
+the same day (the section above). Coins in patterns. A crate (every 2,600-3,800 units, none while riding) gives a ride: the Eagle (hold to climb,
 glide down when let go, a bigger coin pull), the Buggy (tap to hop), the Truck (tap to hop, 30% faster, flames on); any
 hit wrecks it
 (debris, smoke, "Wrecked!") and he flies on with 1.5 s of blinking safety. Any other hit: he tumbles, bounces, skids, and

@@ -159,7 +159,7 @@ function embers(s, dt) {
   for (let i = 0; i < n; i++) {
     for (const e of run.ents) {
       if (e.k !== 'ball' || e.state !== 'fly' || e.fx > run.x + s.vw + 30) continue;
-      const fly = run.speed + B.FIRE_V;
+      const fly = run.speed + (e.v || B.fireSpeed(run.dist));
       s.fx.push(Math.random() < 0.6
         ? {k: 'spark', x: e.fx + rnd(10, 40) * B.SIZE, y: e.y + rnd(-6, 6) * B.SIZE, vx: fly * 0.55 + rnd(-30, 30), vy: rnd(-50, 40), life: rnd(0.2, 0.45), max: 0.45, c: Math.random() < 0.5 ? '#FFB21E' : '#FF6A1A'}
         : {k: 'smoke', x: e.fx + rnd(40, 70) * B.SIZE, y: e.y + rnd(-5, 5) * B.SIZE, vx: fly * 0.4 + rnd(-20, 20), vy: rnd(-50, -10), life: rnd(0.35, 0.6), max: 0.6, r0: rnd(3, 6), c: '64,58,56'});

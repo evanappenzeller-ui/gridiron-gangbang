@@ -261,7 +261,7 @@ const real = e => !/ERR_FAILED|net::/.test(e); // (off-site requests are blocked
       await p.waitForTimeout(kind === 'buggy' ? 200 : 500);
       if (kind === 'buggy') { await p.mouse.down(); await p.waitForTimeout(120); assert.ok(await st(p, s => !s.run.p.ground), 'the buggy hops'); await p.mouse.up(); }
       if (kind === 'eagle') { const y0 = await st(p, s => s.run.p.y); await p.mouse.down(); await p.waitForTimeout(500); assert.ok(await st(p, s => s.run.p.y) < y0 - 30, 'the eagle climbs while held'); }
-      if (kind === 'truck') { assert.ok(await st(p, s => s.run.speed > 1.25 * 165), 'the truck is faster'); await p.mouse.down(); await p.waitForTimeout(120); assert.ok(await st(p, s => !s.run.p.ground), 'the truck hops'); }
+      if (kind === 'truck') { assert.ok(await p.evaluate(async () => { const B = await import('/js/core/blitz.js'), s = window.__bbS(); return s.run.speed > 1.25 * B.speedAt(s.run.dist); }), 'the truck is faster'); await p.mouse.down(); await p.waitForTimeout(120); assert.ok(await st(p, s => !s.run.p.ground), 'the truck hops'); }
       await shot(p, `08-ride-${kind}`);
       await p.evaluate(() => { window.__bbHit = true; }); await p.waitForTimeout(60); await shot(p, `08-ride-${kind}-hit`); await p.evaluate(() => { window.__bbHit = false; });
       await p.mouse.up();
