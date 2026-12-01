@@ -1,11 +1,10 @@
 // Blitz Breakout's art (views/blitz.js draws with it; tools/blitz/case-art.cjs draws the case from it too). Everything is
 // drawn in world units on a 2D canvas (core/blitz.js: y down, the band 0..400, the floor at FLOOR), nothing loaded.
 //   The runner: a jointed rig (thighs, shins, arms, torso, helmet) posed by poseOf for each move: run (a stride that
-//   keeps his lower foot on the ground, so he bobs), fly (the Cooler Jets firing, legs kicking behind), fall (arms up,
+//   keeps his lower foot on the ground, so he bobs), fly (the jetpack firing, legs kicking behind), fall (arms up,
 //   legs reaching), land (a crouch that springs back), charge (shoulder down into the wall), stance (three-point, on the
-//   title), tumble (tackled, spinning), and the poses on each vehicle. Navy-free colours of our own: royal blue jersey,
-//   gold pants and helmet. His propulsion is the Cooler Jets: two sideline coolers on his back, sports drink and flame
-//   out of the bottom.
+//   title), tumble (tackled, spinning), and the poses on each vehicle. Since Dec 1 2026 Evan's sprites draw him
+//   (views/blitz-sprites.js) and this rig, in his colours, stands in while they load.
 //   Defenders: the same rig in red, laid out flat in a diving tackle, arms first.
 //   Hazards: the chain gang's chains between two down markers, crackling; the first-down line's warning and beam.
 //   Pickups: coins (spinning), the gear crate (a vehicle inside).
@@ -14,9 +13,11 @@
 //   run's scenery is Evan's panoramas (views/blitz-scenes.js); these stand in while a picture loads, and draw the case.
 import {H, CEIL, FLOOR} from '../core/blitz.js';
 
+// (the hero's colours follow Evan's sprites since Dec 1 2026: red #7, white pants, red helmet; the drawn rig is the
+// stand-in while they load)
 export const COLORS = {
-  jersey: '#2457D6', jersey2: '#173C9E', trim: '#FFFFFF', pants: '#E8B730', pants2: '#B98C16', helmet: '#F2C230', helmet2: '#C99A12',
-  stripe: '#2457D6', skin: '#8D5A3B', skin2: '#6E4329', sock: '#2457D6', cleat: '#15171C', mask: '#D9DDE3',
+  jersey: '#C2202C', jersey2: '#8F1720', trim: '#FFFFFF', pants: '#EDEDED', pants2: '#BDBDBD', helmet: '#D2232F', helmet2: '#9C1621',
+  stripe: '#FFFFFF', skin: '#C08A63', skin2: '#9A6A47', sock: '#EDEDED', cleat: '#15171C', mask: '#D9DDE3',
   cooler: '#FF7A1A', cooler2: '#C9530A', lid: '#F4F4F2', drink: '#9BF03A', flame: '#FFB21E',
   red: '#D2232F', red2: '#8F1720', redHelm: '#D2232F', ball: '#7A3F1C'
 };
@@ -126,7 +127,7 @@ export function drawRig(ctx, P, kit, num = '22', t = 0) {
   };
   leg(P.legs[0], true);
   arm(P.arms[0], true, false);
-  // the Cooler Jets, on his back
+  // the jetpack (in the stand-in: two coolers), on his back
   if (K.jets !== false) {
     ctx.save(); ctx.translate((hip[0] + sh[0]) / 2, (hip[1] + sh[1]) / 2); ctx.rotate(P.lean);
     coolers(ctx, P.jets, t);
@@ -173,8 +174,9 @@ function coolers(ctx, firing, t) {
   }
   ctx.strokeStyle = '#2A2D35'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(-4, -9); ctx.lineTo(-2.6, -9); ctx.moveTo(-4, -3); ctx.lineTo(-2.6, -3); ctx.stroke();
 }
-export const DEF_KIT = {jersey: COLORS.red, jersey2: COLORS.red2, trim: '#fff', pants: '#F2F2F2', pants2: '#BDBDBD', helmet: COLORS.redHelm,
-  helmet2: '#9C1621', stripe: '#fff', skin: '#C08A63', skin2: '#9A6A47', sock: '#fff', cleat: '#111', mask: '#8E959E', jets: false};
+// the defenders: purple and white since the hero turned red (Dec 1 2026), so a tackler never looks like him
+export const DEF_KIT = {jersey: '#F4F4F6', jersey2: '#C9CBD3', trim: '#5B2A86', pants: '#5B2A86', pants2: '#3E1C5E', helmet: '#5B2A86',
+  helmet2: '#3E1C5E', stripe: '#F4F4F6', skin: '#8D5A3B', skin2: '#6E4329', sock: '#5B2A86', cleat: '#111', mask: '#D9DDE3', jets: false};
 
 /** The runner in a pose at (x, y) (feet) in world units. rot: turned about his middle; inv: blinking (just bailed out). */
 export function drawRunner(ctx, P, x, y, t, {rot = 0, alpha = 1, num = '22', kit = COLORS} = {}) {

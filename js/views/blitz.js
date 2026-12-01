@@ -5,7 +5,7 @@
 // similar to the missiles in joyride. The game will start with the player breaking through the wall. The sprite
 // animations should include running, landing, and flying on their Jetpack"). Everyone; BETA on its case.
 // The screen is the game, full screen (no tab bar): the title (he waits in his stance behind the locker-room wall), the
-// charge through the wall, the run (hold anywhere, Space, W or ↑ to fire the Cooler Jets; let go to fall), the tackle and
+// charge through the wall, the run (hold anywhere, Space, W or ↑ to fire the jetpack; let go to fall), the tackle and
 // the card (yards, coins, best). Pause: the button, Escape, or leaving the screen or the app.
 // The rules are core/blitz.js; the drawing views/blitz-art.js. Each profile's best and coins stay on this phone
 // (core/blitz.js load/bank); no board yet. Owner: BLITZ.
@@ -14,12 +14,13 @@ import * as data from '../core/data.js';
 import * as B from '../core/blitz.js';
 import * as A from './blitz-art.js';
 import * as SC from './blitz-scenes.js';
+import * as SP from './blitz-sprites.js';
 
 const esc = data.esc;
 const nf = n => Number(n || 0).toLocaleString('en-US');
 const ST = new Map();
-const VEH_NAME = {cart: 'Injury Cart', blimp: 'The Blimp', sled: 'Rocket Sled'};
-const VEH_HINT = {cart: 'Tap to hop', blimp: 'Hold to float', sled: 'Hold to climb · faster'};
+const VEH_NAME = {eagle: 'The Eagle', buggy: 'The Buggy', truck: 'The Truck'};
+const VEH_HINT = {eagle: 'Hold to climb', buggy: 'Tap to hop', truck: 'Tap to hop · faster'};
 const WHY = {zap: 'Zapped by the chains', laser: 'Caught on the first-down line', tackle: 'Tackled'};
 
 // ============================================================================ Markup
@@ -28,7 +29,7 @@ function cardTitle(s) {
   return `<div class="bb-card bb-title-card">`
     + `<p class="bb-kick">GRIDIRON HUB <i>BETA</i></p>`
     + `<h1 class="bb-logo"><span>BLITZ</span><b>BREAKOUT</b></h1>`
-    + `<p class="bb-how">Hold to fire the Cooler Jets, let go to fall. Dodge the chains, the first-down line and the defenders flying in. A crate gives you a ride that takes one hit for you.</p>`
+    + `<p class="bb-how">Hold to fire the jetpack, let go to fall. Dodge the chains, the first-down line and the defenders flying in. A crate gives you a ride that takes one hit for you.</p>`
     + `<div class="bb-stats"><span><b>${nf(r.best)}</b><small>Best yards</small></span><span><b>${nf(r.coins)}</b><small>Coins</small></span><span><b>${nf(r.runs)}</b><small>Runs</small></span></div>`
     + `<button type="button" class="bb-btn is-go" data-bb-play>${ui.icon('play-fill')}<span>Break out</span></button>`
     + `</div>`;
@@ -130,8 +131,8 @@ function takeEvents(s) {
       burst(s, 1, () => ({k: 'ring', x: px, y: run.p.y - 20, vx: 0, vy: 0, life: 0.5, max: 0.5, c: '#FFD23F'}));
     } else if (e.k === 'crash') {
       shake(s, 7); s.flash = 0.5; buzz(s, 'warning');
-      const col = e.kind === 'cart' ? ['#F7F8FA', '#D2232F', '#16181D'] : e.kind === 'blimp' ? ['#C7CED8', '#2457D6', '#3A3F4B'] : ['#D2232F', '#5A606C', '#8F98A5'];
-      burst(s, 34, () => ({k: 'debris', x: e.x + rnd(-20, 20), y: e.y - rnd(4, e.kind === 'blimp' ? 70 : 30), vx: rnd(-120, 260), vy: rnd(-420, -60), r: 0, vr: rnd(-12, 12), life: rnd(0.9, 1.6), max: 1.6, c: col[Math.floor(Math.random() * 3)], w: rnd(3, 9), h: rnd(2, 6)}));
+      const col = e.kind === 'eagle' ? ['#F4EFE6', '#8E2A1E', '#C9962E'] : e.kind === 'buggy' ? ['#C8202E', '#5A606C', '#2A2D33'] : ['#C8402A', '#E8E8E8', '#2A2D33'];
+      burst(s, 34, () => ({k: 'debris', x: e.x + rnd(-20, 20), y: e.y - rnd(4, e.kind === 'eagle' ? 50 : 30), vx: rnd(-120, 260), vy: rnd(-420, -60), r: 0, vr: rnd(-12, 12), life: rnd(0.9, 1.6), max: 1.6, c: col[Math.floor(Math.random() * 3)], w: rnd(3, 9), h: rnd(2, 6)}));
       burst(s, 18, () => ({k: 'smoke', x: e.x + rnd(-20, 20), y: e.y - rnd(0, 50), vx: rnd(-30, 60), vy: rnd(-60, 0), life: rnd(0.6, 1.1), max: 1.1, r0: rnd(6, 14), c: '90,90,95'}));
       burst(s, 14, () => ({k: 'flame', x: e.x + rnd(-14, 14), y: e.y - rnd(0, 40), vx: rnd(-80, 80), vy: rnd(-120, 40), life: rnd(0.2, 0.4), max: 0.4, r0: rnd(3, 6)}));
       banner(s, 'Wrecked!', 'Keep going');
@@ -248,32 +249,75 @@ function draw(s) {
 }
 // He (and his ride, and a tackler) is drawn SIZE times the art's units, about his feet.
 function at(ctx, x, y, fn) { ctx.save(); ctx.translate(x, y); ctx.scale(B.SIZE, B.SIZE); fn(); ctx.restore(); }
+// Evan's sprites when they've loaded (views/blitz-sprites.js); the drawn rig and rides until then. RUN_H: how tall the
+// runner's sprite stands (world units).
+const RUN_H = 36 * B.SIZE;
+const FALLBACK_RIDE = {eagle: 'drawBlimp', buggy: 'drawCart', truck: 'drawSled'};
+const FALLBACK_POSE = {eagle: 'blimp', buggy: 'cart', truck: 'sled'};
+// a ride's frame for this moment: [animation, frame]
+function rideFrame(kind, p, t) {
+  if (kind === 'eagle') {
+    if (p.thrust) return ['boost', SP.frameAt('eagle', 'boost', t, {fps: 14, loop: true})];
+    if (p.ground) { const n = SP.anim('eagle', 'land').length; return ['land', n - 1]; }
+    return ['ride', SP.frameAt('eagle', 'ride', t, {fps: 12, loop: true})];
+  }
+  if (!p.ground) { const n = SP.anim(kind, 'air').length || 1; const i = Math.max(0, Math.min(n - 1, Math.floor((p.vy + 700) / 1400 * n))); return ['air', i]; }
+  if (p.land > 0) { const n = SP.anim(kind, 'touchdown').length; return ['touchdown', Math.min(n - 1, Math.floor((1 - p.land / 0.24) * n))]; }
+  const a = kind === 'truck' && SP.anim('truck', 'boost').length ? 'boost' : 'drive';
+  return [a, SP.frameAt(kind, a, t, {fps: 14, loop: true})];
+}
 function drawPlayer(s, ctx, t) {
-  const run = s.run;
-  if (!run) { at(ctx, B.STANCE_X, B.FLOOR, () => A.drawRunner(ctx, A.poseOf('stance', t), 0, 0, t)); return; }
+  const run = s.run, sp = SP.ready('runner'), kR = sp ? SP.scaleOf('runner', RUN_H) : 0;
+  const pack = SP.anim('runner', 'runpack').length ? 'runpack' : 'run';
+  if (!run) {
+    if (sp) SP.draw(ctx, 'runner', 'stance', 0, B.STANCE_X, B.FLOOR, kR);
+    else at(ctx, B.STANCE_X, B.FLOOR, () => A.drawRunner(ctx, A.poseOf('stance', t), 0, 0, t));
+    return;
+  }
   const p = run.p, x = run.phase === 'intro' ? p.ix : run.x + B.playerX(run.vw);
   const alpha = p.inv > 0 && run.phase === 'run' && Math.floor(t * 16) % 2 ? 0.45 : 1;
   const stride = s.stride || 0;
   if (run.phase === 'intro') {
     const u = run.pt / 0.62;
-    at(ctx, x, B.FLOOR, () => A.drawRunner(ctx, A.poseOf(u > 0.55 ? 'charge' : 'run', t, run.pt * 22), 0, 0, t));
+    if (sp) SP.draw(ctx, 'runner', pack, SP.frameAt('runner', pack, run.pt, {fps: 18, loop: true}), x, B.FLOOR, kR);
+    else at(ctx, x, B.FLOOR, () => A.drawRunner(ctx, A.poseOf(u > 0.55 ? 'charge' : 'run', t, run.pt * 22), 0, 0, t));
     return;
   }
   if (run.phase === 'down' || run.phase === 'over') {
     const rot = p.ang;
-    at(ctx, x, p.y, () => {
-      A.drawRunner(ctx, A.poseOf('tumble', t), 0, 0, t, {rot});
-      if (s.tackler) { ctx.save(); ctx.translate(-10, -14); ctx.rotate(rot * 0.8); A.drawDefender(ctx, 0, 0, 0, String(run.by)); ctx.restore(); }
-    });
+    if (sp) {
+      SP.draw(ctx, 'runner', 'stance', 0, x, p.y, kR, {rot, pivot: RUN_H * 0.35});
+      if (s.tackler) at(ctx, x, p.y, () => { ctx.save(); ctx.translate(-10, -14); ctx.rotate(rot * 0.8); A.drawDefender(ctx, 0, 0, 0, String(run.by)); ctx.restore(); });
+    } else {
+      at(ctx, x, p.y, () => {
+        A.drawRunner(ctx, A.poseOf('tumble', t), 0, 0, t, {rot});
+        if (s.tackler) { ctx.save(); ctx.translate(-10, -14); ctx.rotate(rot * 0.8); A.drawDefender(ctx, 0, 0, 0, String(run.by)); ctx.restore(); }
+      });
+    }
     return;
   }
   const v = run.veh;
   if (v) {
-    at(ctx, x, p.y, () => {
-      if (v.kind === 'cart') A.drawCart(ctx, 0, 0, t, A.poseOf('cart', t), run.x);
-      else if (v.kind === 'blimp') A.drawBlimp(ctx, 0, 0, t, A.poseOf('blimp', t), p.thrust);
-      else A.drawSled(ctx, 0, 0, t, A.poseOf('sled', t), p.thrust);
-    });
+    if (SP.ready(v.kind) && sp) {
+      const [a, i] = rideFrame(v.kind, p, t);
+      SP.draw(ctx, v.kind, a, i, x, p.y, SP.scaleOf(v.kind, RUN_H), {alpha});
+    } else {
+      at(ctx, x, p.y, () => A[FALLBACK_RIDE[v.kind]](ctx, 0, 0, t, A.poseOf(FALLBACK_POSE[v.kind], t), p.thrust || run.x));
+    }
+    return;
+  }
+  if (sp) {
+    // the runner's moves: run (with the pack), the takeoff, the flight loop, falling (the landing's first frames, the
+    // flame low), the landing (its last frames), and back to the run
+    let a, i;
+    if (p.ground) {
+      if (p.land > 0) { const n = SP.anim('runner', 'land').length; a = 'land'; i = Math.min(n - 1, n - 3 + Math.floor((1 - p.land / 0.24) * 3)); }
+      else { a = pack; i = SP.frameAt('runner', pack, stride / (Math.PI * 2) * 8, {fps: 1, loop: true}); } // (8 frames a stride)
+    } else if (p.thrust) {
+      if (p.air < 0.24) { a = 'takeoff'; const n = SP.anim('runner', 'takeoff').length; i = Math.min(n - 1, 2 + Math.floor(p.air / 0.24 * (n - 2))); }
+      else { a = 'fly'; i = SP.frameAt('runner', 'fly', t, {fps: 14, loop: true}); }
+    } else { a = 'land'; i = Math.min(2, Math.floor(t * 8) % 3); }
+    SP.draw(ctx, 'runner', a, i, x, p.y, kR, {alpha, rot: p.ground ? 0 : Math.max(-0.18, Math.min(0.18, p.vy / 2400)), pivot: RUN_H * 0.5});
     return;
   }
   let pose;
@@ -351,6 +395,7 @@ export default {
     ST.set(ctx, s);
     document.documentElement.classList.add('is-blitz');
     SC.loadAll(); // (the locker room first, for the title; the rest after it, in the order they come)
+    SP.loadAll(); // (Evan's sprites: the runner and the rides)
     size(s);
     s.ro = new ResizeObserver(() => size(s));
     s.ro.observe(root);

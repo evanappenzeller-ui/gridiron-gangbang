@@ -4,7 +4,8 @@
 //   up close it has Evan's cover, back cover and disc (cut from his picture) and our own booklet, every picture loaded;
 //   the title waits (no run, the tab bar hidden); Break out charges him through the wall (bricks fly) into the run;
 //   holding fires the Cooler Jets (he rises, the fly pose), letting go drops him (fall), and he lands (the land pose);
-//   coins count; every place (Evan's panoramas) draws in order and is announced; each crate's ride (cart hops, blimp floats, sled is faster) takes one hit and he
+//   coins count; every place (Evan's panoramas) draws in order and is announced; each crate's ride (the buggy hops, the eagle
+//   climbs while held, the truck is faster and hops) takes one hit and he
 //   flies on; a defender's warning follows him, then he dives in and tackles; the first-down line warns, then fires;
 //   a tackle ends the run with the card (yards, coins, NEW BEST) and banks the best and coins for that profile only;
 //   Escape and hiding the page pause; Run it back starts over; the layout holds at 320 x 568 and in landscape; no errors.
@@ -179,13 +180,13 @@ const real = e => !/ERR_FAILED|net::/.test(e); // (off-site requests are blocked
     await p.waitForTimeout(400);
 
     // each ride takes one hit and he flies on
-    for (const kind of ['cart', 'blimp', 'sled']) {
+    for (const kind of ['buggy', 'eagle', 'truck']) {
       await st(p, (s, kind) => { s.run.p.inv = 0; s.run.p.y = 372; s.run.p.vy = 0; s.run.ents = s.run.ents.filter(e => e.k === 'coin'); s.run.ents.push({k: 'tok', x: s.run.x + 48 + 40, y: s.run.p.y - 20, kind, b: 0}); }, kind);
       await until(p, `s.run.veh && s.run.veh.kind === ${JSON.stringify(kind)}`);
-      await p.waitForTimeout(kind === 'cart' ? 200 : 500);
-      if (kind === 'cart') { await p.mouse.down(); await p.waitForTimeout(120); assert.ok(await st(p, s => !s.run.p.ground), 'the cart hops'); await p.mouse.up(); }
-      if (kind === 'blimp') { await p.mouse.down(); await p.waitForTimeout(500); }
-      if (kind === 'sled') { await p.mouse.down(); await p.waitForTimeout(300); assert.ok(await st(p, s => s.run.speed > 1.25 * 165), 'the sled is faster'); }
+      await p.waitForTimeout(kind === 'buggy' ? 200 : 500);
+      if (kind === 'buggy') { await p.mouse.down(); await p.waitForTimeout(120); assert.ok(await st(p, s => !s.run.p.ground), 'the buggy hops'); await p.mouse.up(); }
+      if (kind === 'eagle') { const y0 = await st(p, s => s.run.p.y); await p.mouse.down(); await p.waitForTimeout(500); assert.ok(await st(p, s => s.run.p.y) < y0 - 30, 'the eagle climbs while held'); }
+      if (kind === 'truck') { assert.ok(await st(p, s => s.run.speed > 1.25 * 165), 'the truck is faster'); await p.mouse.down(); await p.waitForTimeout(120); assert.ok(await st(p, s => !s.run.p.ground), 'the truck hops'); }
       await shot(p, `08-ride-${kind}`);
       await p.mouse.up();
       await st(p, s => { const B = s.run, x = B.x + 48; B.ents.push({k: 'zap', x: x + 26, y: B.p.y - 40, len: 160, ang: Math.PI / 2, spin: 0, t0: B.t}); });

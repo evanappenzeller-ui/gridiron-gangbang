@@ -1,10 +1,10 @@
 // Blitz Breakout (Dec 1 2026, Evan: "Start designing a Jetpack joyride like game called blitz breakout"): the run's rules,
 // pure and seeded so the checks can play it in node. A side-on endless flight: the runner bursts through the locker-room
-// wall, then holds to fire his Cooler Jets (two sideline coolers strapped to his back) and lets go to fall. The world
+// wall, then holds to fire his jetpack and lets go to fall (Evan's sprites since Dec 1 2026: views/blitz-sprites.js). The world
 // scrolls right to left, faster the further he gets; the scenery is Evan's panoramas, one place after another (SCENES).
 // Hazards: the chain gang's electrified chains (fixed, tilted or spinning), the first-down line (a warning, then a beam
 // right across the field) and defenders who fly in from the right to make the tackle (a warning at the edge that follows
-// him, then the dive). Coins in patterns; a crate gives a vehicle (the injury cart, the blimp, the rocket sled) that takes
+// him, then the dive). Coins in patterns; a crate gives a ride (the Eagle, the Buggy, the Truck: VEH) that takes
 // one hit for him: it crashes and he flies on. Anything else ends the run: he tumbles, skids to a stop, the card shows.
 // World units: y down, the band 0..H (ceiling CEIL, the floor FLOOR under his feet); x along the run, the camera's left
 // edge at s.x. 12 units are a yard.
@@ -47,7 +47,15 @@ export function zoneAt(x) {
   while (lo < hi) { const m = (lo + hi + 1) >> 1; if (ZCACHE[m].start <= x) lo = m; else hi = m - 1; }
   return ZCACHE[lo];
 }
-export const VEHICLES = ['cart', 'blimp', 'sled'];
+export const VEHICLES = ['eagle', 'buggy', 'truck'];
+// Each ride (Evan's sprites, Dec 1 2026): its hit circles [dx, dy, r] about where its wheels or talons are (world units),
+// the highest its anchor may go (`top`, below the ceiling), and how it moves: the Eagle climbs while held and glides down
+// (a bigger coin pull: its wings); the Buggy hops high on a tap; the Truck hops lower and runs 30% faster.
+export const VEH = {
+  eagle: {body: [[-20, -22, 17], [16, -24, 16], [-2, -44, 12]], top: CEIL + 66, g: 720, thr: 1950, up: -330, dn: 320, mag: 34},
+  buggy: {body: [[-15, -15, 16], [15, -15, 16], [-2, -36, 11]], top: CEIL + 50, g: 2300, hop: -860},
+  truck: {body: [[-19, -17, 18], [17, -17, 18], [0, -34, 10]], top: CEIL + 46, g: 2300, hop: -740, speed: 1.3}
+};
 /** How much bigger than the art's own units he (and his rides, and the defenders) are drawn and hit. */
 export const SIZE = 1.45;
 const BODY = 34 * SIZE;      // feet to helmet top
@@ -111,9 +119,7 @@ export function playerBody(s) {
   const x = s.x + playerX(s.vw), y = s.p.y;
   const v = s.veh && s.veh.kind, k = SIZE;
   const C = list => list.map(([dx, dy, r]) => ({x: x + dx * k, y: y + dy * k, r: r * k}));
-  if (v === 'cart') return C([[-6, -14, 15], [14, -12, 12], [0, -34, 10]]);
-  if (v === 'blimp') return C([[-14, -52, 22], [16, -52, 19], [0, -22, 11]]);
-  if (v === 'sled') return C([[-6, -10, 13], [12, -10, 11], [0, -26, 10]]);
+  if (v && VEH[v]) return VEH[v].body.map(([dx, dy, r]) => ({x: x + dx, y: y + dy, r}));
   return C([[0, -9, 8.5], [0, -24, 9.5]]);
 }
 
@@ -230,16 +236,15 @@ function mount(s, kind) {
   s.veh = {kind, t: 0, jump: false};
   s.vehicles++;
   s.p.vy = 0; s.p.inv = Math.max(s.p.inv, 0.3);
-  if (kind === 'cart') { s.p.y = Math.min(s.p.y, FLOOR); }
   s.ev.push({k: 'mount', kind});
 }
 function movePlayer(s, dt, held) {
   const p = s.p, v = s.veh && s.veh.kind;
   const pressed = held && !p.held; p.held = held;
   let g = G, thr = held ? THRUST : 0, up = VMAX_UP, dn = VMAX_DN, top = CEIL + BODY;
-  if (v === 'cart') { thr = 0; g = 2300; if (pressed && p.ground) { p.vy = -860; p.ground = false; s.ev.push({k: 'hop'}); } top = CEIL + 44 * SIZE; }
-  else if (v === 'blimp') { g = 620; thr = held ? 1500 : 0; up = -230; dn = 240; top = CEIL + 86 * SIZE; }
-  else if (v === 'sled') { g = 2100; thr = held ? 4300 : 0; up = -420; dn = 520; top = CEIL + 30 * SIZE; }
+  const V = v && VEH[v];
+  if (V && V.hop) { thr = 0; g = V.g; if (pressed && p.ground) { p.vy = V.hop; p.ground = false; s.ev.push({k: 'hop'}); } top = V.top; }
+  else if (V) { g = V.g; thr = held ? V.thr : 0; up = V.up; dn = V.dn; top = V.top; }
   p.thrust = !!thr && held;
   p.vy = Math.max(up, Math.min(dn, p.vy + (g - thr) * dt));
   p.y += p.vy * dt;
@@ -256,7 +261,7 @@ function movePlayer(s, dt, held) {
   p.inv = Math.max(0, p.inv - dt);
 }
 function collide(s) {
-  const B = playerBody(s), mag = s.veh && s.veh.kind === 'blimp' ? 34 : 16;
+  const B = playerBody(s), mag = (s.veh && VEH[s.veh.kind].mag) || 16;
   const near = (x, y, rr) => B.some(c => (c.x - x) ** 2 + (c.y - y) ** 2 < (c.r + rr) ** 2);
   for (const e of s.ents) {
     if (e.dead) continue;
@@ -313,7 +318,7 @@ export function step(s, dt, held) {
     return s;
   }
   if (s.phase === 'run') {
-    s.speed = speedAt(s.dist) * (s.veh && s.veh.kind === 'sled' ? 1.3 : 1);
+    s.speed = speedAt(s.dist) * ((s.veh && VEH[s.veh.kind].speed) || 1);
     s.x += s.speed * dt; s.dist += s.speed * dt;
     if (s.veh) s.veh.t += dt;
     movePlayer(s, dt, held);
