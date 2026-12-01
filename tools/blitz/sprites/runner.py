@@ -118,7 +118,7 @@ def boxes(lab, n):
 
 def shift(m, dy, dx):
     out = np.zeros_like(m)
-    H, W = m.shape
+    H, W = m.shape[:2]
     out[max(dy, 0):H + min(dy, 0), max(dx, 0):W + min(dx, 0)] = m[max(-dy, 0):H + min(-dy, 0), max(-dx, 0):W + min(-dx, 0)]
     return out
 
@@ -323,9 +323,8 @@ def clear_shadows(A, rgb, band, dividers, log, block=24):
     for x in range(W):
         g = ground[x]
         a[max(g - hs[x] + 1, 0):g + 1, x] = 0
-    log.append('shadows: rows %d-%d, centres %s, ground line rows %s' % (sy0, sy1, ' '.join('%.1f' % (c + sy0) for c in centre),
-                                                                  sorted(set((ground + sy0).tolist()))))
-    return sy0, sy1
+    log.append('shadows: rows %d-%d, ground line rows %s' % (sy0, sy1, sorted(set((ground + sy0).tolist()))))
+    return sy0, sy1, ground + sy0
 
 
 def grow(core_lab, soft, steps=24):
@@ -400,7 +399,10 @@ def segment(log):
     core = fig[lab]
     figlab = grow(core, (A >= 5) & (A < 31))
     A[figlab == 0] = 0
-    return rgb, A, figlab, grounds, bands
+    ground_at = np.zeros(A.shape, int)            # each pixel's ground line row (its band's, its section's)
+    for (b0, b1), (_, _, g) in zip(bands, grounds):
+        ground_at[max(b0 - 6, 0):b1 + 1] = g[None, :]
+    return rgb, A, figlab, grounds, bands, ground_at
 
 
 # ---------------------------------------------------------------- measuring a figure
@@ -662,3 +664,100 @@ def game_size(name, frames, out, heights=(70, 90, 110), full=150):
     for r in rows:
         sheet.paste(r, (0, y)); y += r.height
     sheet.save(out / ('%s-game.png' % name))
+
+
+# ---------------------------------------------------------------- main
+AIRBORNE = set(['takeoff%d' % i for i in range(3, 7)] + ['fly%d' % i for i in range(1, 9)] + ['land1'])
+
+
+def build(log):
+    rgb, A, figlab, grounds, bands, ground_at = segment(log)
+    figs = {}
+    for k, name in enumerate(FIGURES, 1):
+        px, (x0, y0) = crop(rgb, A, figlab, k)
+        figs[name] = {'px': px, 'x0': x0, 'y0': y0, 'ground': int(ground_at[(y0 + px.shape[0] // 2) // 1, x0 + px.shape[1] // 2]) - y0}
+    # measures
+    for name, f in figs.items():
+        if name == 'pack':
+            continue
+        f['cx'], f['cy'], f['sb'] = measure(f['px'])
+    offset = int(round(np.median([f['ground'] - f['sb'] for n, f in figs.items() if n != 'pack' and n not in AIRBORNE
+                                  and f['ground'] - f['sb'] <= 3])))
+    log.append('soles: the outline under the white of a shoe is %d px' % offset)
+    for name, f in figs.items():
+        if name == 'pack':
+            continue
+        f['ax'] = f['cx']
+        f['ay'] = (f['sb'] + offset) if name in AIRBORNE else f['ground']
+    # the flight loop: the anchor a fixed distance below the body's centre (the loop's mean)
+    fly = ['fly%d' % i for i in range(1, 9)]
+    drop = np.mean([figs[n]['sb'] + offset - figs[n]['cy'] for n in fly])
+    for n in fly:
+        figs[n]['ay'] = figs[n]['cy'] + drop
+    widths = [helmet_width(f['px']) for n, f in figs.items() if n != 'pack']
+    widths = [w for w in widths if w]
+    helmet = int(np.median(widths))
+    log.append('helmet: median %d px over %d frames (%d-%d)' % (helmet, len(widths), min(widths), max(widths)))
+    # the pack on its own
+    item = pack_item(figs['pack']['px'], log)
+    figs['pack'].update(px=item, ax=item.shape[1] / 2, ay=item.shape[0] - 1)
+    return figs, helmet
+
+
+def finish(px, ax, ay):
+    """Bleed the soft edge, trim, and move the anchor with the trim."""
+    px = bleed(px)
+    t, x0, y0 = trim(px)
+    return t, ax - x0, ay - y0
+
+
+def main(args):
+    previews = None
+    for a in args:
+        if a.startswith('--previews='):
+            previews = Path(a.split('=', 1)[1])
+    log = []
+    figs, helmet = build(log)
+    frames = {}          # name -> (px, ax, ay)
+    for name, f in figs.items():
+        frames[name] = finish(f['px'], f['ax'], f['ay'])
+    anims = {}
+    for anim, names, fps, loop in ANIMS:
+        if names is None:
+            continue
+        anims[anim] = (names, fps, loop)
+    # atlas
+    keys = sorted({n for names, _, _ in anims.values() for n in names}, key=lambda n: list(frames).index(n))
+    sizes = [(frames[k][0].shape[1], frames[k][0].shape[0]) for k in keys]
+    pos, (AW, AH) = pack_rects(sizes)
+    atlas = np.zeros((AH, AW, 4), np.uint8)
+    box = {}
+    for k, (x, y) in zip(keys, pos):
+        p = frames[k][0]
+        atlas[y:y + p.shape[0], x:x + p.shape[1]] = p
+        box[k] = (x, y, p.shape[1], p.shape[0])
+    OUT.mkdir(parents=True, exist_ok=True)
+    img = OUT / ('%s-v%d.webp' % (NAME, VERSION))
+    Image.fromarray(atlas, 'RGBA').save(img, 'WEBP', quality=90, alpha_quality=100, method=6)
+    meta = {'sheet': NAME, 'image': 'img/blitz/sprites/%s' % img.name, 'helmet': helmet, 'anims': {}}
+    for anim, (names, fps, loop) in anims.items():
+        meta['anims'][anim] = {'fps': fps, 'loop': loop, 'frames': [
+            {'x': box[n][0], 'y': box[n][1], 'w': box[n][2], 'h': box[n][3],
+             'ax': round(float(frames[n][1]), 1), 'ay': round(float(frames[n][2]), 1)} for n in names]}
+    js = OUT / ('%s-v%d.json' % (NAME, VERSION))
+    with open(js, 'w') as fh:
+        json.dump(meta, fh, separators=(',', ':'))
+        fh.write('\n')
+    log.append('wrote %s (%dx%d, %d bytes) and %s' % (img.relative_to(ROOT), AW, AH, img.stat().st_size, js.relative_to(ROOT)))
+    if previews:
+        previews.mkdir(parents=True, exist_ok=True)
+        for anim, (names, fps, loop) in anims.items():
+            preview(anim, [frames[n] for n in names], previews)
+        for anim in ('run', 'runpack', 'recoverpack', 'fly'):
+            if anim in anims:
+                game_size(anim, [frames[n] for n in anims[anim][0]], previews)
+    print('\n'.join(log))
+
+
+if __name__ == '__main__':
+    main(sys.argv[1:])
