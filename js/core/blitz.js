@@ -52,12 +52,14 @@ export const VEHICLES = ['eagle', 'buggy', 'truck'];
 // the highest its anchor may go (`top`, below the ceiling), and how it moves: the Eagle climbs while held and glides down
 // (a bigger coin pull: its wings); the Buggy hops high on a tap; the Truck hops lower and runs 30% faster.
 export const VEH = {
-  eagle: {body: [[-20, -22, 17], [16, -24, 16], [-2, -44, 12]], top: CEIL + 66, g: 720, thr: 1950, up: -330, dn: 320, mag: 34},
-  buggy: {body: [[-15, -15, 16], [15, -15, 16], [-2, -36, 11]], top: CEIL + 50, g: 2300, hop: -860},
-  truck: {body: [[-19, -17, 18], [17, -17, 18], [0, -34, 10]], top: CEIL + 46, g: 2300, hop: -740, speed: 1.3}
+  // (fitted to Evan's sprites as drawn: views/blitz.js RIDE_FIT, the eagle 74 units wide, the buggy 94, the truck 96;
+  // a little inside each outline, never its dust, flame or speed lines)
+  eagle: {body: [[-20, -13, 15], [7, -16, 17], [25, -25, 10], [-7, -34, 12]], top: CEIL + 47, g: 720, thr: 1950, up: -330, dn: 320, mag: 34},
+  buggy: {body: [[-22, -16, 16], [9, -17, 17], [31, -13, 11], [-4, -38, 12]], top: CEIL + 54, g: 2300, hop: -860},
+  truck: {body: [[-29, -16, 16], [0, -18, 18], [29, -16, 16], [11, -34, 10]], top: CEIL + 45, g: 2300, hop: -740, speed: 1.3}
 };
 /** How much bigger than the art's own units he (and his rides, and the defenders) are drawn and hit. */
-export const SIZE = 1.45;
+export const SIZE = 1.62;
 const BODY = 34 * SIZE;      // feet to helmet top
 const G = 1550, THRUST = 3350, VMAX_UP = -470, VMAX_DN = 640;
 const INTRO = 0.62;          // his charge from his stance into the wall
@@ -168,7 +170,7 @@ function chunk(s) {
       out.push(...coinsAt(s, x0 - 10, R(s, CEIL + 40, FLOOR - 40), 'line').slice(0, 5));
       w = 280;
     } else if (kind < 0.9 && d > 0.3) { // a gate: one from the ceiling, one from the floor, a gap between
-      const gap = R(s, 120, 150) - d * 20, gy = R(s, CEIL + 40 + gap / 2, FLOOR - 40 - gap / 2);
+      const gap = R(s, 140, 170) - d * 20, gy = R(s, CEIL + 40 + gap / 2, FLOOR - 40 - gap / 2);
       const top = gy - gap / 2 - CEIL, bot = FLOOR - (gy + gap / 2);
       if (top > 40) out.push(zap(s, x0 + 40, CEIL + top / 2, top, Math.PI / 2));
       if (bot > 40) out.push(zap(s, x0 + 40, gy + gap / 2 + bot / 2, bot, Math.PI / 2));

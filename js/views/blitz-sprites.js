@@ -1,10 +1,12 @@
 // Blitz Breakout's sprites: Evan's sheets (Dec 1 2026), cut into atlases by tools/blitz/sprites/<sheet>.py:
 // img/blitz/sprites/<sheet>-v1.webp with <sheet>-v1.json ({helmet, anims: {name: {fps, loop, frames: [{x, y, w, h, ax,
 // ay}]}}}). A frame is drawn with its anchor (ax, ay: the feet or the wheels on the ground) on the given point.
-// Every sheet is drawn at one scale: its helmet as wide as the runner's (`helmet` in its JSON; the truck, with no
-// driver to see, by `height`). Until a sheet has loaded (or if it can't), ready() is false and the view draws its own.
+// The runner is drawn RUN_H units tall (scaleOf); each ride at a width that plays well (fitScale: a matched helmet
+// would make the buggy half a phone's screen wide), with the sheet's own size changes undone: rows drawn smaller carry
+// their own `helmet` (the buggy's), frames drawn bigger their own `s` (the truck's). Until a sheet has loaded (or if
+// it can't), ready() is false and the view draws its own.
 // Exports: SHEETS, load(name), loadAll(), ready(name), anim(name, a), frameAt(name, a, t, {fps, loop}),
-// draw(ctx, name, a, i, x, y, k, {rot, alpha, flip}), scaleOf(name, runnerHeight).
+// draw(ctx, name, a, i, x, y, k, {rot, alpha, flip, pivot}), scaleOf('runner', height), fitScale(name, a, ref, width).
 export const SHEETS = ['runner', 'eagle', 'buggy', 'truck'];
 const S = {};
 const url = (name, ext) => `img/blitz/sprites/${name}-v1.${ext}`;
@@ -48,7 +50,17 @@ export function scaleOf(name, runnerHeight) {
   if (D.helmet && R) return kRun * R / D.helmet;
   return D.scale ? kRun * D.scale : kRun;
 }
-/** Draws frame i of animation a with its anchor at (x, y), k world units a sheet pixel. */
+/** World units per sheet pixel for animation a of a ride, so its `ref` animation's frames are `width` units wide; a row
+ *  the artist drew smaller (its own `helmet`) is brought up to match. */
+export function fitScale(name, a, ref, width) {
+  const R = anim(name, ref);
+  if (!R.length) return 0;
+  const ws = R.map(f => f.w / (f.s || 1)).sort((p, q) => p - q), w = ws[ws.length >> 1];
+  const D = S[name].data, hr = D.anims[ref].helmet, ha = D.anims[a] && D.anims[a].helmet;
+  return width / w * (hr && ha ? hr / ha : 1);
+}
+/** Draws frame i of animation a with its anchor at (x, y), k world units a sheet pixel (a frame drawn bigger than the
+ *  rest, its own `s`, is brought back down). */
 export function draw(ctx, name, a, i, x, y, k, {rot = 0, alpha = 1, flip = false, pivot = 0} = {}) {
   const F = anim(name, a);
   const f = F[Math.max(0, Math.min(F.length - 1, i | 0))];
@@ -57,7 +69,8 @@ export function draw(ctx, name, a, i, x, y, k, {rot = 0, alpha = 1, flip = false
   if (alpha !== 1) ctx.globalAlpha *= alpha;
   ctx.translate(x, y);
   if (rot) { ctx.translate(0, -pivot); ctx.rotate(rot); ctx.translate(0, pivot); }
-  ctx.scale(flip ? -k : k, k);
+  const kk = k / (f.s || 1);
+  ctx.scale(flip ? -kk : kk, kk);
   ctx.drawImage(S[name].img, f.x, f.y, f.w, f.h, -f.ax, -f.ay, f.w, f.h);
   ctx.restore();
   return true;

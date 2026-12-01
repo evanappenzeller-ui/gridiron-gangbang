@@ -125,6 +125,7 @@ const real = e => !/ERR_FAILED|net::/.test(e); // (off-site requests are blocked
     const fly = await st(p, s => ({y: s.run.p.y, thrust: s.run.p.thrust, drops: s.fx.filter(f => f.k === 'drop').length}));
     assert.ok(fly.y < y0 - 40 && fly.thrust && fly.drops > 3, `holding fires the jets and he rises (${JSON.stringify(fly)}, from ${y0})`);
     await shot(p, '04-fly');
+    await p.evaluate(() => { window.__bbHit = true; }); await p.waitForTimeout(60); await shot(p, '04-fly-hit'); await p.evaluate(() => { window.__bbHit = false; });
     await p.mouse.up(); await p.waitForTimeout(120);
     assert.equal(await st(p, s => s.run.p.thrust), false, 'letting go: he falls');
     await shot(p, '05-fall');
@@ -188,6 +189,7 @@ const real = e => !/ERR_FAILED|net::/.test(e); // (off-site requests are blocked
       if (kind === 'eagle') { const y0 = await st(p, s => s.run.p.y); await p.mouse.down(); await p.waitForTimeout(500); assert.ok(await st(p, s => s.run.p.y) < y0 - 30, 'the eagle climbs while held'); }
       if (kind === 'truck') { assert.ok(await st(p, s => s.run.speed > 1.25 * 165), 'the truck is faster'); await p.mouse.down(); await p.waitForTimeout(120); assert.ok(await st(p, s => !s.run.p.ground), 'the truck hops'); }
       await shot(p, `08-ride-${kind}`);
+      await p.evaluate(() => { window.__bbHit = true; }); await p.waitForTimeout(60); await shot(p, `08-ride-${kind}-hit`); await p.evaluate(() => { window.__bbHit = false; });
       await p.mouse.up();
       await st(p, s => { const B = s.run, x = B.x + 48; B.ents.push({k: 'zap', x: x + 26, y: B.p.y - 40, len: 160, ang: Math.PI / 2, spin: 0, t0: B.t}); });
       await until(p, '!s.run.veh');

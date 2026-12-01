@@ -146,28 +146,29 @@ const WX1 = 92, GT = 440, GB = 600, BX = 70, BY = 520;
 
 // ---------------------------------------------------------------- the hero: Evan's runner, climbing up and right
 const HX = 312, HY = 512, ROT = -0.3, HW = 292; // his frame's middle on the page, its tilt, its width
-const PLUME = {x: 0.12, y: 0.66}; // where the jetpack's flame leaves his frame (fractions of its width and height)
+const PLUME_AT = [263, 548]; // the tip of his jetpack's own flame on the page (his flight frame, as placed here)
 {
   const fr = atlas && atlas.anims.fly && atlas.anims.fly.frames[Math.min(2, atlas.anims.fly.frames.length - 1)];
   const k = fr ? HW / fr.w : 1, fh = fr ? fr.h * k : HW;
   const rot = (x, y) => [HX + x * Math.cos(ROT) - y * Math.sin(ROT), HY + x * Math.sin(ROT) + y * Math.cos(ROT)];
-  const nz = rot((PLUME.x - 0.5) * HW, (PLUME.y - 0.5) * fh);
-  // the plume: his flame carried on down and back, one long yellow-white flare with a warm bloom
-  const back = [Math.cos(ROT + Math.PI * 0.84), Math.sin(ROT + Math.PI * 0.84)];
-  {
-    const len = 230, ex = nz[0] + back[0] * len, ey = nz[1] + back[1] * len, nx = -back[1], ny = back[0];
+  const nz = fr ? PLUME_AT : rot(-0.36 * HW, 0.18 * fh);
+  // the plume: his flame carried on, down and back clear of his legs, one long yellow-white flare (over his cut-out, so
+  // it leaves the flame's tip) with a warm bloom behind him
+  const back = [Math.cos(2.2), Math.sin(2.2)];
+  const plumes = () => {
+    const len = 150, ex = nz[0] + back[0] * len, ey = nz[1] + back[1] * len, nx = -back[1], ny = back[0];
     const plume = (w0, l, f) => { ctx.beginPath(); ctx.moveTo(nz[0] - nx * w0, nz[1] - ny * w0);
       ctx.quadraticCurveTo(nz[0] + back[0] * l * 0.45 - nx * w0 * 1.3, nz[1] + back[1] * l * 0.45 - ny * w0 * 1.3, nz[0] + back[0] * l, nz[1] + back[1] * l);
       ctx.quadraticCurveTo(nz[0] + back[0] * l * 0.45 + nx * w0 * 1.3, nz[1] + back[1] * l * 0.45 + ny * w0 * 1.3, nz[0] + nx * w0, nz[1] + ny * w0); ctx.closePath(); ctx.fillStyle = f; ctx.fill(); };
-    ctx.save(); ctx.globalCompositeOperation = 'lighter';
-    const bl = ctx.createRadialGradient(nz[0], nz[1], 0, nz[0], nz[1], 120); bl.addColorStop(0, 'rgba(255,190,80,.55)'); bl.addColorStop(1, 'rgba(255,120,30,0)');
-    ctx.fillStyle = bl; ctx.beginPath(); ctx.arc(nz[0], nz[1], 120, 0, TAU); ctx.fill();
-    ctx.restore();
-    let g = ctx.createLinearGradient(nz[0], nz[1], ex, ey); g.addColorStop(0, '#FFE45A'); g.addColorStop(0.35, '#FF8A1A'); g.addColorStop(0.8, 'rgba(240,60,20,.55)'); g.addColorStop(1, 'rgba(220,40,20,0)');
-    plume(24, len, g);
+    let g = ctx.createLinearGradient(nz[0], nz[1], ex, ey); g.addColorStop(0, '#FFE45A'); g.addColorStop(0.35, '#FF8A1A'); g.addColorStop(0.8, 'rgba(240,60,20,.5)'); g.addColorStop(1, 'rgba(220,40,20,0)');
+    plume(13, len, g);
     g = ctx.createLinearGradient(nz[0], nz[1], nz[0] + back[0] * len * 0.6, nz[1] + back[1] * len * 0.6); g.addColorStop(0, '#FFFFFF'); g.addColorStop(0.45, '#FFF2A0'); g.addColorStop(1, 'rgba(255,200,60,0)');
-    plume(12, len * 0.62, g);
-  }
+    plume(6, len * 0.6, g);
+  };
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  const bl = ctx.createRadialGradient(nz[0], nz[1], 0, nz[0], nz[1], 120); bl.addColorStop(0, 'rgba(255,190,80,.55)'); bl.addColorStop(1, 'rgba(255,120,30,0)');
+  ctx.fillStyle = bl; ctx.beginPath(); ctx.arc(nz[0], nz[1], 120, 0, TAU); ctx.fill();
+  ctx.restore();
   // speed streaks behind him
   ctx.save(); ctx.lineCap = 'round';
   const U = [Math.cos(ROT), Math.sin(ROT)];
@@ -185,6 +186,7 @@ const PLUME = {x: 0.12, y: 0.66}; // where the jetpack's flame leaves his frame 
     else { c.scale(8, 8); c.translate(0, 17); drawRig(c, poseOf('fly', 0.3), COLORS, '7', 0.3); }
     c.restore();
   });
+  plumes();
 }
 
 // coins ahead of him, on his line

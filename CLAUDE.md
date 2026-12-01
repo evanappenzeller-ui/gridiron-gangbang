@@ -11,17 +11,27 @@ should include running, landing, and flying on their Jetpack (or whatever we dec
 Jetpack Joyride names, characters or art. A case on the Home shelf after Return Man (`views/games.js` `blitz`, LASTING: no
 board yet, its printed back the booklet, no flip control) opens `#/puzzles/blitz` (`views/blitz.js`, `chrome: 'none'`, full
 screen, `html.is-blitz` hides the tab bar; no swipe back: `app.js` `NO_SWIPE_BACK`). Rules in `core/blitz.js` (seeded,
-world units: the band 0..400, 12 a yard); art in `views/blitz-art.js` (all canvas-drawn, nothing loaded); styles
-`css/views/blitz.css`. The title: he waits in a three-point stance behind the locker-room wall; Break out: he charges and
-the wall bursts (bricks, dust, a flash and a shake), then the run. Propulsion: the Cooler Jets, two sideline coolers on
-his back spraying sports drink and flame. Hold (touch, mouse, Space, W or ↑) to fly, let go to fall. His rig is jointed
-and posed per move (`poseOf`): run (a stride that stands on its lower foot, so he bobs), fly, fall, land (a crouch that
-springs back, with dust), charge, stance, tumble; drawn `SIZE` (1.45) times the art's units, hitboxes too. The speed
+world units: the band 0..400, 12 a yard); the drawn art in `views/blitz-art.js` (hazards, coins, crates, the wall, the
+stand-ins); styles `css/views/blitz.css`. The title: he waits crouched behind the locker-room wall; Break out: he charges
+and the wall bursts (bricks, dust, a flash and a shake), then the run. Hold (touch, mouse, Space, W or ↑) to fire his
+jetpack, let go to fall. The hero and the rides are Evan's sprites (same day, five sheets: the runner in red #7 with a
+jetpack, a rocket eagle, a mechanical eagle, a buggy, a pickup truck): `tools/blitz/sprites/<sheet>.py` cut each sheet
+(kept in `tools/blitz/src/sprites/`) into `img/blitz/sprites/<sheet>-v1.{webp,json}` (frames with anchors at the feet or
+wheels; the near-invisible red-fringe pixels and the labels, numbers and shadows gone), each checked by an independent
+inspector; `views/blitz-sprites.js` loads and draws them. His moves: `stance`, `runpack` (the run cycle with the jetpack
+composited on, since the sheet's run has none), `takeoff`, `fly`, falling on the landing's first frames, `land`; a
+tumble when he's hit. The runner stands `RUN_H` (36 x `SIZE` 1.62, about 58 units, a sixth of the band); each ride is
+sized for play (`RIDE_FIT`: a matched helmet would make the buggy half a phone wide), the sheet's own size slips undone
+(the buggy's rows by their own `helmet`, the truck's frames by their own `s`). Until a sheet loads the jointed rig
+(`poseOf`, in his colours) and the drawn rides stand in. The hit circles scale with `SIZE`; the rides' are fitted to
+their sprites (`VEH`; the check can draw them: `window.__bbHit`). The second eagle sheet (on wheels) is cut but not used.
+The defenders are purple and white (`DEF_KIT`), since the hero is red. The speed
 climbs from 165 toward 345 units a second. Hazards: the chain gang's electrified chains (single, staggered pairs, spinning
 from 15% difficulty, gates from 30%), the first-down line (a warning, then a beam across; never while a chain is ahead) and
 defenders (a red warning at the right edge follows him, locks, then he dives in for the tackle; up to three in a row as it
-gets on). Coins in patterns. A crate (every 2,600-3,800 units, none while riding) gives a ride: the Injury Cart (tap to
-hop), the Blimp (hold to float, a bigger coin pull), the Rocket Sled (hold to climb, 30% faster); any hit wrecks it
+gets on). Coins in patterns. A crate (every 2,600-3,800 units, none while riding) gives a ride: the Eagle (hold to climb,
+glide down when let go, a bigger coin pull), the Buggy (tap to hop), the Truck (tap to hop, 30% faster, flames on); any
+hit wrecks it
 (debris, smoke, "Wrecked!") and he flies on with 1.5 s of blinking safety. Any other hit: he tumbles, bounces, skids, and
 the card shows how (Tackled by #NN, the chains, the first-down line), yards, coins, NEW BEST, Run it back / Leave. The
 scenery is Evan's panoramas (same day, nine pictures: "Use these for the background scenery"): `core/blitz.js` `SCENES`,
@@ -34,7 +44,8 @@ mirrored, its yard numbers and GG would read backwards), about 280 yards a place
 the cut (a cross-fade ghosted one picture over the other), and crossing it announces the place ("NOW ENTERING"). A
 picture still loading is stood in for by the drawn scenery (`views/blitz-art.js` `ZONES`). Not used: his sheet of six
 sports-bar strips and his 3 x 3 sheet (too small to fill a phone; full-size ones slot in with a line in `SCENES`). The
-runner went from 1.25 to 1.45 times the art's size with them (he was as tall as a bar stool). The band shows at least
+runner grew with them (he was as tall as a bar stool), to 1.62 times the art's size with the sprites; gates' gaps widened
+to 140-170 units to match. The band shows at least
 240 units across (a narrow phone gets a shorter band, the rest filled with the scenery); sized by layout, so the app's
 portrait lock on a turned phone draws it right.
 Pause: the button, Escape, hiding the page or the app. Haptics only for touch. Each profile's best, banked coins and runs
@@ -45,12 +56,14 @@ picture (kept as `tools/blitz/src/case-source.png`), un-warping the photo's lean
 shelf shows its middle, the whole title), `blitz-back-v1.webp` (the printed back, `g.back`: fitted to the slot's width,
 808 x 1202, the room above and below a gradient from its own edges, more below since up close keeps the top) and
 `blitz-disc-v2.webp` (round, the hole clear). The booklet in the lid is our own, never the pamphlet (no Magnet, Shield,
-2x Coins, game modes or endzone: none of them are in the game): `tools/blitz/booklet.cjs` draws `blitz-book-v2.webp`
-with the game's own art (chosen from three designs by three judges). The first design's v1 pictures stay for old caches.
+2x Coins, game modes or endzone: none of them are in the game): `tools/blitz/booklet.cjs` draws `blitz-book-v2.webp`,
+the arcade insert card three judges chose from three designs, with their fixes: HOLD TO FLY! in the cover's chrome and
+gold with its lightning, a finger held on the screen, Evan's runner (his flight frame, cut out) climbing out of the wall
+he broke with his flame carried on, coins, and DODGE! over the chains, the first-down line and the tacklers. The first design's v1 pictures stay for old caches.
 Not yet: a scoreboard, sound, a shop. Verify `node tools/blitz/check-blitz.cjs`
-(optional `--shots=<dir>`: the case for four profiles, the title, the charge and the wall, fly/fall/land poses, Space,
+(optional `--shots=<dir>`: the case for four profiles, up close every picture loaded (cover, back, booklet, disc), the title, the charge and the wall, fly/fall/land poses, Space,
 coins, every place in order (each panorama loaded and announced), a gateway and a mirrored join, hazards over the
-brightest sunsets, each ride's move and wreck, the first-down line, a defender's warning and dive, the tackle and
+brightest sunsets, each ride's move and wreck (with its hit circles drawn), the first-down line, a defender's warning and dive, the tackle and
 card, the record per profile, pause on Escape and on hiding, Leave; 320 x 568, a turned phone and a desktop window), the
 home, case-flip, launch and swipe-back checks.
 

@@ -244,6 +244,8 @@ function draw(s) {
     }
   }
   drawFx(ctx, s);
+  // (the checks' view of what can be hit: window.__bbHit)
+  if (run && window.__bbHit) { ctx.strokeStyle = '#00FF88'; ctx.lineWidth = 1; for (const c of B.playerBody(run)) { ctx.beginPath(); ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2); ctx.stroke(); } }
   ctx.restore();
   if (s.flash > 0) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = `rgba(255,255,255,${Math.min(0.75, s.flash * 0.8)})`; ctx.fillRect(0, 0, s.cv.width, s.cv.height); }
 }
@@ -251,9 +253,12 @@ function draw(s) {
 function at(ctx, x, y, fn) { ctx.save(); ctx.translate(x, y); ctx.scale(B.SIZE, B.SIZE); fn(); ctx.restore(); }
 // Evan's sprites when they've loaded (views/blitz-sprites.js); the drawn rig and rides until then. RUN_H: how tall the
 // runner's sprite stands (world units).
-const RUN_H = 36 * B.SIZE;
+const RUN_H = 36 * B.SIZE; // (58 units: about a sixth of the band)
 const FALLBACK_RIDE = {eagle: 'drawBlimp', buggy: 'drawCart', truck: 'drawSled'};
 const FALLBACK_POSE = {eagle: 'blimp', buggy: 'cart', truck: 'sled'};
+// each ride's size: its reference animation's width in world units (core/blitz.js VEH's hit circles fit these)
+const RIDE_FIT = {eagle: ['ride', 74], buggy: ['drive', 94], truck: ['drive', 96]};
+const rideScale = (kind, a) => SP.fitScale(kind, a, RIDE_FIT[kind][0], RIDE_FIT[kind][1]);
 // a ride's frame for this moment: [animation, frame]
 function rideFrame(kind, p, t) {
   if (kind === 'eagle') {
@@ -263,8 +268,9 @@ function rideFrame(kind, p, t) {
   }
   if (!p.ground) { const n = SP.anim(kind, 'air').length || 1; const i = Math.max(0, Math.min(n - 1, Math.floor((p.vy + 700) / 1400 * n))); return ['air', i]; }
   if (p.land > 0) { const n = SP.anim(kind, 'touchdown').length; return ['touchdown', Math.min(n - 1, Math.floor((1 - p.land / 0.24) * n))]; }
-  const a = kind === 'truck' && SP.anim('truck', 'boost').length ? 'boost' : 'drive';
-  return [a, SP.frameAt(kind, a, t, {fps: 14, loop: true})];
+  // the truck runs 30% faster: its boost loop, flames on (its first frame is the plain truck, left out)
+  if (kind === 'truck' && SP.anim('truck', 'boost').length > 1) { const n = SP.anim('truck', 'boost').length - 1; return ['boost', 1 + Math.floor(t * 14) % n]; }
+  return ['drive', SP.frameAt(kind, 'drive', t, {fps: 14, loop: true})];
 }
 function drawPlayer(s, ctx, t) {
   const run = s.run, sp = SP.ready('runner'), kR = sp ? SP.scaleOf('runner', RUN_H) : 0;
@@ -300,7 +306,7 @@ function drawPlayer(s, ctx, t) {
   if (v) {
     if (SP.ready(v.kind) && sp) {
       const [a, i] = rideFrame(v.kind, p, t);
-      SP.draw(ctx, v.kind, a, i, x, p.y, SP.scaleOf(v.kind, RUN_H), {alpha});
+      SP.draw(ctx, v.kind, a, i, x, p.y, rideScale(v.kind, a), {alpha});
     } else {
       at(ctx, x, p.y, () => A[FALLBACK_RIDE[v.kind]](ctx, 0, 0, t, A.poseOf(FALLBACK_POSE[v.kind], t), p.thrust || run.x));
     }
