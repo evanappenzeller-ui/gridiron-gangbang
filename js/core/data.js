@@ -526,9 +526,17 @@ export const userNamed = nm => { const k = userKey(nm); return k ? USERS.find(u 
 export const userReserving = nm => { const k = userKey(nm); return userNamed(nm) || (k ? USERS.find(u => u.board && userKey(u.board) === k) || null : null); };
 /** The app user this phone is ({id, name}), or null. */
 export function user() { return userNamed(guest()); }
+// A guest who renames (one guest name for another, the same person: the You sheet's Your player) is logged for the
+// games that keep a player's record under their name (core/blitz-board.js moves their runs to the new name, whenever it
+// next loads): RENAMES = [[from, to], ...], the last 20. An app user's name either side isn't a rename.
+export const RENAMES = 'gg-guest-renames';
+function logRename(from, to) {
+  try { const l = JSON.parse(localStorage.getItem(RENAMES) || '[]'); l.push([from, to]); localStorage.setItem(RENAMES, JSON.stringify(l.slice(-20))); } catch (_) {}
+}
 /** Makes (or renames) this phone's guest player; null drops it. */
 export function setGuest(name) {
-  const v = name == null ? null : String(name).trim().slice(0, 24) || null;
+  const v = name == null ? null : String(name).trim().slice(0, 24) || null, was = guest();
+  if (was && v && was.toLowerCase() !== v.toLowerCase() && !userNamed(was) && !userNamed(v)) logRename(was, v);
   writeGuest(v);
   if (v && meRead() !== 'none') { setMe('none'); return; }
   emit('me', {id: me(), raw: meRead(), guest: guest()});

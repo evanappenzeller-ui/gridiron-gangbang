@@ -66,6 +66,12 @@ const real = e => !/ERR_FAILED|net::/.test(e); // (off-site requests are blocked
   // (waitForFunction needs a plain value, not a promise: the game's state through a hook put on the page once it's up)
   const hook = p => p.evaluate(async () => { const m = await import('/js/views/blitz.js'); window.__bbS = () => [...m.__dev.states.values()][0]; });
   const until = (p, body, timeout = 4000) => p.waitForFunction(`(() => { const s = window.__bbS && window.__bbS(); return !!s && !!(${body}); })()`, null, {timeout, polling: 16});
+  // (the board as the app leaves it with Firebase off here: waited for with a plain value, since waitForFunction takes a
+  // promise for true at once; a stand-in put in before it's off would be undone)
+  const lbOff = async p => {
+    await p.evaluate(async () => { window.__lb = (await import('/js/core/daily.js')).LB; });
+    await p.waitForFunction(() => window.__lb.off === true, null, {timeout: 15000, polling: 100});
+  };
   // A stand-in board (Firebase is off here): Evan (today 900, yesterday 2,500), an app user, a guest, a row that's no
   // one's, and `more` made-up guests; posts land on uid's doc (extra: more docs).
   const standIn = (p, uid, more = 0, extra = []) => p.evaluate(async ([uid, more, extra]) => {
@@ -145,7 +151,7 @@ const real = e => !/ERR_FAILED|net::/.test(e); // (off-site requests are blocked
     assert.equal(await p.evaluate(() => getComputedStyle(document.getElementById('tabbar')).visibility), 'hidden', 'no tab bar over the game');
     assert.equal(await st(p, s => s.run), null, 'the title waits');
     // a stand-in board (Firebase is off here)
-    await p.waitForFunction(async () => (await import('/js/core/daily.js')).LB.off === true, null, {timeout: 15000, polling: 100});
+    await lbOff(p);
     await standIn(p, 'doc-mason');
     await p.waitForFunction(() => /Leader: Evan 900/.test(document.querySelector('[data-bb-place]').textContent), null, {timeout: 4000});
     await shot(p, '01-title');
@@ -403,7 +409,7 @@ const real = e => !/ERR_FAILED|net::/.test(e); // (off-site requests are blocked
       await shot(p, `21-${n}-run`);
       // a long run's numbers never push Pause or the speaker off the screen
       await hook(p);
-      await st(p, s => { s.run.p.inv = 1e9; s.run.ents = []; s.run.nextAt = s.run.nextTok = 1e12; s.run.defT = 1e9; s.run.dist = 12345 * 12; s.run.coins = 999; s.el.querySelector('[data-bb-best]').textContent = 'BEST 23,456'; });
+      await st(p, s => { s.run.p.inv = 1e9; s.run.ents = []; s.run.nextAt = s.run.nextTok = 1e12; s.run.defT = 1e9; s.run.dist = 12345 * 12; s.run.coins = 1234; s.el.querySelector('[data-bb-best]').textContent = 'BEST 23,456'; });
       await p.waitForTimeout(200);
       const icons = await p.$$eval('.bb-hud .bb-icon:not([hidden])', els => els.map(e => { const r = e.getBoundingClientRect(); return [e.getAttribute('aria-label'), Math.round(r.left), Math.round(r.right)]; }).concat([['W', 0, innerWidth]]));
       const W = icons.pop()[2];
@@ -438,7 +444,7 @@ const real = e => !/ERR_FAILED|net::/.test(e); // (off-site requests are blocked
       await boot(q, '#/puzzles/blitz');
       await q.waitForSelector('.v-blitz .bb-title-card', {timeout: 20000});
       assert.ok(await q.evaluate(() => document.documentElement.classList.contains('is-rot')), `${w} x ${h}: the app is turned`);
-      await q.waitForFunction(async () => (await import('/js/core/daily.js')).LB.off === true, null, {timeout: 15000, polling: 100});
+      await lbOff(q);
       await standIn(q, 'doc-turned', 14);
       await q.click('[data-bb-board]');
       await q.waitForSelector('.bb-board-card .bb-r');
@@ -454,31 +460,36 @@ const real = e => !/ERR_FAILED|net::/.test(e); // (off-site requests are blocked
       assert.deepEqual(errs.filter(real), [], `${w} x ${h} turned: no errors`);
       await ctx.close();
     }
-    // a guest who renames: their runs move to the new name on the phone, the old name's come off their doc, one row
+    // a guest who renames before Blitz is opened: their runs move to the new name (a season best from ten days ago too),
+    // the old name comes off their doc, one row; and renaming back brings it all back under the first name
     {
       const {c, p, errors} = await phone(null, {guest: 'Zee'});
-      await c.clock.install({time: new Date(2026, 11, 3, 12)}); await c.clock.resume();
-      await boot(p, '#/puzzles/blitz');
-      await p.waitForSelector('.v-blitz .bb-title-card', {timeout: 20000});
-      await p.waitForFunction(async () => (await import('/js/core/daily.js')).LB.off === true, null, {timeout: 15000, polling: 100});
-      const hex = w => Array.from(w).map(ch => ch.codePointAt(0).toString(16)).join('_'), zee = 'g_' + hex('zee'), zed = 'g_' + hex('zed');
-      await p.evaluate(([zee]) => localStorage.setItem(`gg-blitz:${zee}:v1`, JSON.stringify({best: 500, coins: 30, runs: 4, coinsBest: 12, days: {3: {y: 500, c: 12, t: Date.now() - 6e4, r: 4}, 2: {y: 220, c: 4, t: Date.now() - 864e5, r: 2}}})), [zee]);
-      await standIn(p, 'doc-zee', 0, [{id: 'doc-zee', nick: 'Zee', g: true, total: 0, bb1: {[zee]: {'@N': {y: 500, c: 12, t: 1}, 2: {y: 220, c: 4, t: 1}}}}]);
-      // (the Zed on the stand-in board is someone else: this guest takes another name)
-      await p.evaluate(async () => { const daily = await import('/js/core/daily.js'); daily.LB.raw = daily.LB.all = daily.LB.raw.filter(d => d.id !== 'doc-zed'); });
+      await c.clock.install({time: new Date(2026, 11, 12, 12)}); await c.clock.resume(); // (day 12)
+      const hex = w => Array.from(w).map(ch => ch.codePointAt(0).toString(16)).join('_'), zee = 'g_' + hex('zee'), zeb = 'g_' + hex('zeb');
+      await boot(p, '#/puzzles');
+      await p.evaluate(([zee]) => localStorage.setItem(`gg-blitz:${zee}:v1`, JSON.stringify({best: 3000, coins: 30, runs: 6, coinsBest: 40, days: {12: {y: 500, c: 12, t: Date.now() - 6e4, r: 4}, 2: {y: 3000, c: 40, t: Date.now() - 10 * 864e5, r: 2}}})), [zee]);
       await p.evaluate(async () => (await import('/js/core/data.js')).setGuest('Zeb'));
-      const zeb = 'g_' + hex('zeb');
+      assert.equal(await p.evaluate(() => localStorage.getItem('gg-guest-renames')), '[["Zee","Zeb"]]', 'the rename is logged where it happens');
+      await p.evaluate(() => { location.hash = '#/puzzles/blitz'; });
+      await p.waitForSelector('.v-blitz .bb-title-card', {timeout: 20000});
+      await lbOff(p);
+      await standIn(p, 'doc-zee', 0, [{id: 'doc-zee', nick: 'Zeb', g: true, total: 0, bb1: {[zee]: {'@N': {y: 500, c: 12, t: 1}, 2: {y: 3000, c: 40, t: 1}}}}]);
       await p.waitForFunction(([zeb]) => window.__posts.some(b => b.bb1 && b.bb1[zeb]), [zeb], {timeout: 4000});
       const after = await p.evaluate(async ([zee, zeb]) => {
         const BB = await import('/js/core/blitz-board.js');
-        return {old: localStorage.getItem(`gg-blitz:${zee}:v1`), rec: JSON.parse(localStorage.getItem(`gg-blitz:${zeb}:v1`)),
-          cleared: window.__posts.some(b => b.bb1 && b.bb1[zee] === null), posted: window.__posts.find(b => b.bb1 && b.bb1[zeb]).bb1[zeb],
-          season: BB.seasonRows().map(r => `${r.name}:${r.y}:${r.played}:${r.me}`)};
+        return {log: localStorage.getItem('gg-guest-renames'), moved: localStorage.getItem('gg-blitz-moved'), old: localStorage.getItem(`gg-blitz:${zee}:v1`),
+          rec: JSON.parse(localStorage.getItem(`gg-blitz:${zeb}:v1`)), post: window.__posts.find(b => b.bb1 && b.bb1[zeb]).bb1,
+          season: BB.seasonRows().map(r => `${r.name}:${r.y}:${r.played}:${r.me}`), title: document.querySelector('.bb-title-card .bb-stats b').textContent};
       }, [zee, zeb]);
-      assert.ok(after.old === null && after.rec.best === 500 && after.rec.runs === 4 && after.rec.days[3].y === 500, `the record moved to the new name (${JSON.stringify(after)})`);
-      assert.ok(after.cleared && after.posted[3].y === 500 && after.posted[2].y === 220, `the old name's runs came off the doc, the new name's went up (${JSON.stringify(after)})`);
-      assert.ok(after.season.includes('Zeb:500:2:true') && !after.season.some(x => /^ze[e]?:/i.test(x)), `one row, the new name, his (${JSON.stringify(after.season)})`);
-      void zed;
+      assert.ok(after.log === null && after.moved === null && after.old === null && after.rec.best === 3000 && after.rec.runs === 6, `the record moved when Blitz opened (${JSON.stringify(after)})`);
+      assert.ok(after.post[zee] === null && after.post[zeb][2].y === 3000 && after.post[zeb][12].y === 500, `one write: the old name off, every posted day over (${JSON.stringify(after.post)})`);
+      assert.deepEqual(after.season.filter(r => /^ze[eb]:/i.test(r)), ['Zeb:3000:2:true'], `one row, the new name, with the season best (${JSON.stringify(after.season)})`);
+      assert.equal(after.title, '3,000', 'the title shows the moved best');
+      // renaming back (a typo undone): everything comes back under the first name, nothing lost
+      await p.evaluate(async () => (await import('/js/core/data.js')).setGuest('Zee'));
+      await p.waitForFunction(([zee]) => window.__posts.some(b => b.bb1 && b.bb1[zee] && b.bb1[zee][2]), [zee], {timeout: 4000});
+      const back = await p.evaluate(async () => (await import('/js/core/blitz-board.js')).seasonRows().map(r => `${r.name}:${r.y}:${r.played}:${r.me}`));
+      assert.deepEqual(back.filter(r => /^ze[eb]:/i.test(r)), ['Zee:3000:2:true'], `renamed back: one row under the first name (${JSON.stringify(back)})`);
       assert.deepEqual(errors, [], 'guest rename: no errors');
       await c.close();
     }
@@ -487,7 +498,7 @@ const real = e => !/ERR_FAILED|net::/.test(e); // (off-site requests are blocked
       const {c, p, errors} = await phone('mason');
       await boot(p, '#/puzzles/blitz');
       await p.waitForSelector('.v-blitz .bb-title-card', {timeout: 20000});
-      await p.waitForFunction(async () => (await import('/js/core/daily.js')).LB.off === true, null, {timeout: 15000, polling: 100});
+      await lbOff(p);
       await standIn(p, 'doc-hidden');
       const n = await p.evaluate(async () => {
         const daily = await import('/js/core/daily.js'), BB = await import('/js/core/blitz-board.js'), B = await import('/js/core/blitz.js');

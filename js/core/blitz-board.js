@@ -12,7 +12,7 @@
 import * as data from './data.js';
 import * as daily from './daily.js';
 import * as B from './blitz.js';
-import {visitWho} from './realm-active.js';
+import {visitWho, guestKeyOf} from './realm-active.js';
 
 export const F = 'bb1';
 const POST_BACK = 7, MAX_YD = 999999;
@@ -23,7 +23,7 @@ export function entryOf(v) {
   return {y: v.y, c: Number.isInteger(v.c) && v.c >= 0 ? v.c : 0, t: Number(v.t) || 0};
 }
 // Every profile on the board: key -> {key, who, days: {n: the best entry across its docs}}. (A guest who renames moves
-// their runs to the new name on their phone and clears the old one off their doc: renamed(), below.)
+// their runs to the new name on their phone and clears the old one off their doc: drain() and autoPost, below.)
 function profiles(list) {
   const m = new Map();
   list.forEach(doc => {
@@ -87,51 +87,76 @@ export function boardState() {
 // ---------------------------------------------------------------- posting
 let posting = false;
 const sent = new Map(); // profile key + day -> the yards this phone has posted for it (so nothing is ever sent twice)
-/** Posts this profile's day bests its doc doesn't have yet (the last POST_BACK days). Resolves true when it posted. */
+/** Posts this profile's day bests its doc doesn't have yet (the last POST_BACK days), and carries over a renamed guest's
+ *  old names (their posted days, clearing them off the doc in the same write). Resolves true when it posted. */
 export async function autoPost() {
   const LB = daily.LB, key = B.profileKey();
   if (posting || key === 'visitor' || !LB.merge || !LB.ready || LB.off || !LB.uid) return false;
   // (this phone's own doc, to see what it holds: from every doc, not the board as shown, which leaves out the duplicate
   // rows daily.js HIDDEN takes off; a doc not found would be written again after every snapshot)
-  const mine = (LB.all || docs()).find(p => p.id === LB.uid);
-  const posted = (mine && mine[F] && typeof mine[F][key] === 'object' && mine[F][key]) || {};
+  const mine = (LB.all || docs()).find(p => p.id === LB.uid), held = (mine && mine[F] && typeof mine[F] === 'object' && mine[F]) || {};
+  const posted = (typeof held[key] === 'object' && held[key]) || {};
   const rec = B.load(key), top = B.dayNumber(), out = {};
   Object.keys(rec.days).map(Number).filter(n => n <= top && n > top - POST_BACK).forEach(n => {
     const d = rec.days[n], e = entryOf(posted[n]), had = sent.get(key + ':' + n);
     if ((!e || d.y > e.y) && !(had != null && had >= d.y)) out[n] = {y: d.y, c: d.c, t: d.t || Date.now()};
   });
-  if (!Object.keys(out).length) return false;
-  const body = {[F]: {[key]: out}};
+  // a renamed guest's old names: every day they posted comes over (the season's too), and the old name comes off
+  const moved = readMoved(), olds = Object.keys(moved).filter(k => k !== key && endOf(moved, k) === key);
+  const clear = olds.filter(o => o in held && held[o] !== null);
+  clear.forEach(o => {
+    if (typeof held[o] !== 'object') return;
+    Object.keys(held[o]).forEach(n => {
+      const e = entryOf(held[o][n]), p = entryOf(posted[n]), q = out[n];
+      if (e && (!p || e.y > p.y) && (!q || e.y > q.y)) out[n] = e;
+    });
+  });
+  const done = () => { if (olds.length) { const m = readMoved(); olds.forEach(o => delete m[o]); writeMoved(m); } };
+  if (!Object.keys(out).length && !clear.length) { done(); return false; }
+  const bb = {};
+  if (Object.keys(out).length) bb[key] = out;
+  clear.forEach(o => { bb[o] = null; });
+  const body = {[F]: bb};
   // (a phone's first post makes its doc: the board's rules want a name and a total)
   if (!mine) Object.assign(body, {nick: (daily.postName() || '').trim().slice(0, 24), g: daily.asGuest(), total: 0});
   posting = true;
   try {
     await LB.merge(body);
     Object.keys(out).forEach(n => sent.set(key + ':' + n, out[n].y));
+    done();
     return true;
   } catch (_) { return false; } finally { posting = false; }
 }
-// A guest who renames (the Your player sheet: one guest's name for another, nothing between, so it's the same person; a
-// guest key is the name's): their record on this phone moves to the new name (core/blitz.js moveRecord), the old name's
-// runs come off their doc, and the new name posts. Any other change of who the phone is moves nothing: one person's runs
-// never go under another's name.
-let lastKey = '';
-function renamed(was, now) {
-  if (!B.moveRecord(was, now)) return;
-  const LB = daily.LB, mine = LB.uid ? (LB.all || docs()).find(p => p.id === LB.uid) : null;
-  if (LB.merge && mine && mine[F] && mine[F][was]) LB.merge({[F]: {[was]: null}}).catch(() => {});
-  autoPost();
+
+// A guest who renames (data.js logs it where it happens: one guest name for another, the same person; a guest's key is
+// their name's) has their record on this phone moved to the new name (core/blitz.js moveRecord) whenever this loads, and
+// the old name goes in MOVED ({old key: new key}) till autoPost has carried its posted days over to the new name and
+// cleared it off their doc (bb1.<old>: null) in the same write. Any other change of who the phone is moves nothing:
+// one person's runs never go under another's name.
+const MOVED = 'gg-blitz-moved';
+function readMoved() { try { const v = JSON.parse(localStorage.getItem(MOVED) || '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch (_) { return {}; } }
+function writeMoved(v) { try { if (Object.keys(v).length) localStorage.setItem(MOVED, JSON.stringify(v)); else localStorage.removeItem(MOVED); } catch (_) {} }
+// where an old name ended up (renamed again and again: followed to the last)
+function endOf(moved, k) { for (let i = 0; i < 20 && moved[k]; i++) k = moved[k]; return k; }
+function drain() {
+  let log;
+  try { log = JSON.parse(localStorage.getItem(data.RENAMES) || '[]'); localStorage.removeItem(data.RENAMES); } catch (_) { return; }
+  if (!Array.isArray(log) || !log.length) return;
+  const moved = readMoved();
+  log.forEach(r => {
+    if (!Array.isArray(r) || typeof r[0] !== 'string' || typeof r[1] !== 'string') return;
+    const a = guestKeyOf(r[0]), b = guestKeyOf(r[1]);
+    if (a === b) return;
+    B.moveRecord(a, b);
+    moved[a] = b; delete moved[b];
+    // (both names post afresh: what this page has sent under either no longer says what their doc holds)
+    [...sent.keys()].forEach(k => { if (k.startsWith(a + ':') || k.startsWith(b + ':')) sent.delete(k); });
+  });
+  writeMoved(moved);
 }
 try {
-  lastKey = B.profileKey();
-  data.subscribe(type => {
-    if (type !== 'me') return;
-    const was = lastKey, now = B.profileKey();
-    lastKey = now;
-    if (was !== now && was.startsWith('g_') && now.startsWith('g_')) renamed(was, now);
-  });
-} catch (_) {}
-try {
+  drain();
+  data.subscribe(type => { if (type === 'me') { drain(); autoPost(); } });
   daily.subscribe(type => { if (type === 'lb') autoPost(); });
   addEventListener('online', () => autoPost());
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') autoPost(); });
