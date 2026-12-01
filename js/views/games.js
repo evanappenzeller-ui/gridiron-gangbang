@@ -45,8 +45,9 @@ export const GAMES = [
   {id: 'kick', name: 'Kick It', title: 'Kick It', art: 'img/games/kick-cover-v3.webp', book: 'img/games/kick-book.webp', disc: 'img/games/kick-disc.webp', badge: 'img/kick.webp', cd: 'New kicks in'},
   {id: 'return', name: 'Return Man', title: 'Return Man', art: 'img/games/return-man-cover.webp', book: 'img/games/return-book.webp', disc: 'img/games/return-disc.webp', badge: 'img/return.webp', cd: 'Next kickoff in'},
   // (Blitz Breakout, Dec 1 2026, Evan: "Start designing a Jetpack joyride like game called blitz breakout": views/blitz.js,
-  // the side-on flight game; BETA while it's being designed, no board yet)
-  {id: 'blitz', name: 'Blitz Breakout', title: 'Blitz Breakout', art: 'img/games/blitz-cover-v1.webp', book: 'img/games/blitz-book-v1.webp', disc: 'img/games/blitz-disc-v1.webp', beta: true},
+  // the side-on flight game; BETA while it's being designed, no board yet. Its cover, printed back and disc are Evan's art
+  // (Dec 1 2026, cut from his picture of the case by tools/blitz/case_crop.py); the booklet is our own (tools/blitz/case-art.cjs))
+  {id: 'blitz', name: 'Blitz Breakout', title: 'Blitz Breakout', art: 'img/games/blitz-cover-v2.webp', back: 'img/games/blitz-back-v1.webp', book: 'img/games/blitz-book-v2.webp', disc: 'img/games/blitz-disc-v2.webp', beta: true},
   {id: 'keep', name: 'Keepfall', title: 'Keepfall', art: 'img/games/keepfall-cover-v2.webp', book: 'img/games/keepfall-book-v2.webp', disc: 'img/games/keepfall-disc-v2.webp'},
   // (the Media Room, Nov 24 2026, Evan: "Create a new disc on the Home Screen for the media room": every video in the app,
   // the press conferences and the Happy Meals, in views/media.js; it replaced League › Media. Last on the shelf, so a swipe
@@ -411,12 +412,12 @@ function dynastyBackHTML(g, up = false) {
   </div>`;
 }
 /** The Media Room's printed back: the booklet's lineup (its own art, tools/media/case-art.cjs) under the band. Blitz
- *  Breakout's the same way (tools/blitz/case-art.cjs). */
+ *  Breakout's is its own back cover (g.back: Evan's art). */
 const BOOK_ALT = {media: "Tonight's lineup on the Media Room: press conferences, the Happy Meal Challenge, continue watching and the draft order",
-  blitz: 'Blitz Breakout: break through the wall, fly the Cooler Jets, dodge the chains, the first-down line and the defenders, grab a ride'};
+  blitz: 'Run. Dodge. Blitz. Breakout! A jetpack runner flies over the stadium past three scenes of the game: the field, the city and the canyon'};
 function mediaBackHTML(g, up = false) {
   return `<div class="gm-face gm-back gm-keep-back gm-dy-back${up ? ' gm-z-back' : ''}">${bandHTML('', g)}
-    <span class="gm-keep-print gm-dy-print"><img src="${g.book}" alt="${esc(BOOK_ALT[g.id] || '')}" decoding="async" draggable="false"></span>${up ? GLOSS : ''}
+    <span class="gm-keep-print gm-dy-print"><img src="${g.back || g.book}" alt="${esc(BOOK_ALT[g.id] || '')}" decoding="async" draggable="false"></span>${up ? GLOSS : ''}
   </div>`;
 }
 /** Keepfall has a printed back in every play state, never a league scoreboard (Gridiron Dynasty its own). */

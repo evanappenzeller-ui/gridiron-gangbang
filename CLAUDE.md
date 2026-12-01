@@ -29,8 +29,15 @@ Downtown, The Upper Deck, then round again. The band shows at least 240 units ac
 the rest painted with the scenery); sized by layout, so the app's portrait lock on a turned phone draws it right.
 Pause: the button, Escape, hiding the page or the app. Haptics only for touch. Each profile's best, banked coins and runs
 stay on the phone (`gg-blitz:<profile key>:v1`, `core/blitz.js` `load`/`bank`; nothing posted; the coins are for a later
-shop). Case art: `tools/blitz/case-art.cjs` draws `img/games/blitz-{cover,book,disc}-v1.webp` with the game's own art (a
-changed design gets a new version). Not yet: a scoreboard, sound, a shop. Verify `node tools/blitz/check-blitz.cjs`
+shop). The case (same day, Evan sent a picture of a Blitz Breakout case, cover, back, disc and a pamphlet: "Game case. Do
+not import that pamphlet. Create your own"): `tools/blitz/case_crop.py` cuts his cover, back cover and disc out of the
+picture (kept as `tools/blitz/src/case-source.png`), un-warping the photo's lean: `blitz-cover-v2.webp` (808 x 1040; the
+shelf shows its middle, the whole title), `blitz-back-v1.webp` (the printed back, `g.back`: fitted to the slot's width,
+808 x 1202, the room above and below a gradient from its own edges, more below since up close keeps the top) and
+`blitz-disc-v2.webp` (round, the hole clear). The booklet in the lid is our own, never the pamphlet (no Magnet, Shield,
+2x Coins, game modes or endzone: none of them are in the game): `tools/blitz/case-art.cjs` draws `blitz-book-v2.webp`
+with the game's own art (chosen from three designs by three judges). The first design's v1 pictures stay for old caches.
+Not yet: a scoreboard, sound, a shop. Verify `node tools/blitz/check-blitz.cjs`
 (optional `--shots=<dir>`: the case for four profiles, the title, the charge and the wall, fly/fall/land poses, Space,
 coins, all five sceneries, each ride's move and wreck, the first-down line, a defender's warning and dive, the tackle and
 card, the record per profile, pause on Escape and on hiding, Leave; 320 x 568, a turned phone and a desktop window), the

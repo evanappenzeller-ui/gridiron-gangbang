@@ -1,6 +1,7 @@
 // Blitz Breakout (views/blitz.js, core/blitz.js, views/blitz-art.js; Dec 1 2026). In a real browser, Firebase off,
 // nothing off-site:
 //   its case is on the Home shelf (BETA) for a member, an app user, a guest and an unselected phone, and opens the game;
+//   up close it has Evan's cover, back cover and disc (cut from his picture) and our own booklet, every picture loaded;
 //   the title waits (no run, the tab bar hidden); Break out charges him through the wall (bricks fly) into the run;
 //   holding fires the Cooler Jets (he rises, the fly pose), letting go drops him (fall), and he lands (the land pose);
 //   coins count; every scenery draws; each crate's ride (cart hops, blimp floats, sled is faster) takes one hit and he
@@ -64,8 +65,35 @@ const real = e => !/ERR_FAILED|net::/.test(e); // (off-site requests are blocked
       const label = await p.$eval('.gm-slot:not([data-gm-clone])[data-gm-slot="blitz"] .gm-case', el => el.getAttribute('aria-label'));
       assert.match(label, /Blitz Breakout \(beta\)\. Open the case to play/, `${me}: its label (${label})`);
       const src = await p.$eval('.gm-slot:not([data-gm-clone])[data-gm-slot="blitz"] .gm-img', el => el.getAttribute('src'));
-      assert.equal(src, 'img/games/blitz-cover-v1.webp');
+      assert.equal(src, 'img/games/blitz-cover-v2.webp');
       assert.deepEqual(errors, [], `${me}: no errors`);
+      await c.close();
+    }
+
+    // ---- the case up close: Evan's cover, his back cover, his disc, and our own booklet, every picture loaded
+    for (const me of ['evan', 'mason']) {
+      const {c, p, errors} = await phone(me);
+      await c.addInitScript(() => sessionStorage.setItem('gg-shelf', 'blitz'));
+      await boot(p, '#/puzzles');
+      await p.waitForSelector('.gm-slot.is-cur[data-gm-slot="blitz"] .gm-case', {timeout: 20000});
+      await p.waitForTimeout(800);
+      await shot(p, `00-${me}-shelf`);
+      await p.click('.gm-slot.is-cur .gm-case');
+      await p.waitForSelector('.gm-z-bk img', {state: 'attached', timeout: 8000});
+      await p.waitForTimeout(1600);
+      const pics = async () => p.evaluate(() => [...document.querySelectorAll('.gm-z-stage img')].map(i => ({src: i.getAttribute('src'), ok: i.complete && i.naturalWidth > 0})));
+      await p.waitForFunction(() => [...document.querySelectorAll('.gm-z-stage img')].every(i => i.complete && i.naturalWidth > 0), null, {timeout: 8000}).catch(() => {});
+      const open = await pics();
+      for (const want of ['img/games/blitz-cover-v2.webp', 'img/games/blitz-book-v2.webp', 'img/games/blitz-disc-v2.webp', 'img/games/blitz-back-v1.webp']) {
+        const hit = open.find(x => x.src === want);
+        assert.ok(hit && hit.ok, `${me}: ${want} is on the case and loads (${JSON.stringify(open)})`);
+      }
+      assert.ok(!open.some(x => /blitz-(cover|book|disc)-v1/.test(x.src)), `${me}: no first-design pictures left on the case`);
+      await shot(p, `00-${me}-open`);
+      await p.click('[data-gm-zturn]');
+      await p.waitForTimeout(1400);
+      await shot(p, `00-${me}-back`);
+      assert.deepEqual(errors, [], `${me}: no errors with the case open`);
       await c.close();
     }
 
