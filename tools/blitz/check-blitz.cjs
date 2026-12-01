@@ -3,12 +3,13 @@
 //   its case is on the Home shelf (BETA) for a member, an app user, a guest and an unselected phone, and opens the game;
 //   up close it has Evan's cover, back cover and disc (cut from his picture) and our own booklet, every picture loaded;
 //   the title waits (no run, the tab bar hidden); Break out charges him through the wall (bricks fly) into the run;
-//   holding fires the Cooler Jets (he rises, the fly pose), letting go drops him (fall), and he lands (the land pose);
+//   holding fires the jetpack (he rises, flame and smoke), letting go drops him (fall), and he lands (the land pose);
 //   coins count; every place (Evan's panoramas) draws in order and is announced; each crate's ride (the buggy hops, the eagle
 //   climbs while held, the truck is faster and hops) takes one hit and he
 //   flies on; a defender's warning follows him, then he dives in and tackles; the first-down line warns, then fires;
 //   a tackle ends the run with the card (yards, coins, NEW BEST) and banks the best and coins for that profile only;
-//   Escape and hiding the page pause; Run it back starts over; the layout holds at 320 x 568 and in landscape; no errors.
+//   Escape and hiding the page pause; a refresh keeps a paused run; no stuck keys or fingers; lasers always fit;
+//   Run it back starts over; the layout holds at 320 x 568 and in landscape; no errors.
 // Usage: node tools/blitz/check-blitz.cjs [--shots=<directory>]
 const fs = require('node:fs'), path = require('node:path'), http = require('node:http'), assert = require('node:assert/strict');
 const root = path.resolve(__dirname, '../..');
@@ -122,8 +123,8 @@ const real = e => !/ERR_FAILED|net::/.test(e); // (off-site requests are blocked
     await p.mouse.move(200, 600);
     const y0 = await st(p, s => s.run.p.y);
     await p.mouse.down(); await p.waitForTimeout(450);
-    const fly = await st(p, s => ({y: s.run.p.y, thrust: s.run.p.thrust, drops: s.fx.filter(f => f.k === 'drop').length}));
-    assert.ok(fly.y < y0 - 40 && fly.thrust && fly.drops > 3, `holding fires the jets and he rises (${JSON.stringify(fly)}, from ${y0})`);
+    const fly = await st(p, s => ({y: s.run.p.y, thrust: s.run.p.thrust, exhaust: s.fx.filter(f => f.k === 'flame' || f.k === 'smoke').length, drops: s.fx.filter(f => f.k === 'drop').length}));
+    assert.ok(fly.y < y0 - 40 && fly.thrust && fly.exhaust > 3 && !fly.drops, `holding fires the jetpack and he rises (${JSON.stringify(fly)}, from ${y0})`);
     await shot(p, '04-fly');
     await p.evaluate(() => { window.__bbHit = true; }); await p.waitForTimeout(60); await shot(p, '04-fly-hit'); await p.evaluate(() => { window.__bbHit = false; });
     await p.mouse.up(); await p.waitForTimeout(120);
@@ -234,9 +235,45 @@ const real = e => !/ERR_FAILED|net::/.test(e); // (off-site requests are blocked
     await shot(p, '16-paused');
     const t0 = await st(p, s => s.run.t); await p.waitForTimeout(400);
     assert.equal(await st(p, s => s.run.t), t0, 'nothing moves while paused');
+    // a refresh while paused (another tab's profile change, or the league file coming in) keeps the run (the view's update)
+    const x0 = await st(p, s => s.run.x);
+    await p.evaluate(() => window.dispatchEvent(new StorageEvent('storage', {key: 'gg-me', newValue: localStorage.getItem('gg-me')})));
+    await p.waitForTimeout(400);
+    const kept = await st(p, (s, x0) => ({mode: s.mode, same: !!s.run && Math.abs(s.run.x - x0) < 1, card: !!s.el.querySelector('.bb-pause-card')}), x0);
+    assert.ok(kept.mode === 'paused' && kept.same && kept.card, `a refresh keeps the paused run (${JSON.stringify(kept)})`);
     await p.click('[data-bb-resume]');
     await p.waitForTimeout(200);
     assert.equal(await st(p, s => s.mode), 'play');
+    // a fly key held through a pause and let go while paused doesn't stick after Resume
+    await p.keyboard.down('Space'); await p.waitForTimeout(120);
+    await p.keyboard.press('Escape');
+    await p.keyboard.up('Space');
+    await p.click('[data-bb-resume]'); await p.waitForTimeout(300);
+    const unstuck = await st(p, s => ({mode: s.mode, keys: [...s.keys], thrust: s.run.p.thrust}));
+    assert.ok(unstuck.mode === 'play' && !unstuck.keys.length && !unstuck.thrust, `no stuck jets after a pause (${JSON.stringify(unstuck)})`);
+    // two fingers: lifting the second leaves the first one flying
+    const fingers = await p.evaluate(() => {
+      const st = document.querySelector('[data-bb-stage]'), ev = (type, id) => st.dispatchEvent(new PointerEvent(type, {pointerId: id, bubbles: true, cancelable: true, pointerType: 'touch', isPrimary: id === 1}));
+      const S = window.__bbS();
+      ev('pointerdown', 1); ev('pointerdown', 2); ev('pointerup', 2);
+      const mid = S.held; ev('pointerup', 1);
+      return {mid, after: S.held};
+    });
+    assert.ok(fingers.mid === true && fingers.after === false, `a second finger lifting doesn't cut the jets (${JSON.stringify(fingers)})`);
+    // the first-down line's rows always fit (a three-row pick could once loop for ever), and a defender's number reads right
+    const lines = await p.evaluate(async () => {
+      const B = await import('/js/core/blitz.js'); let three = 0, bad = 0;
+      for (let seed = 1; seed <= 400; seed++) {
+        const r = B.newRun(seed, 240); r.phase = 'run'; r.dist = r.x = 40000;
+        for (let k = 0; k < 40 && !r.ents.some(e => e.k === 'laser'); k++) { r.defT = 0; r.laserUntil = 0; r.ents = []; r.tick = 1; B.step(r, 1 / 60, false); }
+        const ys = r.ents.filter(e => e.k === 'laser').map(e => e.y).sort((a, b) => a - b);
+        if (ys.length === 3) three++;
+        if (ys.some((y, i) => (i && y - ys[i - 1] < 90) || y < B.CEIL + 34 || y > B.FLOOR - 14)) bad++;
+      }
+      const A = await import('/js/views/blitz-art.js');
+      return {three, bad, flip: !!A.DEF_KIT.flipNum};
+    });
+    assert.ok(lines.three > 20 && !lines.bad && lines.flip, `first-down lines always fit; defenders' numbers turned back round (${JSON.stringify(lines)})`);
     await p.evaluate(() => { Object.defineProperty(document, 'hidden', {value: true, configurable: true}); document.dispatchEvent(new Event('visibilitychange')); });
     assert.equal(await st(p, s => s.mode), 'paused', 'hiding the app pauses');
     await p.evaluate(() => { delete document.hidden; });

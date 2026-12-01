@@ -1,16 +1,17 @@
-// Blitz Breakout's art (views/blitz.js draws with it; tools/blitz/case-art.cjs draws the case from it too). Everything is
-// drawn in world units on a 2D canvas (core/blitz.js: y down, the band 0..400, the floor at FLOOR), nothing loaded.
+// Blitz Breakout's drawn art (views/blitz.js draws with it; tools/blitz/booklet.cjs draws the booklet's hazards with it).
+// Everything is drawn in world units on a 2D canvas (core/blitz.js: y down, the band 0..400, the floor at FLOOR).
 //   The runner: a jointed rig (thighs, shins, arms, torso, helmet) posed by poseOf for each move: run (a stride that
 //   keeps his lower foot on the ground, so he bobs), fly (the jetpack firing, legs kicking behind), fall (arms up,
 //   legs reaching), land (a crouch that springs back), charge (shoulder down into the wall), stance (three-point, on the
 //   title), tumble (tackled, spinning), and the poses on each vehicle. Since Dec 1 2026 Evan's sprites draw him
 //   (views/blitz-sprites.js) and this rig, in his colours, stands in while they load.
-//   Defenders: the same rig in red, laid out flat in a diving tackle, arms first.
+//   Defenders: the same rig in purple and white (DEF_KIT), laid out flat in a diving tackle, arms first.
 //   Hazards: the chain gang's chains between two down markers, crackling; the first-down line's warning and beam.
 //   Pickups: coins (spinning), the gear crate (a vehicle inside).
-//   Vehicles: the injury cart, the blimp, the rocket sled.
+//   Vehicles: the injury cart, the blimp, the rocket sled: since Dec 1 2026 only the stand-ins for Evan's Buggy, Eagle and
+//   Truck while their sprites load (views/blitz.js FALLBACK_RIDE).
 //   ZONES: five drawn sceneries, each painted in layers that move at their own pace past the band. Since Dec 1 2026 the
-//   run's scenery is Evan's panoramas (views/blitz-scenes.js); these stand in while a picture loads, and draw the case.
+//   run's scenery is Evan's panoramas (views/blitz-scenes.js); these stand in while a picture loads.
 import {H, CEIL, FLOOR} from '../core/blitz.js';
 
 // (the hero's colours follow Evan's sprites since Dec 1 2026: red #7, white pants, red helmet; the drawn rig is the
@@ -140,7 +141,9 @@ export function drawRig(ctx, P, kit, num = '22', t = 0) {
   ctx.fillStyle = K.jersey2; ctx.fillRect(-4.6, -3.2, 9.8, 1.4);
   ctx.fillStyle = K.jersey; ctx.beginPath(); ctx.ellipse(0.6, -TORSO + 0.3, 6.6, 3.6, 0, 0, TAU); ctx.fill();
   ctx.fillStyle = K.trim; ctx.font = '800 6px "Barlow Condensed", "Arial Narrow", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText(num, 0.6, -6.6);
+  // (a kit drawn mirrored, the diving defenders', turns its number back round so it reads the right way)
+  if (K.flipNum) { ctx.save(); ctx.translate(0.6, -6.6); ctx.scale(-1, 1); ctx.fillText(num, 0, 0); ctx.restore(); }
+  else ctx.fillText(num, 0.6, -6.6);
   ctx.restore();
   leg(P.legs[1], false);
   // helmet
@@ -176,7 +179,8 @@ function coolers(ctx, firing, t) {
 }
 // the defenders: purple and white since the hero turned red (Dec 1 2026), so a tackler never looks like him
 export const DEF_KIT = {jersey: '#F4F4F6', jersey2: '#C9CBD3', trim: '#5B2A86', pants: '#5B2A86', pants2: '#3E1C5E', helmet: '#5B2A86',
-  helmet2: '#3E1C5E', stripe: '#F4F4F6', skin: '#8D5A3B', skin2: '#6E4329', sock: '#5B2A86', cleat: '#111', mask: '#D9DDE3', jets: false};
+  helmet2: '#3E1C5E', stripe: '#F4F4F6', skin: '#8D5A3B', skin2: '#6E4329', sock: '#5B2A86', cleat: '#111', mask: '#D9DDE3', jets: false,
+  flipNum: true}; // (always drawn flipped, diving left: drawDefender and the booklet's tackler)
 
 /** The runner in a pose at (x, y) (feet) in world units. rot: turned about his middle; inv: blinking (just bailed out). */
 export function drawRunner(ctx, P, x, y, t, {rot = 0, alpha = 1, num = '22', kit = COLORS} = {}) {

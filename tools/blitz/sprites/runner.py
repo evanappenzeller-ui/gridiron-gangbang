@@ -8,9 +8,15 @@ standing wearing it), JETPACK TAKEOFF (6), JETPACK FLIGHT LOOP (8), JETPACK LAND
 Writes img/blitz/sprites/runner-v1.webp (one lossless atlas) and runner-v1.json: {sheet, image, helmet, anims: {name:
 {fps, loop, frames: [{x, y, w, h, ax, ay}]}}}, x, y, w, h the frame's box in the atlas, ax, ay its anchor in that box's
 own pixels. Animations: run (8, loop), runpack (8, loop: the run wearing the jetpack), stance (takeoff 1: crouched,
-wearing it), takeoff (6), fly (8, loop), land (6), recover (4), recoverpack (4: the recovery wearing the jetpack),
-pickup (pickup 1, 3, 4), reach (the crouched player of pickup 2, an extra), pack (the jetpack alone from pickup 2,
-its glow taken off). Frames keep the sheet's pixel size, trimmed to their content, 3 px of air round each.
+wearing it), takeoff (6), fly (8, loop), land (6, as drawn: its last frame has no pack), landpack (6: the landing with
+the pack on its last frame too; frames 1-5 are land's own boxes), recover (4), recoverpack (4: the recovery wearing
+the jetpack), pickup (pickup 1, 3, 4), reach (the crouched player of pickup 2, an extra). The hero always wears the
+pack, so the game plays runpack, landpack and recoverpack (land 5 -> landpack 6 -> recoverpack 1 keeps it on).
+Frames keep the sheet's pixel size, trimmed to their content, 3 px of air round each.
+Not made: pack (the jetpack lying on its own in pickup 2). Its golden glow is opaque right up to the pack and baked
+into every edge pixel (no outline of its own between them, glow wedges in the gaps between the tanks), so it can't be
+taken off cleanly, only repainted; the task said to skip it then. (A rim-darkened attempt left a pale ring, cream
+pixels and yellow wedges.)
 
 How the frames were found (numpy and Pillow only):
   1. Haze: alpha 1-4 (a cloud round every sprite, mostly pure red, that viewers show as a red fringe) goes to 0.
@@ -34,19 +40,20 @@ animations. Vertically: on the ground (run, stance, takeoff 1-2, land 2-6, recov
 ground line; in the air the bottom of the body (the white of the lowest shoe and its outline). The fly loop is
 smoothed: its anchor sits a fixed distance below the body's centre (the loop's mean bottom), so the loop never jumps;
 the air frames of takeoff (3-6) and land 1 ease from their own bottom (next to the ground) to that distance (next to
-the loop), so lift-off, the switch into the loop and the switch out of it stay smooth. runpack and recoverpack keep
-the anchors of run and recover.
-runpack / recoverpack: the worn jetpack is cut out of pickup 4 (standing, wearing it, no flame) along WORN, an outline
-traced by eye, less the jersey showing past its front. For each frame it is carried from pickup 4's torso onto that
-frame's (helmet centre, and the spine from the jersey's top to the helmet: turned with the lean) and drawn over his
-back, with his bare arms, gloves and white pants drawn back over it, as the sheet's own pack frames layer it. No flame.
-NUDGE takes a hand correction per frame (none needed).
-pack: the solid body of the glowing jetpack (alpha >= 232), its gold rim turned to the pack's grey and a dark outline.
+the loop), so lift-off, the switch into the loop and the switch out of it stay smooth. runpack, landpack 6 and
+recoverpack keep the anchors of run, land 6 and recover.
+runpack / landpack 6 / recoverpack: the worn jetpack is cut out of pickup 4 (standing, wearing it, no flame) along
+WORN, an outline traced by eye, less the jersey showing past its front. For each frame it is carried from pickup 4's
+torso onto that frame's (helmet centre, and the spine from the jersey's top to the helmet: turned with the lean) and
+drawn over his back, with his bare arms, gloves and white pants drawn back over it, as the sheet's own pack frames
+layer it. No flame. Land 6 kneels as recover 1 does (the sheet draws it without the pack), so it is dressed the same
+way. NUDGE takes a hand correction per frame (none needed).
 helmet: the median width (source px) of the red helmet shell, facemask and outline excluded, over all 36 player
 frames (side views): 30.
 Previews (--previews=<dir>): per animation a strip on its anchors (crosshair) over a checkerboard, mid grey and
-sunset orange, an onion skin (every frame at 25% on its anchor), and the run, runpack, recoverpack and fly loops at
-the game's size (70, 90 and 110 px tall). A changed atlas gets a new version number.
+sunset orange, an onion skin (every frame at 25% on its anchor), the run, runpack, landpack, recoverpack and fly at the
+game's size (70, 90 and 110 px tall), and the landing as the game plays it (land 4-5, landpack 6, recoverpack 1-4:
+landing-game.png, landing-strip.png, landing-onion.png). A changed atlas gets a new version number.
 Usage: python3 tools/blitz/sprites/runner.py [--previews=<dir>]
 """
 import json
@@ -527,53 +534,10 @@ def trim(px):
 
 
 # ---------------------------------------------------------------- the jetpack
-def fill_holes(m):
-    """Fill the holes of a mask: whatever the outside can't reach."""
-    H, W = m.shape
-    pad = np.zeros((H + 2, W + 2), bool)
-    pad[1:-1, 1:-1] = m
-    lab, n = label(~pad)
-    outside = lab == lab[0, 0]
-    return ~outside[1:-1, 1:-1]
-
-
 def soft_mask(m):
     """A hard mask with a one-pixel anti-aliased edge (3x3 average)."""
     f = m.astype(float)
     return boxsum(f, 1) / 9.0
-
-
-def pack_item(px, log):
-    """The jetpack lying on its own (pickup 2) without its golden glow: its solid body (alpha >= 232, holes filled),
-    a soft one-pixel edge, and the glowing gold rim round it darkened to an outline like the worn pack's."""
-    a = px[..., 3].astype(int)
-    lab, n = label(a >= 232)
-    area = np.bincount(lab.ravel(), minlength=n + 1); area[0] = 0
-    body = fill_holes(lab == area.argmax())
-    body = erode(dilate(body, 1), 1)
-    rgb = px[..., :3].astype(float)
-    r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
-    glow = (r > 120) & (g > 70) & (r - b > 50)                           # gold / yellow light
-    # how deep inside the body each pixel is (0 at the edge)
-    depth = np.zeros(body.shape, int)
-    cur = body.copy()
-    for i in range(1, 9):
-        cur = erode(cur, 1)
-        depth[cur] = i
-    out = rgb.copy()
-    dark = np.array([34, 30, 28], float)
-    lum = rgb.mean(2, keepdims=True)
-    metal = np.clip(lum * .62, 30, 150) * np.array([1.0, .98, .97])      # the pack's own grey for lit gold
-    t = np.clip((depth - 1) / 6.0, 0, 1)[..., None]                       # 0 at the rim .. 1 seven px in
-    lit = (glow & (depth <= 6))[..., None]
-    out = np.where(lit, metal * (1 - t) + rgb * t, out)
-    out[body & (depth == 0)] = dark
-    alpha = np.where(body, soft_mask(body) * 255, 0)
-    alpha = np.where(body, np.maximum(alpha, 160), 0)
-    res = np.dstack([np.clip(out, 0, 255), alpha]).astype(np.uint8)
-    res, _, _ = trim(res)
-    log.append('pack: body %d px, rim darkened' % body.sum())
-    return res
 
 
 # The worn jetpack's outline in pickup 4 (standing, wearing it, no flame), traced by eye in that figure's own crop
@@ -710,10 +674,10 @@ ANIMS = [  # name, frames (figures), fps, loop
     ('fly', ['fly%d' % i for i in range(1, 9)], 12, True),
     ('land', ['land%d' % i for i in range(1, 7)], 14, False),
     ('recover', ['recover%d' % i for i in range(1, 5)], 12, False),
+    ('landpack', ['land%d' % i for i in range(1, 6)] + ['landpack6'], 14, False),
     ('recoverpack', ['recoverpack%d' % i for i in range(1, 5)], 12, False),
     ('pickup', ['pickup1', 'pickup3', 'pickup4'], 6, False),
     ('reach', ['reach'], 1, False),
-    ('pack', ['pack'], 1, False),
 ]
 
 
@@ -812,17 +776,14 @@ def build(log):
         px, (x0, y0) = crop(rgb, A, figlab, k)
         ground = int(ground_at[y0 + px.shape[0] // 2, x0 + px.shape[1] // 2]) - y0     # its section's, in the crop
         figs[name] = {'px': px, 'x0': x0, 'y0': y0, 'ground': ground}
+    figs.pop('pack')        # the glowing jetpack on its own: its glow can't be taken off cleanly (see the header)
     # measures
     for name, f in figs.items():
-        if name == 'pack':
-            continue
         f['cx'], f['cy'], f['sb'] = measure(f['px'])
-    offset = int(round(np.median([f['ground'] - f['sb'] for n, f in figs.items() if n != 'pack' and n not in AIRBORNE
+    offset = int(round(np.median([f['ground'] - f['sb'] for n, f in figs.items() if n not in AIRBORNE
                                   and f['ground'] - f['sb'] <= 3])))
     log.append('soles: the outline under the white of a shoe is %d px' % offset)
     for name, f in figs.items():
-        if name == 'pack':
-            continue
         f['ax'] = f['cx']
         f['ay'] = ((f['sb'] + offset) if name in AIRBORNE else f['ground']) + 1     # the soles' bottom edge
     # the flight loop: the anchor a fixed distance below the body's centre (the loop's mean)
@@ -835,22 +796,19 @@ def build(log):
     for n, w in AIR_BLEND.items():
         f = figs[n]
         f['ay'] = (1 - w) * f['ay'] + w * (f['cy'] + drop)
-    widths = [helmet_width(f['px']) for n, f in figs.items() if n != 'pack']
+    widths = [helmet_width(f['px']) for f in figs.values()]
     widths = [w for w in widths if w]
     helmet = int(np.median(widths))
     log.append('helmet: median %d px over %d frames (%d-%d)' % (helmet, len(widths), min(widths), max(widths)))
-    # wearing the pack: the run cycle and the recovery
+    # wearing the pack: the run cycle, the landing's last frame (kneeling, no pack on the sheet) and the recovery
     pack, ref = worn_pack(figs['pickup4']['px'])
-    for src, dst in [('run', 'runpack'), ('recover', 'recoverpack')]:
-        n = 9 if src == 'run' else 5
-        for i in range(1, n):
-            f = figs['%s%d' % (src, i)]
-            px, (ox, oy) = wear(f['px'], pack, ref, NUDGE.get('%s%d' % (dst, i), (0, 0, 0)))
-            figs['%s%d' % (dst, i)] = dict(f, px=px, ax=f['ax'] + ox, ay=f['ay'] + oy)
-    log.append('worn pack: %d px from pickup 4, carried onto run 1-8 and recover 1-4' % (pack[..., 3] > 0).sum())
-    # the pack on its own
-    item = pack_item(figs['pack']['px'], log)
-    figs['pack'].update(px=item, ax=item.shape[1] / 2, ay=item.shape[0])          # lying on the ground
+    dress = [('run%d' % i, 'runpack%d' % i) for i in range(1, 9)] + [('land6', 'landpack6')]
+    dress += [('recover%d' % i, 'recoverpack%d' % i) for i in range(1, 5)]
+    for src, dst in dress:
+        f = figs[src]
+        px, (ox, oy) = wear(f['px'], pack, ref, NUDGE.get(dst, (0, 0, 0)))
+        figs[dst] = dict(f, px=px, ax=f['ax'] + ox, ay=f['ay'] + oy)
+    log.append('worn pack: %d px from pickup 4, carried onto run 1-8, land 6 and recover 1-4' % (pack[..., 3] > 0).sum())
     return figs, helmet
 
 
@@ -899,9 +857,13 @@ def main(args):
         previews.mkdir(parents=True, exist_ok=True)
         for anim, (names, fps, loop) in anims.items():
             preview(anim, [frames[n] for n in names], previews)
-        for anim in ('run', 'runpack', 'recoverpack', 'fly'):
+        for anim in ('run', 'runpack', 'landpack', 'recoverpack', 'fly'):
             if anim in anims:
                 game_size(anim, [frames[n] for n in anims[anim][0]], previews)
+        # the landing as the game plays it: the pack stays on from the flight into the run
+        seq = [frames[n] for n in ['land4', 'land5', 'landpack6'] + ['recoverpack%d' % i for i in range(1, 5)]]
+        preview('landing', seq, previews)
+        game_size('landing', seq, previews)
     print('\n'.join(log))
 
 

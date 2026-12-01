@@ -90,15 +90,18 @@ function exhaust(s, dt) {
   const px = run.x + B.playerX(run.vw);
   while (s.exT > 0.012) {
     s.exT -= 0.012;
-    const flame = Math.random() < 0.4;
-    s.fx.push({k: flame ? 'flame' : 'drop', x: px - 9 * B.SIZE + rnd(-2, 2), y: p.y - 13 * B.SIZE + rnd(0, 3), vx: -run.speed * 0.15 + rnd(-40, 20), vy: rnd(220, 380), life: flame ? rnd(0.12, 0.22) : rnd(0.3, 0.55), max: 0.55, r0: flame ? rnd(2, 3.4) : rnd(1, 1.9)});
+    // the jetpack's exhaust: sparks of flame and puffs of smoke under him (his sprite carries its own flame)
+    const flame = Math.random() < 0.55;
+    s.fx.push(flame
+      ? {k: 'flame', x: px - 9 * B.SIZE + rnd(-2, 2), y: p.y - 13 * B.SIZE + rnd(0, 3), vx: -run.speed * 0.15 + rnd(-40, 20), vy: rnd(220, 380), life: rnd(0.12, 0.22), max: 0.22, r0: rnd(2, 3.4)}
+      : {k: 'smoke', x: px - 9 * B.SIZE + rnd(-3, 3), y: p.y - 6 * B.SIZE + rnd(0, 4), vx: -run.speed * 0.35 + rnd(-30, 10), vy: rnd(60, 140), life: rnd(0.35, 0.6), max: 0.6, r0: rnd(2.5, 4.5), c: '215,215,222'});
   }
 }
 function stepFx(s, dt) {
   for (const f of s.fx) {
     f.life -= dt;
     f.x += f.vx * dt; f.y += f.vy * dt;
-    if (f.k === 'brick' || f.k === 'debris' || f.k === 'drop') { f.vy += 1100 * dt; if (f.y > B.FLOOR - 1) { f.y = B.FLOOR - 1; f.vy *= -0.35; f.vx *= 0.7; } }
+    if (f.k === 'brick' || f.k === 'debris') { f.vy += 1100 * dt; if (f.y > B.FLOOR - 1) { f.y = B.FLOOR - 1; f.vy *= -0.35; f.vx *= 0.7; } }
     if (f.k === 'smoke') { f.vx *= 1 - dt * 1.5; f.vy -= 30 * dt; }
     if (f.r != null) f.r += (f.vr || 0) * dt;
   }
@@ -111,7 +114,6 @@ function drawFx(ctx, s) {
     if (f.k === 'brick' || f.k === 'debris') { ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.r); ctx.fillStyle = f.c; ctx.fillRect(-f.w / 2, -f.h / 2, f.w, f.h); ctx.restore(); }
     else if (f.k === 'smoke') { const k = 1 - f.life / f.max; ctx.globalAlpha = a * 0.5; ctx.fillStyle = `rgb(${f.c})`; ctx.beginPath(); ctx.arc(f.x, f.y, f.r0 * (1 + k * 1.6), 0, Math.PI * 2); ctx.fill(); }
     else if (f.k === 'flame') { ctx.fillStyle = f.life > 0.12 ? '#FFE27A' : '#FF8A1E'; ctx.beginPath(); ctx.arc(f.x, f.y, f.r0, 0, Math.PI * 2); ctx.fill(); }
-    else if (f.k === 'drop') { ctx.fillStyle = A.COLORS.drink; ctx.beginPath(); ctx.ellipse(f.x, f.y, f.r0, f.r0 * 1.6, 0, 0, Math.PI * 2); ctx.fill(); }
     else if (f.k === 'spark') { ctx.fillStyle = f.c || '#FFE27A'; ctx.fillRect(f.x - 1, f.y - 1, 2, 2); }
     else if (f.k === 'dust') { ctx.globalAlpha = a * 0.6; ctx.fillStyle = f.c || '#d9d2c6'; ctx.beginPath(); ctx.arc(f.x, f.y, f.r0 * (1.6 - a * 0.6), 0, Math.PI * 2); ctx.fill(); }
     else if (f.k === 'ring') { const k = 1 - f.life / f.max; ctx.strokeStyle = f.c; ctx.lineWidth = 2 * (1 - k); ctx.beginPath(); ctx.arc(f.x, f.y, 6 + k * 40, 0, Math.PI * 2); ctx.stroke(); }
@@ -155,6 +157,10 @@ function hint(s, on) { const h = s.el.querySelector('[data-bb-hint]'); if (h) h.
 
 // ============================================================================ Modes
 function setMode(s, m) {
+  if (m !== 'play') {
+    // a fly key still down (or a finger) when play stops: never thrust after Resume, never press the card's buttons
+    s.keys.forEach(k => s.swallow.add(k)); s.keys.clear(); s.ptrs.clear(); s.held = false;
+  }
   s.mode = m;
   s.root.dataset.mode = m;
   const card = s.el.querySelector('[data-bb-card]');
@@ -168,7 +174,7 @@ function setMode(s, m) {
 }
 function start(s) {
   s.run = B.newRun(undefined, s.vw);
-  s.fx = []; s.wallGone = false; s.zoneShown = 0; s.tackler = false; s.result = null; s.held = false; s.keys.clear();
+  s.fx = []; s.wallGone = false; s.zoneShown = 0; s.tackler = false; s.result = null; s.held = false; s.keys.clear(); s.ptrs.clear();
   setMode(s, 'play');
   ui.lsSet('gg-blitz-seen', '1');
 }
@@ -317,7 +323,7 @@ function drawPlayer(s, ctx, t) {
     // flame low), the landing (its last frames), and back to the run
     let a, i;
     if (p.ground) {
-      if (p.land > 0) { const n = SP.anim('runner', 'land').length; a = 'land'; i = Math.min(n - 1, n - 3 + Math.floor((1 - p.land / 0.24) * 3)); }
+      if (p.land > 0) { a = SP.anim('runner', 'landpack').length ? 'landpack' : 'land'; const n = SP.anim('runner', a).length; i = Math.min(n - 1, n - 3 + Math.floor((1 - p.land / 0.24) * 3)); } // (landpack: the last frame keeps the jetpack on)
       else { a = pack; i = SP.frameAt('runner', pack, stride / (Math.PI * 2) * 8, {fps: 1, loop: true}); } // (8 frames a stride)
     } else if (p.thrust) {
       if (p.air < 0.24) { a = 'takeoff'; const n = SP.anim('runner', 'takeoff').length; i = Math.min(n - 1, 2 + Math.floor(p.air / 0.24 * (n - 2))); }
@@ -339,10 +345,11 @@ function bind(s) {
     if (s.mode !== 'play') return;
     if (e.target.closest('button')) return;
     e.preventDefault();
-    s.held = true; s.pid = e.pointerId;
+    s.ptrs.add(e.pointerId); s.held = true;
     try { st.setPointerCapture(e.pointerId); } catch (_) {}
   };
-  const up = e => { if (s.pid == null || e.pointerId === s.pid) { s.held = false; s.pid = null; } };
+  // (every finger counts: lifting a second one never cuts the jets while the first stays down)
+  const up = e => { s.ptrs.delete(e.pointerId); s.held = s.ptrs.size > 0; };
   st.addEventListener('pointerdown', s.onDown = down);
   st.addEventListener('pointerup', s.onUp = up);
   st.addEventListener('pointercancel', up);
@@ -353,14 +360,19 @@ function bind(s) {
     if (!s.ctx.visible) return;
     if (e.type === 'keydown' && e.code === 'Escape' && s.mode === 'play') { pause(s); e.preventDefault(); return; }
     if (!HOLD.includes(e.code)) return;
-    if (s.mode !== 'play') return;
+    if (s.mode !== 'play') {
+      // off play, a key held from the run, and any auto-repeat, is swallowed: it never presses Resume or Run it back
+      if (e.type === 'keyup') { if (s.swallow.delete(e.code)) e.preventDefault(); }
+      else if (e.repeat || s.swallow.has(e.code)) e.preventDefault();
+      return;
+    }
     if (e.target && e.target.closest && e.target.closest('button') && e.code === 'Space') e.target.blur();
     e.preventDefault();
-    if (e.type === 'keydown') s.keys.add(e.code); else s.keys.delete(e.code);
+    if (e.type === 'keydown') s.keys.add(e.code); else { s.keys.delete(e.code); s.swallow.delete(e.code); }
   };
   window.addEventListener('keydown', s.onKey);
   window.addEventListener('keyup', s.onKey);
-  s.onBlur = () => { s.held = false; s.keys.clear(); pause(s); };
+  s.onBlur = () => { s.held = false; s.keys.clear(); s.ptrs.clear(); pause(s); };
   window.addEventListener('blur', s.onBlur);
   s.onVis = () => { if (document.hidden) s.onBlur(); };
   document.addEventListener('visibilitychange', s.onVis);
@@ -395,7 +407,7 @@ export default {
 
   mount(el, ctx) {
     const root = el.querySelector('[data-bb]');
-    const s = {ctx, el: root, root, cv: root.querySelector('canvas'), run: null, fx: [], mode: 'title', held: false, keys: new Set(),
+    const s = {ctx, el: root, root, cv: root.querySelector('canvas'), run: null, fx: [], mode: 'title', held: false, keys: new Set(), ptrs: new Set(), swallow: new Set(),
       shake: 0, flash: 0, clock: 0, last: 0, zoneShown: 0, dead: false};
     s.g = s.cv.getContext('2d');
     ST.set(ctx, s);
@@ -408,6 +420,14 @@ export default {
     bind(s);
     setMode(s, 'title');
     s.raf = requestAnimationFrame(t => frame(s, t));
+  },
+
+  // (app.js refreshes a visible screen on 'data' and 'me'; without this it would rebuild the view and throw the run away)
+  update(ctx) {
+    const s = ST.get(ctx);
+    if (!s || s.dead) return;
+    if (s.mode === 'title') setMode(s, 'title'); // (the title card's best, coins and runs are the profile's)
+    else hud(s, true);
   },
 
   onShow(ctx) {

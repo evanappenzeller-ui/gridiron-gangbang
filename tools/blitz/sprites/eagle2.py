@@ -168,36 +168,112 @@ SMOOTH = 5.0       # ... and smooth (luma std over 5x5 under this; smoke puffs a
 SEED_ALPHA = 190   # pixels this transparent are background whatever their colour
 BARRIER = 0.2      # how much darker than the background a pixel must be to wall a region in (outlines, shading)
 RIM = 5            # px: light pixels this close to the background, not walled in, are the halo round a sprite
-GLOW_REACH = 12    # px: glow is pale tint this near its source (a jet's saturated blue, the pickup's open yellow)
+GLOW_REACH = 12    # px: glow is pale tint this near its source (the pickup's open yellow)
 GLOW_GAIN = 3.0    # a glow's pale haze further out than RIM keeps this many times its colour-to-alpha opacity
-CLOSE = 3          # px: the gaps between saturated blue jet streaks closed, so the white-hot core inside stays solid
 MIX_RESID = 35     # an edge pixel this far (RGB) off the line from the background to its outline is no mix of the two
 FLOOR = 0.04       # soft pixels fainter than this are haze: nothing
 GLOW_FLOOR = 0.1   # glow fainter than this (after the gain) is grain in the haze: nothing
+HAZE_L = (150, 212)   # haze walled in (between the thighs, under a wing): light but shaded (smoke is lighter) ...
+HAZE_CHROMA = 18      # ... and neutral ...
+HAZE_STEP = 8         # ... and within this much luma of the haze pixel next to it (an outline or shading is a step)
+HAZE_NEXT_SHADOW = 185   # haze next to a ground shadow is at least this light (a puff's grey outline is darker)
+JET_LIT = 215      # a jet's blue channel at least this (it shines; the eagle's navy and its glow-lit metal are darker)
+JET_SRC = 60       # a jet's saturated blue: blue less red at least this (and chroma as much)
+JET_B0 = 40        # blueness (blue less red) of the haze tinted by a jet's glow at most: no jet ...
+JET_B1 = 130       # ... and at which the jet is solid; in between its opacity rises ...
+JET_GAMMA = 1.5    # ... as this power of the share, so the pale glow among the streaks stays faint
+JET_REACH = 6      # px: the pale haze this near a jet is its glow (keyed by blueness: mostly to nothing) ...
+JET_TINT = 12      # ... where at least this blue, also beyond the rim (smoke is neutral or warm: it stays)
+JET_SPECK = 0.35   # the faint glow (under this opacity) is no more opaque than its 3x3 mean
+JET_WALL = 0.5     # a pocket walled in all round is the jet's when this share of its wall is blue (not smoke's)
+CORE_SRC = 130     # the deep blue right round a white-hot core (blue less red; the streaks' tips are paler) ...
+CORE_REACH = 10    # px: ... which lies this near on both sides of the core (along any of 4 axes)
+CORE_RIM = 4       # px: a cyan rim up to twice this wide between the core and the blue is filled in
+CORE_G = (243, 251)   # the core's opacity rises with its green from just above the haze's to white's (white, cyan-white)
 
 
-def key(im):
+def ground_shadows(C, A):
+    """The ground shadows on the raw sheet: slate-grey pieces (8-connected, 40+ px, mostly opaque) at least 3 times as
+    wide as they are tall: the flat ellipses under the standing frames (the eagle's own slate greys are not flat)."""
+    px = np.dstack([C, A[..., None] / 255.0])
+    sl = slate(px) & (A > 200)
+    lab, n = label(sl, 8)
+    area, bx = boxes(lab, n)
+    flat = [i for i in range(1, n + 1) if area[i] >= 40 and bx[i][2] - bx[i][0] + 1 >= 3 * (bx[i][3] - bx[i][1] + 1)]
+    return np.isin(lab, flat)
+
+
+def inner_haze(R, shadow, L, chroma):
+    """Haze the flood fill cannot reach: walled in by outlines that nearly close (between the player's thighs, beside
+    his arm) or by a ground shadow (between a boot and the eagle's foot, under a wing between the dust and a wheel),
+    too narrow or too close to an outline to pass for smooth. Grown from the background and the ground shadows through
+    light, neutral pixels (HAZE_L, HAZE_CHROMA), each within HAZE_STEP of the luma of the neighbour it is reached
+    from: the haze is a smooth gradient, while an outline, a fold's shading or a puff's edge is a step. Next to a
+    shadow (as dark as an outline) a pixel joins on its colour alone if it is as light as haze (HAZE_NEXT_SHADOW).
+    Returns the pixels to add to the background."""
+    hz = (L >= HAZE_L[0]) & (L <= HAZE_L[1]) & (chroma < HAZE_CHROMA) & ~R & ~shadow
+    new = np.zeros_like(R)
+    for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        new |= shift(shadow, dy, dx, False) & (L >= HAZE_NEXT_SHADOW)
+        new |= shift(R, dy, dx, False) & (np.abs(L - shift(L, dy, dx, 0)) <= HAZE_STEP)
+    new &= hz
+    grown = new.copy()
+    while new.any():
+        nxt = np.zeros_like(new)
+        for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            nxt |= shift(new, dy, dx, False) & (np.abs(L - shift(L, dy, dx, 0)) <= HAZE_STEP)
+        new = nxt & hz & ~grown
+        grown |= new
+    return grown
+
+
+def sandwiched(m, reach):
+    """Pixels with m on both sides within reach px, along a row, a column or either diagonal."""
+    out = np.zeros_like(m)
+    for dy, dx in ((0, 1), (1, 0), (1, 1), (1, -1)):
+        a = np.zeros_like(m)
+        b = np.zeros_like(m)
+        for k in range(1, reach + 1):
+            a |= shift(m, dy * k, dx * k, False)
+            b |= shift(m, -dy * k, -dx * k, False)
+        out |= a & b
+    return out
+
+
+def key(im, dbg=None):
     """The sheet's light background keyed out. Returns (rgb float32 straight colour, alpha float32 0..1).
 
     1. Background region R: every pixel reachable (4-connected) from the clearly see-through haze (alpha under
        SEED_ALPHA) and the sheet's edge through light, neutral, smooth pixels (luma over BG_LUMA, chroma under
        BG_CHROMA, luma std over 5x5 under SMOOTH: the haze is a smooth gradient, smoke and feathers are shaded). The
        dark outline round every sprite stops the fill, and the shading inside a light smoke puff stops it where its
-       grey outline has a gap, so the eagle's white feathers, the smoke and the white-hot jet cores stay in; the halo
-       just outside the outline is part of R or of the rim below.
+       grey outline has a gap, so the eagle's white feathers and the smoke stay in; the halo just outside the outline
+       is part of R or of the rim below. Then the haze walled in by outlines or a ground shadow joins R (inner_haze).
     2. B: the background colour round each pixel, the mean colour of the R pixels nearby (3 px, wider where there
        are none), so each pixel is judged against its own patch of haze.
     3. dark: how far a pixel is darker than B (colour to alpha towards black: max over channels of (B - c) / B).
        Pixels at least BARRIER dark are walls. Regions not walled off from R are 'soft': light pixels within RIM px of R
-       (the halo and the outer half of each anti-aliased outline) and, further in, glow: pale blue within GLOW_REACH
-       of a jet's saturated blue, pale yellow within it of the pickup's open yellow burst. Saturated blue streaks closed by CLOSE px never soften, so a jet's white
-       core stays solid. Everything else of the sprite (walls and what they enclose) is solid.
+       by steps round the walls (the halo and the outer half of each anti-aliased outline; not a puff's light fill
+       just behind its outline) and, further in, the pickup's glow: pale yellow
+       within GLOW_REACH of its open yellow burst. Everything else of the sprite (walls and what they enclose) is solid.
     4. Alpha: solid pixels 1, except a solid pixel on the edge (next to soft or R) that lies on the line from B to
        the most different solid pixel within 2 px (its outline): its alpha is how far along that line it is. Soft
-       pixels: dark (the halo and anti-aliasing fade to nothing); glow further than RIM: GLOW_GAIN x dark, and for
-       blue glow at least how much brighter than B it is (colour to alpha upwards, per channel). R: 0.
-    5. Colour: every partly see-through pixel is unmixed from its background, (c - (1 - a) B) / a, so nothing of the
-       grey haze is left in it on any backdrop.
+       pixels: dark (the halo and anti-aliasing fade to nothing); the glow further than RIM: GLOW_GAIN x dark. R: 0.
+    5. The blue jets (and the speed lines) are light, not paint, so they are keyed by their own colour: the jet is
+       every pixel that shines (its blue channel at least JET_LIT: not the eagle's navy or its glow-lit metal)
+       outside the black and navy outlines (reachable from R without crossing dark pixels that do not) joined to a
+       saturated blue streak (JET_SRC) through pixels at least JET_B0 blue (blue less red): its opacity rises with
+       its blueness from 0 at JET_B0 to 1 at JET_B1 (JET_GAMMA), so streaks fade out at their tips and edges as
+       drawn and the pale haze among them goes; white and cyan-white are as opaque as they are white (below). Of what
+       the plain key found solid it takes the bright blue walls and the pockets mostly walled by them (JET_WALL),
+       not a smoke puff the glow tints. The white-hot core, between deep
+       blue (CORE_SRC) on both sides within CORE_REACH, and the white or cyan-white joined to it, is as opaque as it
+       is white by its green (CORE_G), its thin rim to the blue filled in (CORE_RIM), so it joins the blue with no
+       seam. A jet keeps its own colour (light, not paint: unmixed
+       from the grey it would come out dark).
+    6. Colour: every partly see-through pixel is unmixed from its background, (c - (1 - a) B) / a, so nothing of the
+       grey haze is left in it on any backdrop; a jet's keeps its own colour (it is light, not paint: unmixed from the
+       grey it comes out dark and muddy on a light backdrop, from white a dull blue on orange).
     """
     a = np.asarray(im, np.float32)
     C, A = a[..., :3], a[..., 3]
@@ -214,6 +290,7 @@ def key(im):
     lab, _ = label(bgc | seed, 4)
     keep = np.unique(lab[seed])
     R = np.isin(lab, keep[keep > 0])
+    R |= inner_haze(R, ground_shadows(C, A), L, chroma)
     S = ~R
     # the background colour round each pixel
     w = R.astype(np.float32)
@@ -228,27 +305,20 @@ def key(im):
     B[~got] = C[~got]
     dark = np.clip((B - C) / np.maximum(B, 1), 0, 1).max(2)
     dark[R] = 0
-    above = np.clip((C - B) / np.maximum(255 - B, 20), 0, 1).max(2)
     wall = S & (dark >= BARRIER)
-    # distance (chessboard) from R, up to RIM
+    # distance from R up to RIM, stepping round the walls (not through an outline into a light puff behind it)
     near = R.copy()
     for _ in range(RIM):
-        near = dilate(near, 1)
+        near |= dilate(near, 1) & ~wall
     Rr, Gg, Bb = C[..., 0], C[..., 1], C[..., 2]
     lab, _ = label((S & ~wall) | R, 4)
     touch = np.unique(lab[R])
     open_ = np.isin(lab, touch[touch > 0]) & S & ~wall
-    # glow: pale tint near a source of light: a jet's saturated blue, or saturated yellow out in the open (the
-    # pickup's burst; the beak and the gold trim are outlined, so they are no source)
-    blue_src = (Bb - Rr >= 60) & (chroma >= 60)
+    # glow: pale yellow near saturated yellow out in the open (the pickup's burst; the beak and the gold trim are
+    # outlined, so they are no source)
     yellow_src = (Rr > 200) & (Gg > 150) & (Rr - Bb > 90) & dilate(open_, 2)
-    blue_tint = ((Bb - Rr) >= 12) & dilate(blue_src, GLOW_REACH)
-    glow_tint = blue_tint | ((L > 225) & ((Rr + Gg) / 2 - Bb >= 25) & dilate(yellow_src, GLOW_REACH))
+    glow_tint = (L > 225) & ((Rr + Gg) / 2 - Bb >= 25) & dilate(yellow_src, GLOW_REACH)
     soft = open_ & (near | glow_tint)
-    streak = S & (Bb - Rr >= 70) & (chroma >= 80)
-    if CLOSE:
-        streak = erode(dilate(streak, CLOSE), CLOSE) & S
-    soft &= ~streak
     solid = S & ~soft
     # anti-aliased edge of the solid part: unmix against its outline
     edge = np.zeros((H, W), bool)
@@ -272,19 +342,64 @@ def key(im):
     mix = edge & (resid < MIX_RESID)
     alpha[mix] = np.clip(t, 0, 1)[mix]
     alpha[soft] = np.clip((dark[soft] - FLOOR) / (1 - FLOOR), 0, 1)
-    # glow: judged on the 3x3 mean colour (the haze is grainy), above a higher noise floor
+    # the pickup's glow: judged on the 3x3 mean colour (the haze is grainy), above a higher noise floor
     Cs = np.dstack([boxsum(C[..., c], 1) / 9 for c in range(3)])
     dark_s = np.clip((B - Cs) / np.maximum(B, 1), 0, 1).max(2)
-    above_s = np.clip((Cs - B) / np.maximum(255 - B, 20), 0, 1).max(2)
     g = np.clip(dark_s * GLOW_GAIN, 0, 1)
-    g = np.where(blue_tint, np.maximum(g, above_s), g)
     g = np.clip((g - GLOW_FLOOR) / (1 - GLOW_FLOOR), 0, 1)
     glow = soft & glow_tint & ~near
     alpha[glow] = g[glow]
-    rim_blue = soft & blue_tint & near
-    alpha[rim_blue] = np.maximum(alpha[rim_blue], np.clip((above - GLOW_FLOOR) / (1 - GLOW_FLOOR), 0, 1)[rim_blue])
+    # the jets: by their blueness (and the white-hot core by its whiteness), outside the black outlines
+    blue = Bb - Rr
+    src = (blue >= JET_SRC) & (chroma >= JET_SRC)
+    lit = Bb >= JET_LIT                                # a jet's blue is bright; the eagle's navy is not
+    ink = (L < 90) & ((blue < 40) | ~lit)              # outlines (black or navy), tyres, the nozzle's metal
+    lab, _ = label(~ink, 4)
+    touch = np.unique(lab[R])
+    outside = np.isin(lab, touch[touch > 0]) & ~ink
+    lab, _ = label(outside & lit & (blue >= JET_B0), 8)
+    hit = np.unique(lab[src])
+    zone = np.isin(lab, hit[hit > 0])
+    core = sandwiched(src & (blue >= CORE_SRC), CORE_REACH) & outside
+    a_blue = np.clip((blue - JET_B0) / (JET_B1 - JET_B0), 0, 1) ** JET_GAMMA
+    a_core = np.clip((Gg - CORE_G[0]) / (CORE_G[1] - CORE_G[0]), 0, 1)
+    lab, _ = label(outside & (a_core > 0), 8)          # and the white and cyan-white joined to it
+    hit = np.unique(lab[core & (a_core > 0.5)])
+    core |= np.isin(lab, hit[hit > 0])
+    # pockets the plain key walled in (solid): the jet's when mostly walled by blue (light between streaks), not
+    # when by a smoke puff's grey outline or the eagle's
+    pocket = S & ~wall & ~open_
+    plab, pn = label(pocket, 4)
+    tot = np.zeros(pn + 1)
+    bl = np.zeros(pn + 1)
+    for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        nb = shift(plab, dy, dx, 0)
+        m = wall & (nb > 0)
+        tot += np.bincount(nb[m], minlength=pn + 1)
+        bl += np.bincount(nb[m & lit & (blue >= JET_B0)], minlength=pn + 1)
+    jet_pocket = np.flatnonzero(bl >= JET_WALL * np.maximum(tot, 1))
+    in_pocket = np.isin(plab, jet_pocket[jet_pocket > 0]) & outside
+    near_jet = dilate(zone | core, JET_REACH) & outside
+    jet = (near_jet & (~solid | (wall & (blue >= JET_B0)) | (open_ & (blue >= JET_TINT))) | in_pocket) & lit
+    aj = np.maximum(a_blue, a_core)
+    # the core's rim (cyan-white between the white and the blue, paler than either test) closed over, CORE_RIM px
+    shut = aj.copy()
+    for dy, dx in disc(CORE_RIM):
+        shut = np.maximum(shut, shift(aj, dy, dx, 0))
+    grown = shut.copy()
+    for dy, dx in disc(CORE_RIM):
+        grown = np.minimum(grown, shift(shut, dy, dx, 1))
+    rim = core & dilate(core & (a_core > 0.5), 2 * CORE_RIM)
+    aj = np.where(rim, np.maximum(aj, grown), aj)
+    # the faint glow no grainier than its 3x3 mean (the haze's grain leaves lone specks of a little blue)
+    faint = aj < JET_SPECK
+    aj[faint] = np.minimum(aj, boxsum(aj * jet, 1) / 9)[faint]
+    alpha[jet] = aj[jet]
+    if dbg is not None:
+        dbg.update(R=R, wall=wall, open_=open_, soft=soft, solid=solid, zone=zone, core=core, jet=jet,
+                   in_pocket=in_pocket, outside=outside, B=B)
     rgb = C.copy()
-    m = (alpha > 0.003) & (alpha < 1)
+    m = (alpha > 0.003) & (alpha < 1) & ~jet
     rgb[m] = np.clip(B[m] + (C[m] - B[m]) / alpha[m][:, None], 0, 255)
     rgb[alpha <= 0.003] = 0
     return rgb, alpha
@@ -900,13 +1015,30 @@ def build(log):
     m2 = frames['mount'][1]
     m2['ax'], m2['ay'] = feet_of(m2['body'])
     log.append('mount 2 (the player alone): boots centre %.1f, bottom %.1f' % (m2['ax'], m2['ay']))
-    # helmet
-    per = {p: [w for f in frames[p] if f['name'] != 'mount 1' for w in [helmet_width(f['px'])] if w] for p in ANIMS}
-    widths = sum(per.values(), [])
-    helmet = float(np.median(widths))
-    log.append('helmet: median %.1f px over %d frames (%.1f-%.1f); by animation %s' % (
-        helmet, len(widths), min(widths), max(widths),
-        ', '.join('%s %s' % (p, '/'.join('%.0f' % w for w in ws)) for p, ws in per.items())))
+    # sizes: each frame's eagle against idle 1's (the match's scale), a loop's the median of its frames (the artist
+    # meant one size; the match wobbles a percent or two), a row that changes size (takeoff shrinking as it climbs
+    # away, landing growing) smoothed 1-2-1 along the row
+    for p in ANIMS:
+        raw = [f['pose'][2] if 'pose' in f else None for f in frames[p]]
+        known = [r for r in raw if r is not None]
+        if ANIMS[p][2]:
+            sz = [float(np.median(known))] * len(raw)
+        else:
+            fill = [r if r is not None else float(np.median(known)) for r in raw]
+            sz = [(fill[max(i - 1, 0)] + 2 * fill[i] + fill[min(i + 1, len(fill) - 1)]) / 4 for i in range(len(fill))]
+        for f, r, v in zip(frames[p], raw, sz):
+            f['s'] = v if r is not None else None
+    # helmet: every frame with the rider, each brought to idle 1's size (its width over its s)
+    per = {p: [(w, f) for f in frames[p] if f['name'] != 'mount 1' for w in [helmet_width(f['px'])] if w]
+           for p in ANIMS}
+    norm = [w / f['s'] for ws in per.values() for w, f in ws if f['s']]
+    helmet = float(np.median(norm))
+    # the player alone (mount 2): his helmet against the rider's in the frames he climbs on in (mount 3-6)
+    m2['s'] = helmet_width(m2['px']) / float(np.median([w / f['s'] for w, f in per['mount'] if f is not m2]))
+    log.append('helmet: median %.1f px at idle 1\'s size over %d frames (%.1f-%.1f); as drawn by animation %s' % (
+        helmet, len(norm), min(norm), max(norm),
+        ', '.join('%s %s' % (p, '/'.join('%.0f' % w for w, _ in ws)) for p, ws in per.items())))
+    log.append('sizes (s): %s' % '; '.join('%s %s' % (p, ' '.join('%.3f' % f['s'] for f in frames[p])) for p in ANIMS))
     # effects
     fx = fx_pieces(rgb, alpha, panels['fx'], log)
     for kind, items in fx.items():
@@ -974,7 +1106,10 @@ def write(frames, helmet, log):
         for f in frames[n]:
             x, y = pos[k]
             h, w = imgs[k].shape[:2]
-            out.append({'x': x, 'y': y, 'w': w, 'h': h, 'ax': round(float(f['ax']), 1), 'ay': round(float(f['ay']), 1)})
+            fr = {'x': x, 'y': y, 'w': w, 'h': h, 'ax': round(float(f['ax']), 1), 'ay': round(float(f['ay']), 1)}
+            if f.get('s'):
+                fr['s'] = round(float(f['s']), 3)
+            out.append(fr)
             k += 1
         meta['anims'][n] = {'fps': fps, 'loop': loop, 'frames': out}
     (OUT / ('%s-v%d.json' % (NAME, VERSION))).write_text(json.dumps(meta, separators=(',', ':')))
@@ -993,26 +1128,41 @@ def cross(d, x, y, col=(0, 255, 255, 255), r=6):
     d.line([(x, y - r), (x, y + r)], fill=col)
 
 
+def as_drawn(f):
+    """A frame as the game draws it, brought to idle 1's size (scaled by 1 / s about its anchor, premultiplied so no
+    fringe comes in). Returns (PIL RGBA image, ax, ay)."""
+    im = Image.fromarray(to_u8(f['px']))
+    k = 1 / f['s'] if f.get('s') else 1.0
+    if abs(k - 1) < 1e-3:
+        return im, f['ax'], f['ay']
+    w, h = max(1, int(round(im.width * k))), max(1, int(round(im.height * k)))
+    im = im.convert('RGBa').resize((w, h), Image.BICUBIC).convert('RGBA')
+    return im, f['ax'] * w / f['px'].shape[1], f['ay'] * h / f['px'].shape[0]
+
+
 def previews(frames, outdir, log):
+    """Per animation a strip on the anchors (crosshair) over a checkerboard, mid grey and sunset orange, and an onion
+    skin (every frame at 25% on its anchor), each frame as the game draws it (brought to idle 1's size by its s);
+    and sizes.png: the frames where one animation hands over to the next, side by side on one ground line."""
     from PIL import ImageDraw
     outdir = Path(outdir)
     outdir.mkdir(parents=True, exist_ok=True)
     for n in list(ANIMS) + list(FX):
-        fr = frames[n]
-        imgs = [Image.fromarray(to_u8(f['px'])) for f in fr]
-        L = max(f['ax'] for f in fr)
-        R = max(i.width - f['ax'] for f, i in zip(fr, imgs))
-        U = max(f['ay'] for f in fr)
-        D = max(i.height - f['ay'] for f, i in zip(fr, imgs))
+        drawn = [as_drawn(f) for f in frames[n]]
+        imgs = [d[0] for d in drawn]
+        axs = [d[1] for d in drawn]
+        ays = [d[2] for d in drawn]
+        L = max(axs)
+        R = max(i.width - x for i, x in zip(imgs, axs))
+        U = max(ays)
+        D = max(i.height - y for i, y in zip(imgs, ays))
         cw, ch = int(np.ceil(L + R)) + 16, int(np.ceil(U + D)) + 16
         rows = []
         for bg in ('checker', (128, 128, 128, 255), (240, 138, 75, 255)):
-            strip = checker(cw * len(fr), ch) if bg == 'checker' else Image.new('RGBA', (cw * len(fr), ch), bg)
+            strip = checker(cw * len(imgs), ch) if bg == 'checker' else Image.new('RGBA', (cw * len(imgs), ch), bg)
             d = ImageDraw.Draw(strip)
-            for k, (f, i) in enumerate(zip(fr, imgs)):
-                x0 = k * cw + 8 + L - f['ax']
-                y0 = 8 + U - f['ay']
-                strip.alpha_composite(i, (int(round(x0)), int(round(y0))))
+            for k, (i, ax, ay) in enumerate(drawn):
+                strip.alpha_composite(i, (int(round(k * cw + 8 + L - ax)), int(round(8 + U - ay))))
                 cross(d, k * cw + 8 + L, 8 + U)
                 d.line([(k * cw, 0), (k * cw, ch)], fill=(255, 255, 255, 80))
             rows.append(strip)
@@ -1023,15 +1173,31 @@ def previews(frames, outdir, log):
             y += r.height
         sheet.save(outdir / ('%s-strip.png' % n))
         onion = Image.new('RGBA', (cw, ch), (128, 128, 128, 255))
-        for f, i in zip(fr, imgs):
+        for i, ax, ay in drawn:
             a = np.array(i)
             a[..., 3] = (a[..., 3].astype(np.float32) * 0.25).astype(np.uint8)
             layer = Image.new('RGBA', (cw, ch), (0, 0, 0, 0))
-            layer.paste(Image.fromarray(a), (int(round(8 + L - f['ax'])), int(round(8 + U - f['ay']))))
+            layer.paste(Image.fromarray(a), (int(round(8 + L - ax)), int(round(8 + U - ay))))
             onion.alpha_composite(layer)
         cross(ImageDraw.Draw(onion), 8 + L, 8 + U, (255, 0, 0, 255), 10)
         onion = onion.resize((cw * 2, ch * 2), Image.NEAREST)
         onion.save(outdir / ('%s-onion.png' % n))
+    # hand-overs: mount's last, idle's first and last, takeoff's first and last, fly's first, land's first and last
+    picks = [('mount', -1), ('idle', 0), ('idle', -1), ('takeoff', 0), ('takeoff', -1), ('fly', 0), ('land', 0),
+             ('land', -1), ('idle', 0)]
+    drawn = [as_drawn(frames[n][k]) for n, k in picks]
+    U = max(d[2] for d in drawn)
+    D = max(d[0].height - d[2] for d in drawn)
+    W = sum(d[0].width for d in drawn) + 12 * (len(drawn) + 1)
+    out = Image.new('RGBA', (W, int(U + D) + 24), (128, 128, 128, 255))
+    d = ImageDraw.Draw(out)
+    x = 12
+    for i, ax, ay in drawn:
+        out.alpha_composite(i, (int(round(x)), int(round(12 + U - ay))))
+        cross(d, x + ax, 12 + U)
+        x += i.width + 12
+    d.line([(0, 12 + U), (W, 12 + U)], fill=(255, 255, 0, 160))
+    out.save(outdir / 'sizes.png')
     log.append('previews in %s' % outdir)
 
 

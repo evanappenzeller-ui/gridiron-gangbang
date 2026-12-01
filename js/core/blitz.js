@@ -193,11 +193,10 @@ function crate(s) {
 }
 function laser(s) {
   const d = diffOf(s.dist), n = 1 + (s.rng() < 0.3 + d * 0.4 ? 1 : 0) + (d > 0.5 && s.rng() < 0.3 ? 1 : 0);
-  const rows = [];
-  while (rows.length < n) {
-    const y = R(s, CEIL + 34, FLOOR - 14);
-    if (rows.every(r => Math.abs(r - y) > 90)) rows.push(y);
-  }
+  // n rows at least GAP apart, placed so there is always room: n offsets in what's left of the band once the gaps are
+  // taken out, sorted, then spread by the gaps (a pick-and-retry could find no room for a third and never return)
+  const LO = CEIL + 34, HI = FLOOR - 14, GAP = 91, room = HI - LO - GAP * (n - 1);
+  const rows = Array.from({length: n}, () => R(s, 0, room)).sort((p, q) => p - q).map((o, i) => LO + o + i * GAP);
   rows.forEach((y, i) => s.ents.push({k: 'laser', y, t0: s.t + i * 0.15, warn: 1.55, on: 0.95}));
   s.laserUntil = s.t + 2.9;
   s.ev.push({k: 'laser'});

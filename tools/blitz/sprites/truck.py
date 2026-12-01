@@ -19,8 +19,9 @@ frame 1), air (row 3 frames 2-5, the loose rocks left out), touchdown (row 3 fra
 lights and their bar excluded, for a truck of size 1 (the median of the side-on frames on the ground). A frame's truck
 is height x s px tall: a game drawing every frame at one size scales it by 1 / s about its anchor (the previews'
 "-onion-s" images do). ramp carries "surface" instead: its top as a polyline in its frame's px (where the slope's line
-meets the ground, the slope's top end, the deck's right end). Frames keep the sheet's own pixel size, trimmed to their
-content, packed in shelves with PAD px of transparency round each.
+meets the ground, the slope's top end, the deck's right end: its cap's outer edge); its anchor is its base line's centre
+on the ground. Frames keep the sheet's own pixel size, trimmed to their content, packed in shelves with PAD px of
+transparency round each.
 
 How the frames were found (numpy and Pillow only):
   1. Haze: alpha under LOW (10), a cloud a few px round every sprite (much of it pure red), goes to 0.
@@ -38,8 +39,9 @@ How the frames were found (numpy and Pillow only):
      their round bottoms), a pixel goes when it is the shadow's colour (dark grey) or dust the shadow darkens (brownish,
      luminance under DUSK); under a column's first such pixel, or a neighbour's within EVEN (3) px, everything goes, so
      the dust's base ends in an even line rather than a comb. Pieces then left wholly below the band's top under CRUMB
-     (150) px go. The ramp keeps its black base line: only the columns where that line is solid, down to the soft row
-     under it (the shadow's tail past the foot and its streak past the box go).
+     (150) px go. The ramp keeps everything above its black base line (the deck's black-capped right end overhangs the
+     base by ~5 px and stays whole); in the base line's rows only the columns where that line is solid, down to the soft
+     row under it (the shadow's tail past the foot and its streak past the box, on the line's rows, go).
   5. Fringe: soft pixels (alpha < SOFT, 64) take the colour of the solid pixels next to them, ring by ring, so no red or
      light rim shows on any background; nothing hides under alpha 0 (the atlas is saved with exact transparency).
 Anchor rule: the anchor is where the wheels meet the ground: horizontally the centre of the wheelbase (halfway between the
@@ -620,21 +622,30 @@ def roof_top(img):
 
 
 # ---------------------------------------------------------------- the ramp
-def ramp_clean(A, m, log):
+def ramp_clean(rgb, A, m, log):
     """The ramp stands on a black base line with its ground shadow round it (a soft tail past the slope's foot, a streak
-    right of the box, a faint band under it). Kept: the columns where the base line is solid (alpha >= 180 in its two
-    rows), down to the soft row under it; the rest goes. m: the ramp's mask in its box, changed in place."""
+    right of the box, a faint band under it). Everything above the base line is the ramp's own (the deck's black-capped
+    right end overhangs the base line by ~5 px and stays whole). In the base line's rows (its near-black rows, from the
+    soft row over them, where the streak starts) only the columns where the base line is solid (alpha >= 180 in its two
+    lowest rows) stay, with 1 px either side; below the soft row under it nothing stays. m: the ramp's mask in its box,
+    changed in place. Returns the base line's solid columns (x0, x1)."""
     a = np.where(m, A, 0)
-    H, W = a.shape
     wide = (a >= 200).sum(axis=1)
     base = int(np.flatnonzero(wide >= 0.5 * wide.max())[-1])      # the base line's lowest solid row
     cols = np.flatnonzero((a[base - 1:base + 1] >= 180).all(axis=0))
     x0, x1 = int(cols[0]), int(cols[-1])
+    dark = (a >= 180) & (rgb.max(axis=2) < 40)
+    top = base                                                     # the base line's top: its near-black rows
+    while top > 0 and dark[top - 1, x0:x1 + 1].mean() >= 0.5:
+        top -= 1
+    lo = top - 1                                                   # the shadow's soft edge reaches a row above it
     before = int(m.sum())
     m[base + 2:] = False
-    m[:, :max(x0 - 1, 0)] = False
-    m[:, x1 + 2:] = False
-    log.append('ramp: base line down to row %d, columns %d-%d; %d px of shadow cleared' % (base, x0, x1, before - int(m.sum())))
+    m[lo:, :max(x0 - 1, 0)] = False
+    m[lo:, x1 + 2:] = False
+    log.append('ramp: base line rows %d-%d, columns %d-%d; %d px of shadow cleared from row %d down' % (
+        top, base, x0, x1, before - int(m.sum()), lo))
+    return x0, x1
 
 
 def ramp_surface(img, log):
@@ -649,7 +660,12 @@ def ramp_surface(img, log):
     ground = int(np.flatnonzero(solid.any(axis=1))[-1]) + 1
     deck = int(tops[cols].min())                       # the deck's top
     deck_cols = np.flatnonzero(tops <= deck + 1)
-    xl, xr = int(deck_cols[0]), int(deck_cols[-1]) + 1
+    xl = int(deck_cols[0])
+    # the deck's right end: the outer edge of its black cap (its top corner rounds off, so not where the top row ends):
+    # the last column whose median alpha over the deck's first rows is at least a quarter, plus that column's coverage
+    med = np.median(a[deck:deck + 12].astype(float), axis=0)
+    xe = int(np.flatnonzero(med >= 64)[-1])
+    xr = xe + med[xe] / 255
     # the slope: columns from a tenth of the way along to just before the deck
     x_a = int(cols[0] + 0.1 * (xl - cols[0]))
     xs = np.arange(x_a, xl - 3)
@@ -661,7 +677,7 @@ def ramp_surface(img, log):
         keep = np.abs(res) <= max(1.5, 2.5 * np.median(np.abs(res[keep])))
     x_foot = (ground - a0) / b
     x_lip = (deck - a0) / b
-    log.append('ramp: slope top y = %.1f %+.4f x (crop px, %d of %d columns), deck at row %d from x %d to %d, ground row %d'
+    log.append('ramp: slope top y = %.1f %+.4f x (crop px, %d of %d columns), deck at row %d from x %d to %.1f, ground row %d'
                % (a0, b, int(keep.sum()), len(xs), deck, xl, xr, ground))
     return [[x_foot, float(ground)], [x_lip, float(deck)], [float(xr), float(deck)]], ground
 
@@ -811,12 +827,13 @@ def build(log):
         box = (int(xs.min()), int(ys.min()), int(xs.max()), int(ys.max()))
         m = owner[box[1]:box[3] + 1, box[0]:box[2] + 1] == idx
         tag = '%s %d' % (f['name'], f['k'] + 1)
+        base_cols = None
         if f['name'] == 'ramp':
-            ramp_clean(A[box[1]:box[3] + 1, box[0]:box[2] + 1], m, log)
+            base_cols = ramp_clean(rgb[box[1]:box[3] + 1, box[0]:box[2] + 1], A[box[1]:box[3] + 1, box[0]:box[2] + 1], m, log)
         else:
             unshadow(rgb[box[1]:box[3] + 1, box[0]:box[2] + 1], A[box[1]:box[3] + 1, box[0]:box[2] + 1], m, log, tag)
         img = crop_of(rgb, A, m, box)
-        figs.setdefault(f['name'], []).append(dict(img=img, origin=box[:2], k=f['k']))
+        figs.setdefault(f['name'], []).append(dict(img=img, origin=box[:2], k=f['k'], base_cols=base_cols))
     for name in figs:
         figs[name].sort(key=lambda d: d['k'])
     # wheels and the tyre's radius
@@ -914,9 +931,8 @@ def build(log):
     # the ramp: its base's centre on the ground
     d = figs['ramp'][0]
     surface, ground = ramp_surface(d['img'], log)
-    ra = d['img'][..., 3]
-    cols = np.flatnonzero((ra >= 128).any(axis=0))
-    d['ax'] = (cols[0] + cols[-1] + 1) / 2
+    x0, x1 = d['base_cols']                         # the base line's solid columns (the deck's cap overhangs it)
+    d['ax'] = (x0 + x1 + 1) / 2
     d['ay'] = float(ground)
     d['surface'] = surface
     log.append('ramp: anchor (%.1f, %.1f), surface %s' % (d['ax'], d['ay'], [[round(float(v), 1) for v in p] for p in surface]))

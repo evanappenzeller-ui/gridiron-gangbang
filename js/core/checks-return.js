@@ -516,7 +516,7 @@ export async function returnChecks(check) {
       // (a case with no board to turn to: neither finished nor turning, the lasting games (Keepfall, Gridiron Dynasty: their
       // printed backs) and a loading or failed Daily Puzzles aside)
       others = [...host.querySelectorAll('.gm-slot:not([data-gm-clone]) .gm-case:not(.is-turns):not(.is-done)')]
-        .filter(c => !['keep', 'dynasty'].includes(c.dataset.gm) && c.dataset.kind !== 'loading' && c.dataset.kind !== 'error').map(c => c.dataset.gm).join();
+        .filter(c => !['keep', 'dynasty', 'media', 'blitz'].includes(c.dataset.gm) && c.dataset.kind !== 'loading' && c.dataset.kind !== 'error').map(c => c.dataset.gm).join();
     } finally { Object.assign(LB, saved); shelfDev.cores.rm = was; }
     const txt = back ? back.textContent : '';
     const shows = /Today’s leaderboard/.test(txt) && /TODAY/.test(txt) && !/FINAL/.test(txt) && (board === 'ready' ? /Mason/.test(txt) : !!back.querySelector('.gm-scr-note'));

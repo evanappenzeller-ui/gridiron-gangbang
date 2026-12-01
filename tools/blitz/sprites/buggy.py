@@ -52,12 +52,18 @@ fire). Grounded frames (park, mount, touchdown 2-3) put the anchor's height at t
 radius at scale 1 (bottom less centre, over scale, the median of the grounded frames: 33.7 px) puts every airborne
 frame's (launch, air, touchdown 1) at its wheels' midpoint plus that radius x its scale straight down: the point where
 its tyres' bottoms are, so going from ground to air never jumps and a pitching buggy turns about its axles. The loops
-(drive, boost) are registered on the body: each frame's buggy (from half a tyre behind the rear wheel to a tyre past the
-front one, down to the axles, without dust, fire or soft speed lines) is matched to the first frame's by NCC, each
-frame's own anchor (wheels' midpoint, tyre bottom) is carried into the first frame by that shift, the loop takes the
-median and carries it back, so the body never jumps. runner: the centre of the player's red, at the soles. ramp: the
-centre of its base, on the ground. Effects: dust, arc and skid lie on the ground (the bottom centre: the middle of the
-piece's width, its lowest solid row); rocks the alpha-weighted centre; fire the centre of its white-hot core.
+(drive, boost) stand on their own tyres and are registered on the body across: vertically every frame's anchor is its
+front tyre's bottom (the dust lying on the ground ends there too), so a loop never hovers or sinks and drive goes into
+boost without a step; horizontally each frame's buggy (from half a tyre behind the rear wheel to a tyre past the front
+one, down to the axles, without dust, fire or soft speed lines) is matched to the first frame's by NCC, each frame's
+wheelbase centre is carried into the first frame by that shift, the loop takes the median and carries it back, so the
+body never slides. Drive's body then holds within half a pixel over the ground; boost's second frame is drawn about 4%
+larger than its first (wheelbase 123 px against 118, 155 px tall against 149), so over the same planted tyres its body
+rises about 4 px and falls back: a rumble the art draws, which no anchor can take out without lifting a tyre off the
+ground (split so neither tyre floats or sinks more than 1 px, it would still bob over 2 px). runner: the centre of the
+player's red, at the soles. ramp: the centre of its base, on the ground. Effects: dust, arc and skid lie on the ground
+(the bottom centre: the middle of the piece's width, its lowest solid row); rocks the alpha-weighted centre; fire the
+centre of its white-hot core.
 helmet: as runner.py measures it: the width (source px) of the red helmet shell from its crown down (facemask and outline
 excluded; the crown the topmost red piece of 120+ px), the median over the 19 frames showing the player: 22.
 Previews (strips on checker, grey and orange aligned on their anchors with a crosshair, and onion skins at 25%) go to
@@ -906,17 +912,19 @@ def build(log):
     for name in buggies:
         fr = figs[name]
         if name in LOOPS:
-            # each frame's body registered on the first's (shift), the loop's own anchors brought to the first frame's
-            # px and their median taken, then carried back by each shift: one anchor fixed to the body
+            # across: each frame's body registered on the first's (shift), the loop's own wheelbase centres brought to
+            # the first frame's px and their median taken, then carried back by each shift (the body never slides);
+            # down: each frame stands on its own tyres (the ground never moves, so the loop never hovers or sinks)
             sh = [(0.0, 0.0)] + [register(fr[0], d, tyre) for d in fr[1:]]
             own = [((d['wheels'][0][0] + d['wheels'][1][0]) / 2, d['bottom']) for d in fr]
             bx = float(np.median([o[0] - t[0] for o, t in zip(own, sh)]))
-            by = float(np.median([o[1] - t[1] for o, t in zip(own, sh)]))
         for k, d in enumerate(fr):
             (rx, ry, _, _), (fx, fy, fs, _) = d['wheels']
             if name in LOOPS:
-                d['ax'], d['ay'] = bx + sh[k][0], by + sh[k][1]
-                how = 'loop: body shift (%+.1f, %+.1f) from frame 1; this frame alone (%.1f, %.1f)' % (sh[k] + own[k])
+                d['ax'], d['ay'] = bx + sh[k][0], d['bottom']
+                rise = (own[k][1] - own[0][1]) - sh[k][1]       # the body's rise over the ground since frame 1
+                how = ('loop: body shift (%+.1f, %+.1f) from frame 1, body %+.1f px over the ground; this frame alone '
+                       '(%.1f, %.1f)' % (sh[k] + (rise,) + own[k]))
             elif d['grounded']:
                 d['ax'], d['ay'] = (rx + fx) / 2, d['bottom']
                 how = 'on the ground'

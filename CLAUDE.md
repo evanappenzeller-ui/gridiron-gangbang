@@ -9,7 +9,7 @@ similar to the missiles in joyride. The game will start with the player breaking
 should include running, landing, and flying on their Jetpack (or whatever we decide is the propulsion system)." Everyone
 (the standing rule); its case says BETA while it's designed. Our own game in that genre: its own names, art and rules, no
 Jetpack Joyride names, characters or art. A case on the Home shelf after Return Man (`views/games.js` `blitz`, LASTING: no
-board yet, its printed back the booklet, no flip control) opens `#/puzzles/blitz` (`views/blitz.js`, `chrome: 'none'`, full
+board yet, its printed back Evan's back cover (`g.back`), no flip control) opens `#/puzzles/blitz` (`views/blitz.js`, `chrome: 'none'`, full
 screen, `html.is-blitz` hides the tab bar; no swipe back: `app.js` `NO_SWIPE_BACK`). Rules in `core/blitz.js` (seeded,
 world units: the band 0..400, 12 a yard); the drawn art in `views/blitz-art.js` (hazards, coins, crates, the wall, the
 stand-ins); styles `css/views/blitz.css`. The title: he waits crouched behind the locker-room wall; Break out: he charges
@@ -45,10 +45,17 @@ the cut (a cross-fade ghosted one picture over the other), and crossing it annou
 picture still loading is stood in for by the drawn scenery (`views/blitz-art.js` `ZONES`). Not used: his sheet of six
 sports-bar strips and his 3 x 3 sheet (too small to fill a phone; full-size ones slot in with a line in `SCENES`). The
 runner grew with them (he was as tall as a bar stool), to 1.62 times the art's size with the sprites; gates' gaps widened
-to 140-170 units to match. The band shows at least
+to match (140-170 less up to 20 as it gets on: 134-164 when gates start, 120-150 at the hardest). The band shows at least
 240 units across (a narrow phone gets a shorter band, the rest filled with the scenery); sized by layout, so the app's
 portrait lock on a turned phone draws it right.
-Pause: the button, Escape, hiding the page or the app. Haptics only for touch. Each profile's best, banked coins and runs
+Pause: the button, Escape, hiding the page or the app. Haptics only for touch. A review (code, a fairness bot over 480
+seeded runs with no unwinnable death, docs; each finding checked by a second agent) fixed: the first-down line's rows are
+placed in slices with the gap built in (picking and retrying could find no room for a third row and freeze the tab past
+~1,250 yards); the view's `update()` keeps a run through the app's 'data'/'me' refreshes (they rebuilt it and lost the
+run); a fly key held through a pause is swallowed, never stuck on after Resume or pressing the card's buttons
+(`s.swallow`); every finger counts (`s.ptrs`); gateways draw in their own pass (no pop-in at the edge); the defenders'
+numbers read the right way (`DEF_KIT.flipNum`); the jetpack's exhaust is flame and smoke, the landing keeps the pack on
+(`landpack`). Each profile's best, banked coins and runs
 stay on the phone (`gg-blitz:<profile key>:v1`, `core/blitz.js` `load`/`bank`; nothing posted; the coins are for a later
 shop). The case (same day, Evan sent a picture of a Blitz Breakout case, cover, back, disc and a pamphlet: "Game case. Do
 not import that pamphlet. Create your own"): `tools/blitz/case_crop.py` cuts his cover, back cover and disc out of the

@@ -81,7 +81,12 @@ export function draw(ctx, v) {
   if (x0 < 0) span(ctx, v, z, x0, 0); // (the title's edge, left of the start)
   for (let guard = 0; z.start < x1 && guard < 8; guard++) {
     span(ctx, v, z, Math.max(x0, z.start), Math.min(x1, z.start + z.len));
-    if (z.n > 0 && z.start + GATE / 2 > x0 && z.start - GATE / 2 < x1) gate(ctx, v, z.start);
     z = B.zoneAt(z.start + z.len);
+  }
+  // the gateways in their own pass, so one whose cut is still just off the right edge shows its near half as it comes
+  // (drawn with the places, it popped in 75 units wide the moment the cut reached the edge)
+  for (let g = B.zoneAt(Math.max(0, x0 - GATE / 2)), guard = 0; g.start - GATE / 2 < x1 && guard < 8; guard++) {
+    if (g.n > 0 && g.start + GATE / 2 > x0) gate(ctx, v, g.start);
+    g = B.zoneAt(g.start + g.len);
   }
 }
