@@ -11,8 +11,9 @@ in the air; the Eagle is unchanged. The run starts at 120 units a second (was 16
 `fireSpeed` over the run's speed, 200 at the start toward 460 (about 285 at 1,000 yards, 380 at 3,000; was a fixed 400),
 set when it's fired (`e.v`). The hazards still come by distance as before. `tools/blitz/check-fair.cjs` (new): a beam
 search plays seeded runs on foot (no rides) at the narrowest band and reports any seed with no way through (`--seeds`,
-`--yards`, `--beam`, `--per`; `--core` to compare another copy of the rules). Verify it (480 seeds to 5,000 yards, beam 64,
-a choice every 1/20 s) and `node tools/blitz/check-blitz.cjs` (the truck faster than the run's own speed).
+`--yards`, `--beam`, `--per`; `--core` to compare another copy of the rules). Verify it (480 seeds to 5,000 yards, beam 96,
+a choice every 1/20 s: its defaults; the merge key holds each state's footballs' lines, since a ball's warning follows him,
+and the culling covers height and speed first, so a slow descent isn't lost) and `node tools/blitz/check-blitz.cjs` (the truck faster than the run's own speed).
 
 ## Blitz Breakout: flaming footballs, a leaderboard and sound (December 1, 2026)
 
