@@ -45,7 +45,7 @@ picture (kept as `tools/blitz/src/case-source.png`), un-warping the photo's lean
 shelf shows its middle, the whole title), `blitz-back-v1.webp` (the printed back, `g.back`: fitted to the slot's width,
 808 x 1202, the room above and below a gradient from its own edges, more below since up close keeps the top) and
 `blitz-disc-v2.webp` (round, the hole clear). The booklet in the lid is our own, never the pamphlet (no Magnet, Shield,
-2x Coins, game modes or endzone: none of them are in the game): `tools/blitz/case-art.cjs` draws `blitz-book-v2.webp`
+2x Coins, game modes or endzone: none of them are in the game): `tools/blitz/booklet.cjs` draws `blitz-book-v2.webp`
 with the game's own art (chosen from three designs by three judges). The first design's v1 pictures stay for old caches.
 Not yet: a scoreboard, sound, a shop. Verify `node tools/blitz/check-blitz.cjs`
 (optional `--shots=<dir>`: the case for four profiles, the title, the charge and the wall, fly/fall/land poses, Space,

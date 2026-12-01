@@ -46,7 +46,7 @@ export const GAMES = [
   {id: 'return', name: 'Return Man', title: 'Return Man', art: 'img/games/return-man-cover.webp', book: 'img/games/return-book.webp', disc: 'img/games/return-disc.webp', badge: 'img/return.webp', cd: 'Next kickoff in'},
   // (Blitz Breakout, Dec 1 2026, Evan: "Start designing a Jetpack joyride like game called blitz breakout": views/blitz.js,
   // the side-on flight game; BETA while it's being designed, no board yet. Its cover, printed back and disc are Evan's art
-  // (Dec 1 2026, cut from his picture of the case by tools/blitz/case_crop.py); the booklet is our own (tools/blitz/case-art.cjs))
+  // (Dec 1 2026, cut from his picture of the case by tools/blitz/case_crop.py); the booklet is our own (tools/blitz/booklet.cjs))
   {id: 'blitz', name: 'Blitz Breakout', title: 'Blitz Breakout', art: 'img/games/blitz-cover-v2.webp', back: 'img/games/blitz-back-v1.webp', book: 'img/games/blitz-book-v2.webp', disc: 'img/games/blitz-disc-v2.webp', beta: true},
   {id: 'keep', name: 'Keepfall', title: 'Keepfall', art: 'img/games/keepfall-cover-v2.webp', book: 'img/games/keepfall-book-v2.webp', disc: 'img/games/keepfall-disc-v2.webp'},
   // (the Media Room, Nov 24 2026, Evan: "Create a new disc on the Home Screen for the media room": every video in the app,

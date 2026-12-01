@@ -7,7 +7,7 @@ Cuts the front cover, the back cover and the disc out of the photo and writes th
                        the room above and below a gradient out of its own edge colours, darkening away; more below,
                        since up close (0.777) the slot keeps the top and loses the foot.
   blitz-disc-v2.webp   706 x 706, round, its middle hole see-through.
-The booklet inside the lid is our own (tools/blitz/case-art.cjs), not the pamphlet in the photo.
+The booklet inside the lid is our own (tools/blitz/booklet.cjs), not the pamphlet in the photo.
 A changed cut gets a new version number (and its paths in views/games.js and sw.js).
 Usage: python3 tools/blitz/case_crop.py
 """
