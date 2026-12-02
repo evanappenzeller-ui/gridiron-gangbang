@@ -3,7 +3,8 @@
 // day, core/blitz.js START). Shown in the game (views/blitz.js: the title's and the card's Leaderboard).
 // Each profile's day bests ride on the phone's board doc (players/{uid}, core/daily.js) under its own profile key, so a
 // phone that changes who it is never posts one person's runs under another's name: bb1: {<profile key>: {<day>: {y
-// (yards), c (that run's coins), t (when)}}}. A profile posts a day when its best beats what its doc has (once the board
+// (yards), c (that run's coins), t (when), b (when that run was boosted: core/blitz.js BOOST, 1 a Head Start, 2 a Second
+// Wind; tagged on the rows)}}}. A profile posts a day when its best beats what its doc has (once the board
 // has loaded, after each run and when the app comes back), so a day posts a few times, not every run. An unselected
 // phone ('visitor') posts nothing. Across a person's phones, a day's best is the longest (the earliest on a tie).
 // The profile's challenge level (core/blitz-challenges.js) rides beside its days, from level 2: bb1.<profile key>.lv =
@@ -20,10 +21,12 @@ import {visitWho, guestKeyOf} from './realm-active.js';
 export const F = 'bb1';
 const POST_BACK = 7, MAX_YD = 999999;
 const docs = () => daily.LB.raw || daily.LB.players || [];
-/** A posted day, cleaned ({y, c, t}), or null. */
+/** A posted day, cleaned ({y, c, t, and b when it was boosted}), or null. */
 export function entryOf(v) {
   if (!v || typeof v !== 'object' || !Number.isInteger(v.y) || v.y < 0 || v.y > MAX_YD) return null;
-  return {y: v.y, c: Number.isInteger(v.c) && v.c >= 0 ? v.c : 0, t: Number(v.t) || 0};
+  const e = {y: v.y, c: Number.isInteger(v.c) && v.c >= 0 ? v.c : 0, t: Number(v.t) || 0};
+  if (Number.isInteger(v.b) && v.b > 0 && v.b <= 3) e.b = v.b;
+  return e;
 }
 // Every profile on the board: key -> {key, who, days: {n: the best entry across its docs}}. (A guest who renames moves
 // their runs to the new name on their phone and clears the old one off their doc: drain() and autoPost, below.)
@@ -53,7 +56,7 @@ function ranked(rows) {
   return rows;
 }
 /** Day n's board: each person's best run that day, longest first (a tie: whoever ran it first). Rows: {key, name,
- *  managerId, guest, me, lv (their challenge level, 0 when not posted), y, c, t, rank}. */
+ *  managerId, guest, me, lv (their challenge level, 0 when not posted), y, c, t, b (boosted: BOOST bits), rank}. */
 export function boardRows(n = B.dayNumber(), list = docs()) {
   const rows = [];
   profiles(list).forEach(p => { const e = p.days[n]; if (e) rows.push(rowOf(p, e)); });
@@ -103,7 +106,7 @@ export async function autoPost() {
   const rec = B.load(key), top = B.dayNumber(), out = {};
   Object.keys(rec.days).map(Number).filter(n => n <= top && n > top - POST_BACK).forEach(n => {
     const d = rec.days[n], e = entryOf(posted[n]), had = sent.get(key + ':' + n);
-    if ((!e || d.y > e.y) && !(had != null && had >= d.y)) out[n] = {y: d.y, c: d.c, t: d.t || Date.now()};
+    if ((!e || d.y > e.y) && !(had != null && had >= d.y)) { out[n] = {y: d.y, c: d.c, t: d.t || Date.now()}; if (d.b) out[n].b = d.b; }
   });
   // the level, from 2, when it's higher than the doc's (and not sent already)
   const lv = rec.ch.lv, hadLv = posted.lv && Number.isInteger(posted.lv.l) ? posted.lv.l : 0, sentLv = sent.get(key + ':lv') || 0;

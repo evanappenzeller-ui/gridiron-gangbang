@@ -305,8 +305,9 @@ html.rm .bb-done, html.rm .bb-done.is-on { translate: -50% 0; }
 .bb-gr-done span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bb-gr .bb-gl { margin-top: 6px; }
 .bb-gr .bb-note { margin: 0; }
+/* (660 px tall or less: the run's card drops its stats, which the HUD's coins and the Shop's say already) */
+@media (max-height: 660px) { .bb-over-card .bb-stats { display: none; } }
 @media (max-height: 600px) {
-  .bb-over-card .bb-stats { display: none; }
   .bb-over-card .bb-yd b { font-size: 56px; }
   .bb-gr .bb-g { min-height: 23px; }
 }
@@ -348,3 +349,12 @@ html.rm .bb-up-b .bb-badge { animation: none; }
 .bb-lvls .bb-item.is-now { box-shadow: inset 0 0 0 1.5px #FFD23F; }
 .bb-lvls .bb-item:not(.is-past):not(.is-now) .bb-badge { background: rgba(255,255,255,.12); color: rgba(255,255,255,.75); box-shadow: none; }
 .bb-tag.is-lock { color: rgba(255,255,255,.72); background: rgba(255,255,255,.08); }
+
+/* ---------------------------------------------------------------- Boosted runs, tagged (a Head Start's rocket, a Second Wind's shield) */
+.bb-bst { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 1px; padding: 2px 4px; border-radius: 7px; background: rgba(127,227,255,.14); box-shadow: inset 0 0 0 1px rgba(127,227,255,.35); }
+.bb-bst svg { width: 15px; height: 15px; }
+.bb-bst-key { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.bb-bst-key .bb-bst { margin-left: 4px; }
+.bb-bst-key .bb-bst:first-child { margin-left: 0; }
+.bb-bst-note { display: flex; align-items: center; justify-content: center; gap: 6px; margin: -6px 0 10px; font-size: 12px; color: #7FE3FF; }
+@media (max-height: 600px) { .bb-bst-note { margin: -4px 0 6px; } }

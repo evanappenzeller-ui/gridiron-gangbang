@@ -359,6 +359,8 @@ const real = e => !/ERR_FAILED|net::/.test(e); // (off-site requests are blocked
     await p.click('[data-bb-tab="today"]');
     const mine = await p.$$eval('.bb-board-card .bb-r.is-me', els => els.map(e => e.getAttribute('aria-label')));
     assert.ok(mine.length === 1 && /Mason, you: /.test(mine[0]), `his row is his (${JSON.stringify(mine)})`);
+    assert.deepEqual(await p.$$eval('.bb-board-card .bb-bst, .bb-board-card .bb-bst-key', els => els.length), 0, 'a plain run: no tag, no key');
+    assert.equal(await p.$('.bb-over-card .bb-bst-note'), null, 'and no boost note on its card');
     await shot(p, '15-board-after');
     await p.click('[data-bb-board-done]');
     await p.waitForSelector('.bb-over-card');
@@ -579,6 +581,8 @@ const real = e => !/ERR_FAILED|net::/.test(e); // (off-site requests are blocked
       await boot(p, '#/puzzles/blitz');
       await p.waitForSelector('.v-blitz .bb-title-card', {timeout: 20000});
       await hook(p);
+      await lbOff(p);
+      await standIn(p, 'doc-mason-shop');
       assert.match(await p.$eval('[data-bb-shop]', el => el.textContent), /3,000 coins/, 'the title shows the coins to spend');
       assert.equal(await p.$('.bb-title-card [data-bb-hs]'), null, 'no Head Start switch without one');
       await p.click('[data-bb-shop]');
@@ -698,6 +702,19 @@ const real = e => !/ERR_FAILED|net::/.test(e); // (off-site requests are blocked
       r = await rec();
       assert.ok(r.runs === 5 && r.shop.mag === 2 && r.shop.suit === 'royal' && !r.shop.head && !r.shop.wind && r.coins >= 602, `the run banked, the shop kept (${JSON.stringify(r)})`);
       assert.equal(await p.$('.bb-over-card [data-bb-hs]'), null, 'no Head Start left to switch');
+      // a boosted run (the Head Start and the Second Wind): the card says so, its post carries the tag, its row wears it
+      assert.equal(await p.$eval('.bb-over-card .bb-bst-note', e => e.textContent), 'Boosted by a Head Start and a Second Wind: tagged on the leaderboard', 'the card says the run was boosted');
+      await p.waitForFunction(() => window.__posts.some(b => b.bb1 && b.bb1.m_mason), null, {timeout: 4000});
+      const tagged = await p.evaluate(async () => { const n = (await import('/js/core/blitz.js')).dayNumber(), b = window.__posts.find(x => x.bb1 && x.bb1.m_mason); return b.bb1.m_mason[n]; });
+      assert.equal(tagged.b, 3, `the post carries the boost (${JSON.stringify(tagged)})`);
+      await p.click('.bb-over-card [data-bb-board]'); await p.waitForSelector('.bb-board-card .bb-r');
+      await p.click('[data-bb-tab="today"]');
+      const brows = await p.$$eval('.bb-board-card .bb-r', els => els.map(e => [e.querySelector('.bb-r-nm b').textContent, e.querySelectorAll('.bb-bst svg').length, e.getAttribute('aria-label')]));
+      const bm = brows.find(r => /^Mason/.test(r[0])), be = brows.find(r => /^Evan/.test(r[0]));
+      assert.ok(bm && bm[1] === 2 && /yards, boosted with a Head Start and a Second Wind\./.test(bm[2]) && be && be[1] === 0 && !/boosted/.test(be[2]), `the rows tag the boosted run (${JSON.stringify(brows)})`);
+      assert.match(await p.$eval('.bb-board-card .bb-bst-key', e => e.textContent), /Head Start\s+Second Wind: a boosted run/, 'a key to the tags');
+      await shot(p, '35-boosted-row');
+      await p.click('[data-bb-board-done]'); await p.waitForSelector('.bb-over-card');
       assert.equal(await p.evaluate(() => localStorage.getItem('gg-blitz:m_evan:v1')), null, "nothing on Evan's record");
       // the shop from the run's card (a Head Start bought), and Escape back: the card's banked coins are what's left
       await p.click('.bb-over-card [data-bb-shop]');
@@ -1015,7 +1032,7 @@ const real = e => !/ERR_FAILED|net::/.test(e); // (off-site requests are blocked
       await p.waitForSelector('.bb-over-card'); await p.waitForTimeout(400);
       const card = await p.evaluate(() => { const r = e => document.querySelector(e).getBoundingClientRect(), g = r('[data-bb]'); return {top: r('.bb-over-card').top, bottom: r('.bb-over-card').bottom, hud: r('.bb-hud').bottom, H: g.bottom,
         stats: getComputedStyle(document.querySelector('.bb-over-card .bb-stats')).display, done: !!document.querySelector('.bb-gr-done'), back: r('.bb-over-card [data-back]').right, W: g.right}; });
-      assert.ok(card.top >= card.hud + 4 && card.bottom <= card.H && card.done && card.back <= card.W && (h > 600 || rot || card.stats === 'none'), `${w} x ${h}: the run's card fits (${JSON.stringify(card)})`);
+      assert.ok(card.top >= card.hud + 4 && card.bottom <= card.H && card.done && card.back <= card.W && (h > 660 || rot || card.stats === 'none'), `${w} x ${h}: the run's card fits (${JSON.stringify(card)})`);
       await shot(p, `46-over-${w}x${h}`);
       assert.deepEqual(errors, [], `${w} x ${h}: no errors`);
       await c.close();

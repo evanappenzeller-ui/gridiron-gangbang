@@ -927,6 +927,45 @@ const BANNED = /mission|joyride|barry|\bstars?\b/i;
     assert.equal(await BD.autoPost(), false); assert.equal(posts.length, 0);
   });
 
+  // =================================================================== 12. Boosted runs, tagged (a Head Start: 1, a Second Wind: 2)
+  await t('boost', 'a run\'s boost (Head Start 1, Second Wind used 2, both 3; a Second Wind held but unused, the magnet: none) rides on its day\'s best, and goes when a longer plain run beats it', () => {
+    reset();
+    assert.deepEqual([B.boostOf({headYd: 300}), B.boostOf({winds: 1}), B.boostOf({headYd: 300, winds: 2}), B.boostOf({wind: 1, magR: 105}), B.boostOf({})], [1, 2, 3, 0, 0]);
+    const at = new Date(2026, 11, 2, 12), n = B.dayNumber(at), run = (yd, o = {}) => ({dist: yd * B.YD, coins: 1, phase: 'over', ...o});
+    B.bank(run(400, {headYd: 300}), 'g_b1', at);
+    assert.equal(B.load('g_b1').days[n].b, 1, 'a Head Start');
+    B.bank(run(300), 'g_b1', at);
+    assert.deepEqual([B.load('g_b1').days[n].y, B.load('g_b1').days[n].b, B.load('g_b1').days[n].r], [400, 1, 2], 'a shorter plain run keeps the boosted best and its tag');
+    B.bank(run(500), 'g_b1', at);
+    assert.ok(!('b' in B.load('g_b1').days[n]), 'a longer plain run: no tag');
+    B.bank(run(600, {winds: 1}), 'g_b1', at); assert.equal(B.load('g_b1').days[n].b, 2, 'a Second Wind');
+    B.bank(run(700, {headYd: 300, winds: 1}), 'g_b1', at); assert.equal(B.load('g_b1').days[n].b, 3, 'both');
+    // a stored tag is kept whole or dropped
+    store.set(B.storageKey('g_b2'), JSON.stringify({best: 9, coins: 0, runs: 3, days: {5: {y: 9, c: 0, t: 1, r: 1, b: 2}, 6: {y: 8, c: 0, t: 1, r: 1, b: 7}, 7: {y: 7, c: 0, t: 1, r: 1, b: '1'}}}));
+    const d = B.load('g_b2').days;
+    assert.deepEqual([d[5].b, 'b' in d[6], 'b' in d[7]], [2, false, false]);
+  });
+  await t('boost', 'the board: a posted tag is read (1-3 only), a person\'s day best carries its own run\'s tag, and a profile posts it with its day best', async () => {
+    if (!BD) throw new Error('core/blitz-board.js did not import in node');
+    assert.deepEqual([BD.entryOf({y: 5, c: 1, t: 2, b: 1}), BD.entryOf({y: 5, b: 4}), BD.entryOf({y: 5, b: 0}), BD.entryOf({y: 5, b: '2'})], [{y: 5, c: 1, t: 2, b: 1}, {y: 5, c: 0, t: 0}, {y: 5, c: 0, t: 0}, {y: 5, c: 0, t: 0}]);
+    const list = [{id: 'a', bb1: {'u_ryan-dow': {3: {y: 300, c: 1, t: 5, b: 1}}}}, {id: 'b', bb1: {'u_ryan-dow': {3: {y: 200, c: 1, t: 4}}}},
+      {id: 'c', bb1: {'u_ryan-stewart': {3: {y: 250, c: 1, t: 5}}}}, {id: 'd', bb1: {'u_ryan-stewart': {3: {y: 260, c: 1, t: 6, b: 2}}, 'u_ryan-younggreen': {3: {y: 10, c: 0, t: 1}}}}];
+    const rows = Object.fromEntries(BD.boardRows(3, list).map(r => [r.key, [r.y, r.b || 0]]));
+    assert.deepEqual(rows, {'u_ryan-dow': [300, 1], 'u_ryan-stewart': [260, 2], 'u_ryan-younggreen': [10, 0]});
+    assert.deepEqual(BD.seasonRows(list, 3).map(r => r.b || 0), [1, 2, 0], 'the season\'s best carries its tag');
+    reset();
+    const LB = DAILY.LB, posts = [], doc = {id: 'me2', nick: 'Ryan Dow', bb1: {}};
+    Object.assign(LB, {merge: async body => { if (body.bb1) posts.push(JSON.parse(JSON.stringify(body))); }, ready: true, uid: 'me2', off: false, synced: true, all: [doc], raw: [doc]});
+    DATA.setGuest('Ryan Dow'); await tick();
+    const n = B.dayNumber();
+    put('u_ryan-dow', {main: MAIN({best: 400, runs: 2, days: {[n]: {y: 400, c: 3, t: 9, r: 2, b: 3}, [n - 1]: {y: 120, c: 1, t: 8, r: 1}}})});
+    posts.length = 0;
+    assert.equal(await BD.autoPost(), true);
+    const p = posts[0].bb1['u_ryan-dow'];
+    assert.deepEqual([p[n], p[n - 1]], [{y: 400, c: 3, t: 9, b: 3}, {y: 120, c: 1, t: 8}], 'tagged and untagged days post as they are');
+    DATA.setGuest(null); await tick();
+  });
+
   const secs = ((Date.now() - t0) / 1000).toFixed(1);
   if (fails.length) {
     console.log(`check-challenges: ${fails.length} of ${checks} checks FAILED in ${areas.size} areas (${secs} s): ${fails.join('; ')}`);

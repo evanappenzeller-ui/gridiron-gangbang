@@ -9,7 +9,7 @@
 // World units: y down, the band 0..H (ceiling CEIL, the floor FLOOR under his feet); x along the run, the camera's left
 // edge at s.x. 12 units are a yard.
 // Exports: H, FLOOR, CEIL, YD, SCENES, SCENE_TOP, sceneScale(sc), sceneWidth(sc), zoneAt(x), VEHICLES, newRun(seed, vw),
-// step(s, dt, held), yards(s), ownYards(s), tallyOf(s), SKIM, BOOST_V, ITEM_MAX, chKey(p), cleanCh(v),
+// step(s, dt, held), yards(s), ownYards(s), BOOST, boostOf(s), tallyOf(s), SKIM, BOOST_V, ITEM_MAX, chKey(p), cleanCh(v),
 // playerBody(s), segDist, G, THRUST, VMAX_UP, VMAX_DN, speedAt(dist), fireSpeed(dist), BALL, START, dayNumber(t), profileKey(), storageKey(p), shopKey(p), load(p), save(rec, p), bank(run, p, at),
 // moveRecord(from, to).
 import {profileKey as selectedProfileKey} from './realm-active.js';
@@ -87,6 +87,10 @@ const pick = (s, arr) => arr[Math.floor(s.rng() * arr.length) % arr.length];
 export const yards = s => Math.max(0, Math.floor(s.dist / YD));
 /** The run's yards less a Head Start's (what the challenges count; a run quit during the boost: 0). */
 export const ownYards = s => Math.max(0, yards(s) - (s.headYd || 0));
+/** What boosted a run's yards (the leaderboard tags it): BOOST.head (it began with a Head Start) | BOOST.wind (a Second Wind
+ *  saved it); 0: neither. (The Coin Magnet only pulls coins: never a boost.) */
+export const BOOST = {head: 1, wind: 2};
+export const boostOf = s => ((s.headYd || 0) > 0 ? BOOST.head : 0) | ((s.winds || 0) > 0 ? BOOST.wind : 0);
 /** What the challenges read from a run (core/blitz-challenges.js): yards (his own), coins (not in a Head Start), whole
  *  coin patterns, footballs dodged, chains skimmed, rides picked up and wrecked, hops, first-down volleys beaten, the
  *  longest flight on foot and the yards on the turf (yards). */
@@ -491,7 +495,9 @@ function cleanDays(v) {
   if (!v || typeof v !== 'object') return out;
   Object.keys(v).map(Number).filter(n => Number.isInteger(n) && n >= 1).sort((a, b) => b - a).slice(0, KEEP_DAYS).forEach(n => {
     const d = v[n];
-    if (d && typeof d === 'object' && Number.isFinite(+d.y)) out[n] = {y: whole(d.y, MAX_YD), c: whole(d.c), t: Number(d.t) || 0, r: Math.max(1, whole(d.r))};
+    if (!d || typeof d !== 'object' || !Number.isFinite(+d.y)) return;
+    out[n] = {y: whole(d.y, MAX_YD), c: whole(d.c), t: Number(d.t) || 0, r: Math.max(1, whole(d.r))};
+    if (Number.isInteger(d.b) && d.b >= 1 && d.b <= 3) out[n].b = d.b; // (the day's best was boosted: BOOST)
   });
   return out;
 }
@@ -573,7 +579,9 @@ export function bank(run, profile = profileKey(), at = new Date(), settle = null
   if (run.banked) return run.banked;
   const rec = load(profile), yd = Math.min(MAX_YD, yards(run)), newBest = yd > rec.best, n = dayNumber(at);
   const day = rec.days[n], dayBest = !day || yd > day.y;
-  const days = Object.assign({}, rec.days, {[n]: dayBest ? {y: yd, c: run.coins, t: at.getTime(), r: (day ? day.r : 0) + 1} : {...day, r: day.r + 1}});
+  const b = boostOf(run), best = {y: yd, c: run.coins, t: at.getTime(), r: (day ? day.r : 0) + 1};
+  if (b) best.b = b; // (a boosted run: its tag goes with it to the leaderboard)
+  const days = Object.assign({}, rec.days, {[n]: dayBest ? best : {...day, r: day.r + 1}});
   const next = {best: Math.max(rec.best, yd), coins: rec.coins + run.coins, runs: rec.runs + 1, coinsBest: Math.max(rec.coinsBest, run.coins), days: cleanDays(days), shop: rec.shop, ch: rec.ch};
   const goals = settle ? settle(next, run, profile) : null;
   if (!save(next, profile)) return {rec, newBest, dayBest, saved: false, goals: null};

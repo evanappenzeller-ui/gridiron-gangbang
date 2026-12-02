@@ -199,15 +199,21 @@ function boardBody(tab) {
   const rows = tab === 'season' ? BB.seasonRows() : BB.boardRows();
   const foot = B.profileKey() === 'visitor' ? note('Pick who you are (Who are you?) to put your runs on the board.') : '';
   if (!rows.length) return note(tab === 'season' ? 'No runs on the board yet.' : 'No runs on the board today. Be the first.') + foot;
-  return `<ol class="bb-rows">${rows.map(r => rowHTML(r, tab)).join('')}</ol>${foot}`;
+  // (a key to the tags, when one shows)
+  const key = rows.some(r => r.b) ? `<p class="bb-note is-small bb-bst-key">${boostTag(B.BOOST.head)} Head Start ${boostTag(B.BOOST.wind)} Second Wind: a boosted run</p>` : '';
+  return `<ol class="bb-rows">${rows.map(r => rowHTML(r, tab)).join('')}</ol>${key}${foot}`;
 }
+// a boosted run's tag: the marks of what boosted it, and its words
+const boostWords = b => [b & B.BOOST.head ? 'a Head Start' : '', b & B.BOOST.wind ? 'a Second Wind' : ''].filter(Boolean).join(' and ');
+const boostTag = b => `<span class="bb-bst" aria-hidden="true">${b & B.BOOST.head ? GEAR_ICON.head : ''}${b & B.BOOST.wind ? GEAR_ICON.wind : ''}</span>`;
 function rowHTML(r, tab) {
   const sub = (r.lv >= 2 ? `Lv ${r.lv} · ` : '') + (tab === 'season' ? `${plural(r.played, 'day')} played` : plural(r.c, 'coin'));
-  const label = `${ui.ordinal(r.rank)}, ${r.name}${r.me ? ', you' : ''}${r.guest ? ', guest' : ''}${r.lv >= 2 ? `, level ${r.lv}` : ''}: ${nf(r.y)} yards. ${sub.replace(/^Lv \d+ · /, '')}`;
+  const label = `${ui.ordinal(r.rank)}, ${r.name}${r.me ? ', you' : ''}${r.guest ? ', guest' : ''}${r.lv >= 2 ? `, level ${r.lv}` : ''}: ${nf(r.y)} yards${r.b ? `, boosted with ${boostWords(r.b)}` : ''}. ${sub.replace(/^Lv \d+ · /, '')}`;
   return `<li class="bb-r${r.me ? ' is-me' : ''}" aria-label="${esc(label)}">`
     + `<span class="bb-r-rk${r.rank <= 3 ? ' is-r' + r.rank : ''}" aria-hidden="true">${r.rank}</span>`
     + `<span class="bb-r-av" aria-hidden="true">${ui.nickAvatar(r.name, {size: 30, managerId: r.managerId || null, you: r.me})}</span>`
     + `<span class="bb-r-nm" aria-hidden="true"><b>${esc(r.name)}${r.me ? ' <i>YOU</i>' : r.guest ? ' <i class="is-g">GUEST</i>' : ''}</b><small>${esc(sub)}</small></span>`
+    + (r.b ? boostTag(r.b) : '')
     + `<span class="bb-r-v" aria-hidden="true"><b>${nf(r.y)}</b><small>YDS</small></span></li>`;
 }
 function cardOver(s) {
@@ -218,6 +224,7 @@ function cardOver(s) {
     + `<p class="bb-kick">${esc(why)}</p>`
     + `<p class="bb-yd"><b>${nf(yd)}</b><small>YARDS</small></p>`
     + (res.newBest ? `<p class="bb-best is-new">NEW BEST</p>` : `<p class="bb-best">Best ${nf(res.rec.best)} yds</p>`)
+    + (B.boostOf(run) ? `<p class="bb-bst-note">${boostTag(B.boostOf(run))}<span>Boosted<span class="sr-only"> by ${esc(boostWords(B.boostOf(run)))}</span>: tagged on the leaderboard</span></p>` : '')
     + goalsBlockHTML(s)
     + `<div class="bb-stats"><span><b>${nf(run.coins)}</b><small>Coins this run</small></span><span><b>${nf(now.coins)}</b><small>Coins banked</small></span><span><b>${nf(run.vehicles)}</b><small>Rides</small></span></div>`
     + linksHTML(now)
@@ -720,6 +727,7 @@ function finish(s) {
   s.resultKey = runKey(s);
   s.result = B.bank(s.run, s.resultKey, new Date(), CH.settle);
   clearToasts(s); hint(s, false);
+  clearTimeout(s.bannerT); const bn = s.el.querySelector('[data-bb-banner]'); if (bn) bn.classList.remove('is-on'); // (the card has the floor)
   BB.autoPost().then(posted => { if (posted) boardChanged(s); });
   const g = s.result.goals, ups = (g && g.ups) || [], sum = g ? g.done.reduce((a, d) => a + d.xp, 0) : 0;
   const said = `${nf(B.yards(s.run))} yards, ${nf(s.run.coins)} coins${s.result.newBest ? ', a new best' : ''}.`
