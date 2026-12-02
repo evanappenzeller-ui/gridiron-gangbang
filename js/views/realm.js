@@ -1194,6 +1194,32 @@ function logHTML(s, now) {
       : `<div class="rl-acts rl-ex-acts"><button type="button" class="rl-act" data-rl-ex-new>${F.dragonExamplesForMe() ? 'New dragon samples' : 'New examples'}</button>${ex.length ? '<button type="button" class="rl-act" data-rl-ex-clear>Clear examples</button>' : ''}</div>`);
 }
 /** Build: everything you can put up, what it costs, how many more the Castle allows. */
+// Suggested upgrades (the owner, Dec 2 2026: "Add a suggested upgrade section"): the top of the Build sheet, what
+// core/realm.js suggestedUpgrades() picks, each a row to its building's card (where Upgrade is, as ever: a row spends
+// nothing). Its state in words and colour: Ready, the builder's job, what it's short, or storage first.
+export function suggestedHTML(s, now = Date.now()) {
+  const list = F.suggestedUpgrades(s, now);
+  const job = s.b.filter(b => b.u > now).sort((a, b) => a.u - b.u)[0];
+  const head = `<h3 class="rl-sh-h">Suggested upgrades${job ? ` <span>your builder is free in ${dur(job.u - now)}</span>` : ''}</h3>`;
+  if (!list.length) {
+    const th = F.keepOf(s);
+    return head + `<p class="rl-sh-note rl-sug-none">${job ? `Nothing else to raise till the ${esc(F.KINDS[job.t].name)} is done.`
+      : th >= F.MAX_KEEP ? 'Everything is at its top level.' : `Everything is as high as Castle level ${th} allows.`}</p>`;
+  }
+  const stateOf = x => x.state === 'ready' ? 'Ready'
+    : x.state === 'busy' ? 'Builder busy'
+    : x.state === 'training' ? 'Training under way'
+    : x.state === 'room' ? `Needs more ${F.CUR_NAME[x.pay]} storage`
+    : `${nf(x.short)} more ${F.CUR_NAME[x.pay]}`;
+  return head + '<div class="rl-building-list rl-sug">' + list.map(x => {
+    const b = s.b.find(q => q.i === x.id), K = F.KINDS[x.t], st = stateOf(x);
+    const label = `${K.name}, level ${b.l} to ${x.to}. ${x.reason}. ${upgradeBenefit(b)}. ${nf(x.cost)} ${F.CUR_NAME[x.pay]}${x.time ? `, ${dur(x.time * 1000)}` : ''}. ${st}.`;
+    return `<button type="button" class="rl-building-row rl-sug-row is-${x.state}" data-rl-suggest="${x.id}" aria-label="${esc(label)}">`
+      + `<span class="rl-building-pic" aria-hidden="true">${picOf(x.t, MY_HOUSE)}</span>`
+      + `<span><b>${esc(K.name)} <i class="rl-sug-lv">${b.l} → ${x.to}</i></b><small class="rl-sug-why">${esc(x.reason)}</small><small>${esc(upgradeBenefit(b))}</small></span>`
+      + `<span class="rl-sug-end">${curHTML(x.pay, x.cost)}<em class="rl-sug-st">${esc(st)}</em>${x.time ? `<small>${dur(x.time * 1000)}</small>` : ''}</span></button>`;
+  }).join('') + '</div>';
+}
 function shopHTML(s) {
   const th = F.keepOf(s);
   const groups = [['Treasure', ['mine', 'farm', 'treasury', 'granary']], ['Army', ['barracks', 'camp', 'hatchery']], ['Defense', ['cannon', 'ballista', 'tower', 'trebuchet', 'cauldron', 'wall']]];
@@ -1203,12 +1229,25 @@ function shopHTML(s) {
       + `<span class="rl-shop-cost">${curHTML(chk.pay, chk.cost)}</span><small>${n}/${cap}${chk.ok ? (chk.time && k !== 'hut' ? ` · ${dur(chk.time * 1000)}` : ' · at once') : ` · ${esc(chk.why)}`}</small></button>`;
   };
   return `<p class="rl-sh-lead">Castle level ${th}: raise it for more of everything.</p>`
+    + suggestedHTML(s)
     + groups.map(([h, ks]) => `<h3 class="rl-sh-h">${h}</h3><div class="rl-shop">${ks.map(card).join('')}</div>`).join('');
 }
 function shopSheet(st) {
-  const sh = realmSheet({title: 'Build', cls: 'sh-rl', detents: ['large'], body: shopHTML(F.mine())});
+  const sh = realmSheet({title: 'Build', cls: 'sh-rl', detents: ['large'], body: shopHTML(F.mine()),
+    returnFocus: () => st.el.querySelector('[data-rl-card]') || st.el.querySelector('[data-rl-shop]')});
   sh.body.addEventListener('click', e => {
     if (st.dead || !F.mayPlay()) return;
+    const sug = e.target.closest('[data-rl-suggest]');
+    if (sug) {
+      // (to the building's card: its Upgrade button is where it's paid for)
+      const b = F.mine().b.find(x => x.i === +sug.dataset.rlSuggest);
+      if (!b) return;
+      sh.close();
+      const size = F.KINDS[b.t].size;
+      if (st.v) st.v.look(b.x + size / 2, b.y + size / 2, Math.min(42, st.v.zoom));
+      select(st, b.i);
+      return;
+    }
     const c = e.target.closest('[data-rl-buy]');
     if (!c) return;
     const k = c.dataset.rlBuy, chk = F.canBuild(F.mine(), k);
