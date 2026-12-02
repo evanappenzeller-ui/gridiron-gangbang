@@ -1,7 +1,7 @@
 // Home's console dashboard, drawn (Dec 2 2026, Evan: "The floating games you swipe through seems old school", then
 // "Console dashboard (PlayStation 5, Xbox, Netflix)"): in place of the shelf of game cases, one game leads ("Up next":
-// its cover, where it stands, Play) and every other game is a tile in a row you swipe along: Still to play today,
-// Keep playing, Favorites, New, Played today, Watch. Everyone's the same: nothing here asks who the phone is.
+// its cover, where it stands, Play) and every other game is a tile in a row you swipe along: Daily games,
+// Play anytime, Favorites, Watch (Dec 2 2026: "Sort on the Home Screen by daily games and the others"). Everyone's the same: nothing here asks who the phone is.
 //   views/dash-model.js arranges it (pure: which game leads, which row each tile is in, every word on it);
 //   this file gathers what that needs (each game's state from views/games.js, the profile's record from
 //   core/home-record.js, the "waiting for you" signals, below), draws the plan and keeps it up to date;
@@ -48,7 +48,7 @@ const safe = (f, d = null) => { try { const v = f(); return v == null ? d : v; }
 
 // ============================================================================ What only Home reads
 // The cores a signal needs, each imported at idle, once a session (X.hub: undefined not tried, null not there).
-const X = {L: null, F: null, B: null, BB: null, CH: null, press: null, media: null, MV: null, hub: undefined};
+const X = {L: null, F: null, press: null, media: null, MV: null, hub: undefined};
 const ASKED = new Set(), MOUNTED = new Set();
 function lazy(name, load, set) {
   if (ASKED.has(name)) return;
@@ -121,27 +121,6 @@ function rivalsInto(key, now, put, facts) {
   facts.dynasty = {ladder: n};
   if (s.dd !== home.dayOf(now)) put('dynasty', signal('pack'));
 }
-// Blitz: best yards and the level from the record; today's run and place, and being passed, once its board is loaded.
-function blitzInto(key, now, day, put, facts) {
-  const k = key || 'visitor', raw = stored(`gg-blitz:${k}:v1`);
-  if (!raw) return;
-  const whole = x => (Number.isFinite(+x) && +x > 0 ? Math.floor(+x) : 0);
-  const ch = stored(`gg-blitz-ch:${k}:v1`), lv = Math.max(1, whole(ch && ch.lv));
-  const f = facts.blitz = {best: whole(raw.best), lv, title: X.CH ? safe(() => X.CH.titleOf(lv), '') : '', today: 0, place: null};
-  if (!X.B || !X.BB) return;
-  try {
-    const n = X.B.dayNumber(new Date(now));
-    f.today = whole(raw.days && raw.days[n] && raw.days[n].y);
-    if (X.BB.boardState() !== 'ready') return;
-    const rows = X.BB.boardRows(n), me = rows.find(r => r.me);
-    if (!me) return;
-    f.place = {rank: me.rank, of: rows.length};
-    if (!f.today) f.today = whole(me.y);
-    if (!daily.LB.synced) return; // (the baseline only from a board the server has confirmed)
-    const up = rows.filter(r => r.rank < me.rank), seen = home.seenPlace('blitz', day, me.rank, up.map(r => r.key), now);
-    if (seen.passed) put('blitz', signal('passed', {by: (up.find(r => r.key === seen.by[0]) || {}).name || ''}));
-  } catch (e) { console.error(e); }
-}
 // A live Rivals battle you're in, else the first challenge waiting for you.
 function liveNow() {
   const L = X.L;
@@ -191,7 +170,6 @@ function gather({retrying = false} = {}) {
   });
   if (has('keep')) keepInto(key, now, put, facts);
   if (has('dynasty')) rivalsInto(key, now, put, facts);
-  if (has('blitz')) blitzInto(key, now, day, put, facts);
   const live = has('dynasty') ? liveNow() : null;
   const eps = has('media') ? safe(episodesNow, {list: [], top: null}) : {list: [], top: null};
   if (eps.top && home.notePresser(eps.top.key, now) && !X.media.watched(eps.top.id))
@@ -517,7 +495,15 @@ export function mountDash(el, ctx, opts = {}) {
     if (inside && !el.contains(document.activeElement)) focusOn((fid && tilesOf(fid)[0]) || playBtn());
     if (animate) {
       const said = [];
-      now.forEach((row, id) => { if (row === 'done' && was.get(id) !== 'done' && (was.has(id) || old.hero.id === id)) { const g = byId(id); if (g) said.push(`${g.name} finished: moved to Played today.`); } });
+      // (a daily game finished: it moves along Daily games, after the ones still to play)
+      const fin = q => { const m = new Set(); q.rows.forEach(r => r.cells.forEach(c => { if (c.fin) m.add(c.id); })); if (q.heroTile && q.heroTile.fin) m.add(q.heroTile.id); return m; };
+      const f0 = fin(old), f1 = fin(p);
+      now.forEach((row, id) => {
+        if (!f1.has(id) || f0.has(id) || !(was.has(id) || old.hero.id === id)) return;
+        const g = byId(id); if (g) said.push(`${g.name} finished: moved to the end of Daily games.`);
+        // (it slid along its own row, no stand-in flying: it glows once there)
+        if (!fly.some(f => f.id === id)) { const li = st.cells.get(id); if (li) setTimeout(() => glow(li), 300); }
+      });
       if (old.hero.id !== p.hero.id) said.push(p.hero.announce + '.');
       if (said.length) ui.announce(said.join(' '));
     }
@@ -601,9 +587,6 @@ export function mountDash(el, ctx, opts = {}) {
     const key = profileKey();
     lazy('live', () => import('../core/rivals-live.js'), m => { X.L = m; });
     if (key && !X.F && (ui.lsGet('gg-v3-fr1-' + key) != null || myDocs().some(p => p.fr3 && p.fr3[key]))) lazy('realm', () => import('../core/realm.js'), m => { X.F = m; });
-    if (!X.BB && ui.lsGet(`gg-blitz:${key || 'visitor'}:v1`) != null) {
-      lazy('blitz', () => Promise.all([import('../core/blitz-board.js'), import('../core/blitz.js'), import('../core/blitz-challenges.js')]), ([bb, b, ch]) => { X.BB = bb; X.B = b; X.CH = ch; });
-    }
   }
   // Rivals' live side says something every few seconds (its heartbeat): Home is told only when what it shows changed.
   let liveOff = null;
@@ -1045,7 +1028,7 @@ export function mountDash(el, ctx, opts = {}) {
       // back where each rail was (a put-away tab can lose it)
       if (st.scrolls) el.querySelectorAll('.dh-row').forEach(sec => { const x = st.scrolls[sec.dataset.row], rail = sec.querySelector('.dh-rail'); if (x > 0 && rail.scrollLeft === 0) rail.scrollLeft = x; });
       st.scrolls = null;
-      refresh('show'); // (what waited is applied now: a game just finished moves to Played today, the hero moves on)
+      refresh('show'); // (what waited is applied now: a game just finished moves along Daily games, the hero moves on)
       if (!st.pressOff && !st.pressIdle) st.pressIdle = ui.whenIdle(watchPress);
     },
     hide() {

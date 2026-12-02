@@ -4,7 +4,7 @@
 //                 and a member at 375 x 667, 430 x 932, a turned phone and a desktop window: Daily Puzzles is the hero, the
 //                 rows and who is in them, each profile's own record key, the dock inside the frame, pictures loaded
 //   dash/geom     the hero, tiles and dock against the design's tables at eight widths (to a pixel)
-//   dash/flow     Play into the puzzles and back; a daily game finished moves to Played today; a tile opens its page; places
+//   dash/flow     Play into the puzzles and back; a daily game finished moves to the end of Daily games; a tile opens its page; places
 //   dash/pins     hold to pin (touch), Undo, a wobble scrolls instead, the menu on a pinned tile, drag to reorder, right-click,
 //                 the keyboard (roving focus, arrows, the menu), storage that refuses, pins per profile
 //   dash/policy   nothing moves under a finger; quiet for 8 s, or on coming back, it glides into place; Test play

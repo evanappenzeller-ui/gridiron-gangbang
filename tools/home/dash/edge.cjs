@@ -19,7 +19,7 @@ const {serve, phone, boot, settle, dash, SHOTS} = require('./common.cjs');
       await ok('the puzzles can’t be reached: the hero says so; Try again holds on Loading, then says it still can’t', async () => {
         let d = await dash(p);
         assert.deepEqual([d.hero.id, d.hero.eyebrow, d.hero.status, d.hero.play], ['puzzles', 'TODAY’S PUZZLES', 'Can’t reach the puzzles. They need a connection the first time.', 'Try again']);
-        const offline = d.rows.find(x => x.id === 'still');
+        const offline = d.rows.find(x => x.id === 'daily');
         await p.screenshot({path: path.join(SHOTS, 'edge-1-error.png')});
         await p.evaluate(() => document.querySelector('.c-you-btn').focus()); await p.keyboard.press('Tab');
         await p.keyboard.press('Enter');
@@ -54,7 +54,7 @@ const {serve, phone, boot, settle, dash, SHOTS} = require('./common.cjs');
       await p.waitForTimeout(900);
       const shape0 = (await dash(p)).shape;
       await ok('a cold start draws the tiles as they last stood today (the cache), and the first cores change nothing', async () => {
-        assert.match(shape0, /done:kick/);
+        assert.match(shape0, /daily:17-0,drill,return,blitz,kick\|/); // (played: at the end of Daily games)
         const rec = await p.evaluate(() => JSON.parse(localStorage.getItem('gg-home:m_mason:v1')).k);
         assert.deepEqual([rec.kick.kind, rec.kick.st, rec.kick.chip], ['done', '2 made', '2 MADE']);
         await p.addInitScript(() => { window.__first = null; new MutationObserver(() => { const dh = document.querySelector('.dh'); if (dh && !window.__first) window.__first = {shape: dh.dataset.shape, kick: (dh.querySelector('.dh-cell[data-key="kick"] .dh-st') || {}).textContent}; }).observe(document, {childList: true, subtree: true}); });

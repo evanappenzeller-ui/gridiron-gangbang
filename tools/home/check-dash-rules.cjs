@@ -4,7 +4,9 @@
 // the model's own copies of the app's words (the countdown, ordinals, lists, grades, "just released"), the 17 arrange
 // scenarios of the build spec, every tile's status by game and state, a game as the hero and its Play, the Watch
 // row's episodes, the plan's shape and signatures, the partition (every game but the hero's in exactly one status row)
-// over random inputs, and that the model is pure and never asks who the phone is.
+// over random inputs, and that the model is pure and never asks who the phone is. Since Dec 2 2026 Blitz Breakout is a
+// daily game (one run a day) and the rows are Daily games, Play anytime, Favorites and Watch (Evan: "Sort on the Home
+// Screen by daily games and the others").
 // Usage: node tools/home/check-dash-rules.cjs [--verbose] [--runs=3000]
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -42,7 +44,7 @@ async function t(area, name, fn) {
   // (read in a context of its own and copied out, so its arrays are this one's)
   const GAMES = JSON.parse(JSON.stringify(vm.runInNewContext('[' + gm[1].split('\n').filter(l => !l.trim().startsWith('//')).join('\n') + ']')));
   const IDS = GAMES.map(g => g.id);
-  const DAILY = ['puzzles', '17-0', 'drill', 'kick', 'return'], ANYTIME = ['dynasty', 'blitz', 'keep'], CORE = ['17-0', 'drill', 'kick', 'return'];
+  const DAILY = ['puzzles', '17-0', 'drill', 'kick', 'return', 'blitz'], ANYTIME = ['dynasty', 'keep'], CORE = ['17-0', 'drill', 'kick', 'return', 'blitz'];
   const am = /export const ACCENT = (\{[^}]*\});/.exec(GSRC);
   const ACCENT = am ? JSON.parse(JSON.stringify(vm.runInNewContext('(' + am[1] + ')'))) : {};
   // who sees what (views/games.js gamesFor): everyone the lot, a phone that hasn't said who it is all but Rivals
@@ -77,14 +79,15 @@ async function t(area, name, fn) {
     return: {new: {kind: 'new', place: null}, started: {kind: 'started', live: true, place: null},
       done: {kind: 'done', yds: 412, tds: 4, chip: '412 YDS', gold: false, place: {rank: 1, of: 5}},
       far: {kind: 'done', yds: 12345, tds: 123, chip: '12,345 YDS', gold: false, place: null}},
-    dynasty: {new: {kind: 'new'}, started: {kind: 'started'}}, blitz: {new: {kind: 'new'}, started: {kind: 'started'}},
+    blitz: {new: {kind: 'new', place: null}, done: {kind: 'done', yds: 812, chip: '812 YDS', gold: false, place: {rank: 3, of: 6}}},
+    dynasty: {new: {kind: 'new'}, started: {kind: 'started'}},
     keep: {new: {kind: 'new'}, started: {kind: 'started'}}, media: {new: {kind: 'new', go: 'Watch'}, started: {kind: 'started', go: 'Watch'}}
   };
   const pick = o => { const out = {}; IDS.forEach(id => { out[id] = ST[id][o[id] || 'new']; }); return out; };
-  const ALL_DONE = {puzzles: 'done', '17-0': 'done', drill: 'done', kick: 'done', return: 'done'};
+  const ALL_DONE = {puzzles: 'done', '17-0': 'done', drill: 'done', kick: 'done', return: 'done', blitz: 'done'};
   const REC0 = {v: 1, pins: [], last: {}, n: {}, pl: {}, pk: '', pkAt: 0, k: {}, tip: 0};
   // every game that goes on (and the Media Room) opened, a month back: nothing's new, nothing's recent
-  const OLD = {dynasty: NOW - 30 * DAY, blitz: NOW - 31 * DAY, keep: NOW - 32 * DAY, media: NOW - 33 * DAY};
+  const OLD = {dynasty: NOW - 30 * DAY, keep: NOW - 32 * DAY, media: NOW - 33 * DAY};
   const PRESS = {id: 'press:2026-w12', kind: 'press', title: 'Jayton Faces the Media', line: 'Lost 98.40–121.70 to Evan', badge: 'WK 12', poster: 'video/press/2026-w12-jayton-v1.jpg', week: 12, year: 2026, w: null};
   /** An input for arrange: a fresh day for a member who's never opened anything, changed by `o` (kinds: a state's name
    *  by game; rec: laid over the empty record; the rest as arrange takes them). */
@@ -98,7 +101,7 @@ async function t(area, name, fn) {
   const keys = (p, id) => (row(p, id) ? row(p, id).cells.map(x => x.key) : []);
   const cell = (p, id, key) => (row(p, id) ? row(p, id).cells.find(x => x.key === key) : null) || null;
   const texts = h => h.status.map(l => l.text);
-  const STATUS_ROWS = ['still', 'keep', 'new', 'done', 'watch'];
+  const STATUS_ROWS = ['daily', 'anytime', 'watch'];
   /** Every game but the hero's is in exactly one status row, and in the right one for its kind. */
   function partition(p, games) {
     const where = new Map();
@@ -107,7 +110,7 @@ async function t(area, name, fn) {
       const rows = where.get(g.id) || [];
       if (g.id === p.hero.id) return assert.deepEqual(rows, [], `the hero's game (${g.id}) is in no status row`);
       assert.equal(rows.length, 1, `${g.id} is in exactly one status row: ${rows.join() || 'none'}`);
-      const want = g.kind === 'daily' ? ['still', 'done'] : g.kind === 'watch' ? ['watch'] : ['keep', 'new'];
+      const want = g.kind === 'daily' ? ['daily'] : g.kind === 'watch' ? ['watch'] : ['anytime'];
       assert(want.includes(rows[0]), `${g.id} (${g.kind}) is in ${rows[0]}`);
     });
     assert.deepEqual([...where.keys()].filter(id => !games.some(g => g.id === id)), [], 'no game that this phone has not got');
@@ -155,8 +158,8 @@ async function t(area, name, fn) {
     assert.doesNotMatch(code, /\bdata\.(me|user|guest|OWNER)\b|profileKey/, 'no profile');
     assert.equal(M.HERO_PUZZLES_ALL_DAY, false, 'Daily Puzzles leads only until it is finished');
     assert.equal(M.EPISODES_MAX, 5);
-    assert.deepEqual(M.ROWS.map(r => r.id), ['still', 'keep', 'pins', 'new', 'done', 'watch'], 'the rows, in order');
-    assert.deepEqual(M.ROWS.map(r => r.title), ['Still to play today', 'Keep playing', 'Favorites', 'New', 'Played today', 'Watch']);
+    assert.deepEqual(M.ROWS.map(r => r.id), ['daily', 'anytime', 'pins', 'watch'], 'the rows, in order');
+    assert.deepEqual(M.ROWS.map(r => r.title), ['Daily games', 'Play anytime', 'Favorites', 'Watch']);
     assert.deepEqual(Object.entries(M.SIG).map(([k, v]) => `${k} ${v.w} ${v.chip} ${v.tone}`),
       ['live 100 CHALLENGE live', 'raid 80 RAIDED wait', 'passed 60 PASSED wait', 'presser 50 NEW VIDEO wait', 'upgrade 40 BUILT neutral', 'pack 30 FREE PACK neutral'], 'the signals');
   });
@@ -205,19 +208,18 @@ async function t(area, name, fn) {
 
   // =================================================================== 3. The 17 scenarios
   const SCENARIOS = [
-    [1, 'a fresh day: Daily Puzzles leads; Still to play is 17-0, the Drill, Kick It, Return Man in GAMES order; every other game has one row', () => {
+    [1, 'a fresh day: Daily Puzzles leads; Daily games is 17-0, the Drill, Kick It, Return Man, Blitz in GAMES order; Play anytime Rivals and Keepfall', () => {
       const p = plan();
       assert.equal(p.hero.id, 'puzzles'); assert.equal(p.hero.tier, 1);
       assert.equal(p.hero.eyebrow, 'TODAY’S PUZZLES');
       assert.deepEqual(texts(p.hero), ['4 puzzles · 800 points · 5h 12m to go', 'Mystery, Gridword, Connections, and Number Trivia']);
       assert.deepEqual(p.hero.play, {label: 'Play', aria: 'Play Daily Puzzles', disabled: false, to: {kind: 'play', id: 'puzzles'}});
-      assert.deepEqual(keys(p, 'still'), ['17-0', 'drill', 'kick', 'return']);
-      assert.equal(row(p, 'still').meta.text, '4 left · resets in 5h 12m');
-      assert.equal(row(p, 'done'), null, 'nothing played: no Played today row');
-      assert.equal(row(p, 'keep'), null, 'nothing opened: no Keep playing row');
-      assert.deepEqual(keys(p, 'new'), ['dynasty', 'blitz', 'keep']);
+      assert.deepEqual(keys(p, 'daily'), ['17-0', 'drill', 'kick', 'return', 'blitz']);
+      assert.equal(row(p, 'daily').meta.text, '5 left · resets in 5h 12m');
+      assert.deepEqual(keys(p, 'anytime'), ['dynasty', 'keep']);
       assert.deepEqual(keys(p, 'watch'), ['media']);
-      assert.deepEqual(p.rows.map(r => r.id), ['still', 'pins', 'new', 'watch'], 'the rows that have something, in their order');
+      assert.deepEqual(p.rows.map(r => r.id), ['daily', 'anytime', 'pins', 'watch'], 'the rows, in their order');
+      assert.deepEqual(p.rows.map(r => r.title), ['Daily games', 'Play anytime', 'Favorites', 'Watch']);
       partition(p, gamesFor());
     }],
     [2, 'Daily Puzzles loading, or failed: it leads all the same', () => {
@@ -239,13 +241,13 @@ async function t(area, name, fn) {
       assert.deepEqual(p.hero.play, {label: 'Load new puzzles', aria: 'Load new puzzles: Daily Puzzles', disabled: false, to: {kind: 'reload'}});
       assert.equal(p.hero.foot.bar, null, 'yesterday\'s bar isn\'t today\'s');
     }],
-    [4, 'a live challenge while the puzzles aren\'t finished: Daily Puzzles still leads, and Rivals is first in Keep playing with CHALLENGE', () => {
-      const p = plan({live: {k: 'challenge', id: 'lv1', from: 'm_mason', name: 'Mason'}, rec: {last: {keep: NOW - HOUR, blitz: NOW - MIN}}});
+    [4, 'a live challenge while the puzzles aren\'t finished: Daily Puzzles still leads, and Rivals is first in Play anytime with CHALLENGE', () => {
+      const p = plan({live: {k: 'challenge', id: 'lv1', from: 'm_mason', name: 'Mason'}, rec: {last: {keep: NOW - HOUR}}});
       assert.equal(p.hero.id, 'puzzles');
-      assert.deepEqual(keys(p, 'keep'), ['dynasty', 'blitz', 'keep'], 'never opened, the signal still brings it in, ahead of the more recent');
-      const x = cell(p, 'keep', 'dynasty');
+      assert.deepEqual(keys(p, 'anytime'), ['dynasty', 'keep'], 'never opened, the signal puts it ahead of the one opened');
+      assert.deepEqual(keys(plan({rec: {last: {keep: NOW - HOUR}}}), 'anytime'), ['keep', 'dynasty'], 'without it, the one opened first');
+      const x = cell(p, 'anytime', 'dynasty');
       assert.deepEqual([x.st, x.hot, x.chip, x.dot], ['Challenge from Mason', true, {text: 'CHALLENGE', tone: 'live', gold: false}, 'live']);
-      assert.equal(row(p, 'new'), null);
       partition(p, gamesFor());
     }],
     [5, 'a live challenge once the puzzles are done: Rivals leads (rule 2), Accept and Decline; a battle under way: Back to the table', () => {
@@ -271,14 +273,14 @@ async function t(area, name, fn) {
       assert.equal(p.hero.eyebrow, 'PICK UP WHERE YOU LEFT OFF');
       assert.deepEqual(texts(p.hero), ['4 made, 1 missed · 5h 12m to go']);
       assert.deepEqual(p.hero.play, {label: 'Continue', aria: 'Continue Kick It', disabled: false, to: {kind: 'play', id: 'kick'}});
-      assert.deepEqual(keys(p, 'done'), ['puzzles'], 'Daily Puzzles, finished, leads Played today');
+      assert.deepEqual(keys(p, 'daily'), ['17-0', 'drill', 'return', 'blitz', 'puzzles'], 'Daily Puzzles, finished, after the ones still to play');
       const two = {puzzles: 'done', kick: 'started', '17-0': 'started'};
       assert.equal(plan({kinds: two, rec: {last: {kick: NOW - MIN, '17-0': NOW - HOUR}}}).hero.id, 'kick');
       assert.equal(plan({kinds: two, rec: {last: {kick: NOW - HOUR, '17-0': NOW - MIN}}}).hero.id, '17-0');
       const tie = plan({kinds: two});
       assert.equal(tie.hero.id, '17-0', 'a tie goes to GAMES order');
       assert.deepEqual(texts(tie.hero), ['3 of 5 picked · 5h 12m to go']);
-      assert.deepEqual(keys(tie, 'still'), ['kick', 'drill', 'return'], 'the other one under way leads Still to play');
+      assert.deepEqual(keys(tie, 'daily'), ['kick', 'drill', 'return', 'blitz', 'puzzles'], 'the other one under way leads Daily games');
     }],
     [7, 'puzzles done, nothing under way, the Drill played most: the Drill leads (rule 5)', () => {
       const p = plan({kinds: {puzzles: 'done'}, rec: {n: {drill: 9, kick: 2}}});
@@ -286,42 +288,43 @@ async function t(area, name, fn) {
       assert.equal(p.hero.eyebrow, 'STILL TO PLAY TODAY');
       assert.deepEqual(texts(p.hero), ['One drive a day · 5h 12m to go']);
       assert.deepEqual(p.hero.play, {label: 'Play', aria: 'Play Two-Minute Drill', disabled: false, to: {kind: 'play', id: 'drill'}});
-      assert.deepEqual(keys(p, 'still'), ['kick', '17-0', 'return'], 'the most played first, then GAMES order');
-      assert.equal(row(p, 'still').meta.text, '3 left · resets in 5h 12m');
+      assert.deepEqual(keys(p, 'daily'), ['kick', '17-0', 'return', 'blitz', 'puzzles'], 'the most played first, then GAMES order; then the ones played');
+      assert.equal(row(p, 'daily').meta.text, '4 left · resets in 5h 12m');
       assert.equal(plan({kinds: {puzzles: 'done'}}).hero.id, '17-0', 'with nothing played more, GAMES order');
     }],
     [8, 'a raid, puzzles done, the Drill unplayed: Keepfall leads (rule 4 before 5)', () => {
-      const p = plan({kinds: {puzzles: 'done', '17-0': 'done', kick: 'done', return: 'done'}, sigs: {keep: M.signal('raid', {n: 1, by: 'Mason', at: NOW - 2 * HOUR - 5 * MIN})}});
+      const p = plan({kinds: {puzzles: 'done', '17-0': 'done', kick: 'done', return: 'done', blitz: 'done'}, sigs: {keep: M.signal('raid', {n: 1, by: 'Mason', at: NOW - 2 * HOUR - 5 * MIN})}});
       assert.equal(p.hero.id, 'keep'); assert.equal(p.hero.tier, 4);
       assert.equal(p.hero.eyebrow, 'WAITING FOR YOU');
       assert.deepEqual(texts(p.hero), ['Raided by Mason 2 h ago']);
       assert.deepEqual(p.hero.play, {label: 'See your realm', aria: 'See your realm: Keepfall', disabled: false, to: {kind: 'play', id: 'keep'}});
-      assert.deepEqual(keys(p, 'still'), ['drill']);
+      assert.deepEqual(keys(p, 'daily'), ['drill', 'puzzles', '17-0', 'kick', 'return', 'blitz']);
       const many = plan({kinds: {puzzles: 'done'}, sigs: {keep: M.signal('raid', {n: 3})}});
       assert.deepEqual(texts(many.hero), ['Raided 3 times since you were last there']);
       partition(p, gamesFor());
     }],
-    [9, 'Kick It passed: it doesn\'t lead (one a day: it can\'t be played again); it\'s first in Played today with PASSED', () => {
+    [9, 'Kick It passed: it doesn\'t lead (one a day: it can\'t be played again); it\'s first of the played in Daily games with PASSED', () => {
       const sigs = {kick: M.signal('passed', {by: 'Mason'})};
       const p = plan({kinds: ALL_DONE, rec: {last: OLD}, sigs});
       assert.equal(p.hero.id, 'puzzles'); assert.equal(p.hero.tier, 8);
-      assert.deepEqual(keys(p, 'done'), ['kick', '17-0', 'drill', 'return']);
-      const x = cell(p, 'done', 'kick');
+      assert.deepEqual(keys(p, 'daily'), ['kick', '17-0', 'drill', 'return', 'blitz']);
+      const x = cell(p, 'daily', 'kick');
       assert.deepEqual([x.st, x.hot, x.chip, x.dot], ['Mason passed you', true, {text: 'PASSED', tone: 'wait', gold: false}, 'wait']);
       assert.equal(x.label, 'Kick It. Mason passed you.');
       const q = plan({kinds: {...ALL_DONE, drill: 'new'}, rec: {last: OLD}, sigs});
       assert.equal(q.hero.id, 'drill', 'and a game still to play leads before it would');
-      assert.deepEqual(keys(q, 'done'), ['kick', 'puzzles', '17-0', 'return'], 'ahead of Daily Puzzles too');
+      assert.deepEqual(keys(q, 'daily'), ['kick', 'puzzles', '17-0', 'return', 'blitz'], 'ahead of Daily Puzzles too');
     }],
-    [10, 'Blitz passed: Blitz leads (you can run it back); a raid before it, a new press conference after', () => {
+    [10, 'Blitz passed: it doesn\'t lead (one run a day since Dec 2 2026: it can\'t be run again); a raid leads, and a new press conference', () => {
       const passed = M.signal('passed', {by: 'Ryan S'}), raid = M.signal('raid', {n: 1, by: 'Mason'}), presser = M.signal('presser', {item: PRESS});
-      const facts = {blitz: {best: 2431, lv: 7, title: 'Starter', today: 812, place: {rank: 3, of: 6}}};
-      const p = plan({kinds: {...ALL_DONE, drill: 'new'}, rec: {last: OLD}, sigs: {blitz: passed, media: presser}, facts});
-      assert.equal(p.hero.id, 'blitz'); assert.equal(p.hero.tier, 4);
-      assert.equal(p.hero.eyebrow, 'WAITING FOR YOU');
-      assert.deepEqual(texts(p.hero), ['Ryan S passed you · now 3rd of 6 today']);
-      assert.deepEqual(p.hero.play, {label: 'Run it back', aria: 'Run it back: Blitz Breakout', disabled: false, to: {kind: 'play', id: 'blitz'}});
-      assert.equal(plan({kinds: ALL_DONE, rec: {last: OLD}, sigs: {blitz: passed, media: presser, keep: raid}, facts}).hero.id, 'keep', 'a raid first');
+      const p = plan({kinds: {...ALL_DONE, drill: 'new'}, rec: {last: OLD}, sigs: {blitz: passed}});
+      assert.equal(p.hero.id, 'drill'); assert.equal(p.hero.tier, 5);
+      assert.deepEqual(keys(p, 'daily'), ['blitz', 'puzzles', '17-0', 'kick', 'return'], 'first of the played');
+      const x = cell(p, 'daily', 'blitz');
+      assert.deepEqual([x.st, x.hot, x.chip, x.dot], ['Ryan S passed you', true, {text: 'PASSED', tone: 'wait', gold: false}, 'wait']);
+      assert.deepEqual([...texts(p.pages.blitz), p.pages.blitz.play.label], ['Ryan S passed you · now 3rd of 6 today', 'Next run in 5h 12m', 'See your run']);
+      assert.equal(plan({kinds: ALL_DONE, rec: {last: OLD}, sigs: {blitz: passed}}).hero.tier, 8, 'with nothing else, done for today');
+      assert.equal(plan({kinds: ALL_DONE, rec: {last: OLD}, sigs: {blitz: passed, media: presser, keep: raid}}).hero.id, 'keep', 'a raid first');
       const m = plan({kinds: ALL_DONE, rec: {last: OLD}, sigs: {media: presser}, episodes: [PRESS]});
       assert.equal(m.hero.id, 'media'); assert.equal(m.hero.tier, 4);
       assert.equal(m.hero.eyebrow, 'NEW PRESS CONFERENCE');
@@ -331,19 +334,20 @@ async function t(area, name, fn) {
       assert.deepEqual([m.hero.art, m.hero.artPos, m.hero.bg, m.hero.more], [PRESS.poster, '50% 30%', GAMES.find(g => g.id === 'media').bg, null]);
       assert.equal(row(m, 'watch'), null, 'the Media Room leads and its video isn\'t shown twice');
     }],
-    [11, 'every daily game done, Blitz never opened: Blitz leads as NEW (rule 6); the just released before the beta', () => {
-      const p = plan({kinds: ALL_DONE, rec: {last: {...OLD, blitz: undefined}}});
-      assert.equal(p.hero.id, 'blitz'); assert.equal(p.hero.tier, 6);
-      assert.equal(p.hero.eyebrow, 'NEW');
-      assert.deepEqual(texts(p.hero), ['Fly out of the locker room']);
-      assert.deepEqual(p.hero.play, {label: 'Play', aria: 'Play Blitz Breakout', disabled: false, to: {kind: 'play', id: 'blitz'}});
-      assert.deepEqual(p.hero.foot.marks, ['BETA']);
+    [11, 'every daily game done, the Media Room never opened: it leads as NEW (rule 6); Blitz not run today leads as a daily game (rule 5)', () => {
       const m = plan({kinds: ALL_DONE, rec: {last: {dynasty: OLD.dynasty, keep: OLD.keep}}});
       assert.equal(m.hero.id, 'media'); assert.equal(m.hero.tier, 6);
       assert.deepEqual([m.hero.eyebrow, texts(m.hero)[0], m.hero.play.label, m.hero.more], ['NEW', 'Every press conference and Happy Meal', 'Watch', null]);
       assert.deepEqual(m.hero.play.to, {kind: 'play', id: 'media'});
-      assert.equal(plan({kinds: ALL_DONE, rec: {last: {dynasty: OLD.dynasty, keep: OLD.keep}}, now: new Date(2026, 11, 9, 12).getTime()}).hero.id, 'blitz', 'from Dec 8 the Media Room isn\'t new');
-      assert.equal(plan({kinds: ALL_DONE, rec: {last: {blitz: NOW - 40 * DAY, media: NOW - 40 * DAY}}}).hero.tier, 8, 'Rivals and Keepfall, neither just released nor beta, never lead as NEW');
+      assert.equal(plan({kinds: ALL_DONE, rec: {last: {dynasty: OLD.dynasty, keep: OLD.keep}}, now: new Date(2026, 11, 9, 12).getTime()}).hero.tier, 8, 'from Dec 8 the Media Room isn\'t new');
+      assert.equal(plan({kinds: ALL_DONE, rec: {last: {media: NOW - 40 * DAY}}}).hero.tier, 8, 'Rivals and Keepfall, neither just released nor beta, never lead as NEW');
+      const b = plan({kinds: {...ALL_DONE, blitz: 'new'}, rec: {last: OLD}});
+      assert.equal(b.hero.id, 'blitz'); assert.equal(b.hero.tier, 5);
+      assert.equal(b.hero.eyebrow, 'STILL TO PLAY TODAY');
+      assert.deepEqual(texts(b.hero), ['One run a day · 5h 12m to go']);
+      assert.deepEqual(b.hero.play, {label: 'Play', aria: 'Play Blitz Breakout', disabled: false, to: {kind: 'play', id: 'blitz'}});
+      assert.deepEqual(b.hero.foot.marks, ['BETA']);
+      assert.equal(plan({kinds: {...ALL_DONE, blitz: 'new'}, rec: {last: OLD}, sigs: {media: M.signal('presser', {item: PRESS})}}).hero.id, 'media', 'a new press conference before it (rule 4)');
     }],
     [12, 'every daily game done, Keepfall opened two days ago: Keepfall leads, Jump back in (rule 7); something ready before the more recent', () => {
       const last = {...OLD, keep: NOW - 2 * DAY};
@@ -358,9 +362,6 @@ async function t(area, name, fn) {
       const both = plan({kinds: ALL_DONE, rec: {last: OLD}, sigs: {dynasty: M.signal('pack'), keep: M.signal('upgrade')}, facts: {keep: {castle: 4, up: NOW - MIN}}});
       assert.equal(both.hero.id, 'keep', 'a finished upgrade before a free pack');
       assert.deepEqual(texts(both.hero), ['Castle level 4', 'An upgrade is finished']);
-      const bz = plan({kinds: ALL_DONE, rec: {last: {...OLD, blitz: NOW - HOUR}}, facts: {blitz: {best: 2431, lv: 7, title: 'Starter', today: 0, place: null}}});
-      assert.equal(bz.hero.id, 'blitz'); assert.equal(bz.hero.tier, 7);
-      assert.deepEqual(texts(bz.hero), ['Lv 7 · Starter · best 2,431 yds']);
       assert.equal(plan({kinds: ALL_DONE, rec: {last: {...OLD, keep: NOW - 8 * DAY}}}).hero.tier, 8, 'more than a week back isn\'t jumping back in');
       assert.equal(plan({kinds: ALL_DONE, rec: {last: {...OLD, keep: 1}}}).hero.tier, 8, 'opened, when isn\'t known (the seed\'s 1): not recent');
     }],
@@ -371,9 +372,9 @@ async function t(area, name, fn) {
       assert.deepEqual(texts(p.hero), ['740 of 800 · All-Pro · 2nd of 6 today', 'New puzzles in 5h 12m']);
       assert.deepEqual(p.hero.play, {label: 'See results', aria: 'See results: Daily Puzzles', disabled: false, to: {kind: 'path', path: '/puzzles/results', id: 'puzzles'}});
       assert.deepEqual(p.hero.foot.bar, ST.puzzles.done.bar);
-      assert.deepEqual(keys(p, 'done'), ['17-0', 'drill', 'kick', 'return']);
-      assert.equal(row(p, 'done').meta.text, 'New games in 5h 12m');
-      assert.equal(row(p, 'still'), null);
+      assert.deepEqual(keys(p, 'daily'), ['17-0', 'drill', 'kick', 'return', 'blitz']);
+      assert.equal(row(p, 'daily').meta.text, 'New games in 5h 12m');
+      assert(row(p, 'daily').cells.every(x => x.fin), 'each finished');
       const e = plan({kinds: {...ALL_DONE, puzzles: 'elsewhere'}, rec: {last: OLD}});
       assert.equal(e.hero.tier, 8);
       assert.deepEqual(texts(e.hero), ['640 points · played on another phone', 'New puzzles in 5h 12m']);
@@ -384,11 +385,11 @@ async function t(area, name, fn) {
     [14, 'pins kick, keep: Favorites in that order, each also in its status row; the hero\'s game too; the tip until something\'s pinned', () => {
       const p = plan({kinds: {kick: 'started'}, rec: {pins: ['kick', 'keep'], last: {keep: NOW - DAY}}});
       assert.deepEqual(keys(p, 'pins'), ['fav:kick', 'fav:keep']);
-      assert.deepEqual(keys(p, 'still'), ['kick', '17-0', 'drill', 'return']);
-      assert.deepEqual(keys(p, 'keep'), ['keep']);
-      assert.deepEqual([cell(p, 'still', 'kick').star, cell(p, 'pins', 'fav:kick').star, cell(p, 'still', '17-0').star], [true, false, false], 'a star outside Favorites');
-      assert.deepEqual([cell(p, 'still', 'kick').hint, cell(p, 'pins', 'fav:kick').hint], ['dh-hint-pin', 'dh-hint-move']);
-      assert.equal(cell(p, 'still', 'kick').label, 'Kick It. 4 made, 1 missed so far. 5 hours 12 minutes to go. Pinned to Favorites.');
+      assert.deepEqual(keys(p, 'daily'), ['kick', '17-0', 'drill', 'return', 'blitz']);
+      assert.deepEqual(keys(p, 'anytime'), ['keep', 'dynasty']);
+      assert.deepEqual([cell(p, 'daily', 'kick').star, cell(p, 'pins', 'fav:kick').star, cell(p, 'daily', '17-0').star], [true, false, false], 'a star outside Favorites');
+      assert.deepEqual([cell(p, 'daily', 'kick').hint, cell(p, 'pins', 'fav:kick').hint], ['dh-hint-pin', 'dh-hint-move']);
+      assert.equal(cell(p, 'daily', 'kick').label, 'Kick It. 4 made, 1 missed so far. 5 hours 12 minutes to go. Pinned to Favorites.');
       assert.equal(cell(p, 'pins', 'fav:kick').label, 'Kick It. 4 made, 1 missed so far. 5 hours 12 minutes to go.');
       assert.deepEqual(keys(plan({rec: {pins: ['keep', 'kick']}}), 'pins'), ['fav:keep', 'fav:kick'], 'your order, not the games\'');
       const h = plan({rec: {pins: ['puzzles', 'media']}});
@@ -413,7 +414,8 @@ async function t(area, name, fn) {
       partition(p, gamesFor(true));
       const q = plan({visitor: true});
       assert.doesNotMatch(JSON.stringify(q), /dynasty|Rivals/);
-      assert.deepEqual(keys(q, 'new'), ['blitz', 'keep']);
+      assert.deepEqual(keys(q, 'anytime'), ['keep']);
+      assert.deepEqual(keys(q, 'daily'), ['17-0', 'drill', 'kick', 'return', 'blitz']);
     }],
     [16, 'equal inputs give an equal plan, whoever\'s phone: the model takes no profile, changes nothing it\'s given, and never calls the owner check', () => {
       const o = {kinds: {puzzles: 'done', kick: 'started', drill: 'done'}, rec: {pins: ['kick', 'keep'], last: {keep: NOW - DAY}, n: {kick: 3}},
@@ -432,8 +434,7 @@ async function t(area, name, fn) {
       const p = plan({...o, allDay: true});
       assert.equal(p.hero.id, 'puzzles'); assert.equal(p.hero.tier, 8);
       assert.equal(p.hero.eyebrow, 'DONE FOR TODAY');
-      assert.deepEqual(keys(p, 'still'), ['kick', '17-0', 'drill', 'return']);
-      assert.equal(row(p, 'done'), null);
+      assert.deepEqual(keys(p, 'daily'), ['kick', '17-0', 'drill', 'return', 'blitz']);
       assert.equal(M.HERO_PUZZLES_ALL_DAY, false);
       assert.equal(plan(o).hero.id, 'dynasty');
       assert.equal(plan({...o, allDay: false}).hero.id, 'dynasty');
@@ -489,12 +490,10 @@ async function t(area, name, fn) {
     ['dynasty', 'started', {...opened('dynasty'), live: {k: 'challenge', id: 'lv1', from: 'm_mason', name: 'Mason'}, sigs: {dynasty: M.signal('pack')}},
       {st: 'Challenge from Mason', hot: true, chip: CHIP('CHALLENGE', 'live'), dot: 'live', label: 'Gridiron Rivals. Challenge from Mason.'}],
     ['dynasty', 'started', {...opened('dynasty'), live: {k: 'battle', id: 'lv1', o: 'm_mason', name: 'Mason'}}, {st: 'Battle with Mason', hot: true, chip: CHIP('BATTLE', 'live'), dot: 'live', label: 'Gridiron Rivals. Battle with Mason.'}],
-    // Blitz Breakout
-    ['blitz', 'new', {}, {st: 'Jetpack runner', chip: null, mark: 'BETA', label: 'Blitz Breakout (beta). Jetpack runner.'}],
-    ['blitz', 'started', {...opened('blitz'), facts: {blitz: {best: 1234, lv: 3, title: 'Practice Squad', today: 0, place: null}}}, {st: 'Best 1,234 yds', mark: 'BETA', label: 'Blitz Breakout (beta). Best 1,234 yards.'}],
-    ['blitz', 'started', {...opened('blitz'), facts: {blitz: {best: 1234, lv: 3, title: 'Practice Squad', today: 812, place: {rank: 2, of: 4}}}}, {st: 'Today 812 yds · 2nd of 4', label: 'Blitz Breakout (beta). Today 812 yards, 2nd of 4.'}],
-    ['blitz', 'started', {...opened('blitz'), facts: {blitz: {best: 1234, today: 812, place: null}}, sigs: {blitz: M.signal('passed', {by: 'Mason'})}}, {st: 'Mason passed you', hot: true, chip: CHIP('PASSED', 'wait'), dot: 'wait', mark: 'BETA', label: 'Blitz Breakout (beta). Mason passed you.'}],
-    ['blitz', 'started', opened('blitz'), {st: 'Jetpack runner'}],
+    // Blitz Breakout (one run a day since Dec 2 2026)
+    ['blitz', 'new', {}, {st: 'One run a day', chip: null, mark: 'BETA', label: 'Blitz Breakout (beta). One run a day.' + TO_GO}],
+    ['blitz', 'done', {}, {st: '812 yds · 3rd of 6', chip: CHIP('812 YDS'), mark: 'BETA', label: 'Blitz Breakout (beta). Played today: 812 yards, 3rd of 6.'}],
+    ['blitz', 'done', {sigs: {blitz: M.signal('passed', {by: 'Mason'})}}, {st: 'Mason passed you', hot: true, chip: CHIP('PASSED', 'wait'), dot: 'wait', mark: 'BETA', label: 'Blitz Breakout (beta). Mason passed you.'}],
     // Keepfall
     ['keep', 'new', {}, {st: 'Build a kingdom', chip: null, mark: 'NEW', label: 'Keepfall (new). Build a kingdom.'}],
     ['keep', 'started', {...opened('keep'), facts: {keep: {castle: 4, up: 0}}}, {st: 'Castle level 4', chip: null, mark: '', label: 'Keepfall. Castle level 4.'}],
@@ -529,7 +528,7 @@ async function t(area, name, fn) {
     const test = M.statusOf(world({states: {kick: {...ST.kick.started, test: true}, blitz: {...ST.blitz.new, test: true}}}), 'kick');
     assert.deepEqual([test.mark, test.label], ['TEST', 'Kick It. Test play. 4 made, 1 missed so far.' + TO_GO]);
     assert.equal(M.statusOf(world({states: {blitz: {...ST.blitz.new, test: true}}}), 'blitz').mark, 'TEST', 'before BETA');
-    assert.equal(M.statusOf(world(), 'blitz').mark, 'BETA', 'BETA before NEW: Blitz, never opened');
+    assert.equal(M.statusOf(world(), 'blitz').mark, 'BETA', 'BETA: Blitz, a daily game in beta');
     assert.equal(M.statusOf(world(opened('keep')), 'keep').mark, '', 'opened, a game that goes on is no longer new');
     assert.equal(M.statusOf(world(), '17-0').mark, '', 'a daily game is never NEW for not being opened');
     IDS.forEach(id => assert.doesNotMatch(M.statusOf(world(), id).st, /\d+h|\dm\b/, `${id}'s line has no countdown`));
@@ -541,7 +540,7 @@ async function t(area, name, fn) {
     const k = {'17-0': {d: '2026-12-02', kind: 'done', st: '14–3 · 3rd of 6', chip: '14–3', gold: 0}, kick: {d: '2026-12-02', kind: 'started', st: '4 made, 1 missed', chip: 'IN PROGRESS', gold: 0},
       drill: {d: '2026-12-02', kind: 'done', st: '17–0', chip: '17–0', gold: 1}};
     const pending = {kind: 'new', pending: true, turns: true, board: 'loading', rows: []};
-    const cold = world({kinds: {puzzles: 'done'}, states: {'17-0': pending, drill: pending, kick: pending, return: pending}, rec: {k, last: OLD}});
+    const cold = world({kinds: {puzzles: 'done'}, states: {'17-0': pending, drill: pending, kick: pending, return: pending, blitz: pending}, rec: {k, last: OLD}});
     const a = M.statusOf(cold, '17-0'), b = M.statusOf(cold, 'kick'), d = M.statusOf(cold, 'drill'), r = M.statusOf(cold, 'return');
     assert.deepEqual([a.st, a.chip, a.label], ['14–3 · 3rd of 6', CHIP('14–3'), '17–0. 14–3 · 3rd of 6.']);
     assert.deepEqual([b.st, b.chip, b.label], ['4 made, 1 missed', CHIP('IN PROGRESS'), 'Kick It. 4 made, 1 missed.' + TO_GO]);
@@ -550,17 +549,17 @@ async function t(area, name, fn) {
     const p = M.arrange(cold);
     assert.equal(p.hero.id, 'kick', 'under way as it last stood: it leads from the first frame'); assert.equal(p.hero.tier, 3);
     assert.deepEqual(texts(p.hero), ['4 made, 1 missed · 5h 12m to go']);
-    assert.deepEqual(keys(p, 'done'), ['puzzles', '17-0', 'drill']);
-    assert.deepEqual(keys(p, 'still'), ['return']);
+    assert.deepEqual(keys(p, 'daily'), ['return', 'blitz', 'puzzles', '17-0', 'drill']);
     assert.deepEqual(p.cache, {}, 'nothing to keep while they\'re all on their way');
     // once they answer, the real state wins and is what to keep
-    const warm = world({kinds: {puzzles: 'done', '17-0': 'done', kick: 'started'}, states: {return: pending, drill: {...ST.drill.new, test: true}}, rec: {k, last: OLD}});
+    const warm = world({kinds: {puzzles: 'done', '17-0': 'done', kick: 'started'}, states: {return: pending, blitz: pending, drill: {...ST.drill.new, test: true}}, rec: {k, last: OLD}});
     assert.deepEqual(M.arrange(warm).cache, {'17-0': {kind: 'done', st: '14–3 · 3rd of 6', chip: '14–3', gold: 0}, kick: {kind: 'started', st: '4 made, 1 missed', chip: 'IN PROGRESS', gold: 0}},
       'the core games that have answered; not one in its sandbox, not one still on its way, never Daily Puzzles or a game that goes on');
     assert.deepEqual(M.arrange(world({states: {'17-0': ST['17-0'].perfect}})).cache['17-0'], {kind: 'done', st: '17–0 · 1st of 6', chip: '17–0', gold: 1});
+    assert.deepEqual(M.arrange(world({states: {blitz: ST.blitz.done}})).cache.blitz, {kind: 'done', st: '812 yds · 3rd of 6', chip: '812 YDS', gold: 0}, 'Blitz too, a daily game');
     assert.equal(M.statusOf(world({states: {'17-0': ST['17-0'].new}, rec: {k}}), '17-0').st, 'One lineup a day', 'kept words never stand in for a core that has answered');
     // the kept entry handed in as the state itself reads the same, and isn't kept again
-    const direct = world({kinds: {puzzles: 'done'}, states: {'17-0': k['17-0'], drill: k.drill, kick: k.kick, return: pending}, rec: {last: OLD}});
+    const direct = world({kinds: {puzzles: 'done'}, states: {'17-0': k['17-0'], drill: k.drill, kick: k.kick, return: pending, blitz: pending}, rec: {last: OLD}});
     assert.deepEqual(M.arrange(direct), {...M.arrange(cold), cache: {}});
     assert.deepEqual(M.arrange(direct).rows, p.rows);
     // a kept kind that isn't a game's (a stored 'loading', a made-up one) is no state
@@ -578,7 +577,7 @@ async function t(area, name, fn) {
     assert.deepEqual([h.art, h.artPos, h.bg, h.gc, h.announce], [GAMES[0].tile, '50% 0', GAMES[0].bg, ACCENT.puzzles, 'Up next: Daily Puzzles']);
     const soon = plan({kinds: {puzzles: 'started'}, left: 59 * MIN}).hero.status[0];
     assert.deepEqual(soon.parts[1], {t: '59m', cd: true, soon: true});
-    const end = row(plan({kinds: ALL_DONE, rec: {last: OLD}}), 'done').meta;
+    const end = row(plan({kinds: ALL_DONE, rec: {last: OLD}}), 'daily').meta;
     assert.deepEqual(end.parts, [{t: 'New games in '}, {t: '5h 12m', cd: true, soon: false}], 'a countdown at the end of a line');
     assert.deepEqual(plan({kinds: {puzzles: 'loading'}}).hero.status[0].parts, [{t: 'Getting today’s puzzles…'}]);
   });
@@ -604,7 +603,7 @@ async function t(area, name, fn) {
     assert.deepEqual(pg('return'), ['PLAYED TODAY', 'Mason passed you · now 1st of 5 today', 'Next kickoff in 5h 12m', 'See your return']);
     assert.deepEqual(pg('keep'), ['JUMP BACK IN', 'Castle level 4', 'Play']);
     assert.deepEqual(pg('dynasty'), ['NEW', 'Card battles', 'Play']);
-    assert.deepEqual(pg('blitz'), ['NEW', 'Fly out of the locker room', 'Play']);
+    assert.deepEqual(pg('blitz'), ['STILL TO PLAY TODAY', 'One run a day · 5h 12m to go', 'Play']);
     assert.deepEqual(pg('media'), ['NEW', 'Every press conference and Happy Meal', 'Watch']);
     assert.deepEqual(p.pages['17-0'].play, {label: 'See your season', aria: 'See your season: 17–0', disabled: false, to: {kind: 'play', id: '17-0'}});
     assert.deepEqual(plan({kinds: {kick: 'done'}}).pages.kick.play.label, 'See your kicks');
@@ -625,49 +624,57 @@ async function t(area, name, fn) {
     assert.equal(M.liveSignal(null), null); assert.equal(M.liveSignal({k: 'nope'}), null);
     // a made-up live signal passed in as a game's signal is no signal; a thing that isn't one is none
     const p = plan({rec: {last: {dynasty: NOW - DAY, keep: NOW - DAY}}, sigs: {dynasty: {k: 'live', w: 100, text: 'Challenge from Nobody'}, keep: {k: 'constructor', w: 999, text: 'x'}, blitz: 'raid'}});
-    assert.deepEqual([cell(p, 'keep', 'dynasty').hot, cell(p, 'keep', 'keep').hot, cell(p, 'new', 'blitz').hot], [false, false, false]);
+    assert.deepEqual([cell(p, 'anytime', 'dynasty').hot, cell(p, 'anytime', 'keep').hot, cell(p, 'daily', 'blitz').hot], [false, false, false]);
     // a signal without its weight or words gets them
-    const bare = plan({rec: {last: {keep: NOW - DAY, blitz: NOW - HOUR}}, sigs: {keep: {k: 'upgrade'}}});
-    assert.deepEqual([keys(bare, 'keep'), cell(bare, 'keep', 'keep').st], [['keep', 'blitz'], 'Upgrade done'], 'and it leads its row, ahead of the more recent');
+    const bare = plan({rec: {last: {keep: NOW - DAY, dynasty: NOW - HOUR}}, sigs: {keep: {k: 'upgrade'}}});
+    assert.deepEqual([keys(bare, 'anytime'), cell(bare, 'anytime', 'keep').st], [['keep', 'dynasty'], 'Upgrade done'], 'and it leads its row, ahead of the more recent');
   });
 
   // =================================================================== 6. The rows
-  await t('rows', 'Keep playing: what\'s waiting first (the heavier before the lighter), then the most recently opened, then GAMES order', () => {
-    const last = {dynasty: NOW - 3 * DAY, blitz: NOW - DAY, keep: NOW - 2 * DAY};
-    assert.deepEqual(keys(plan({rec: {last}}), 'keep'), ['blitz', 'keep', 'dynasty']);
-    assert.deepEqual(keys(plan({rec: {last}, sigs: {dynasty: M.signal('pack'), keep: M.signal('raid', {n: 1})}}), 'keep'), ['keep', 'dynasty', 'blitz']);
-    assert.deepEqual(keys(plan({rec: {last: {dynasty: 1, blitz: 1, keep: 1}}}), 'keep'), ['dynasty', 'blitz', 'keep'], 'opened, when isn\'t known: GAMES order');
+  await t('rows', 'Play anytime: what\'s waiting first (the heavier before the lighter), then the opened (the latest first), then the never opened, then GAMES order', () => {
+    assert.deepEqual(keys(plan({rec: {last: {dynasty: NOW - 3 * DAY, keep: NOW - 2 * DAY}}}), 'anytime'), ['keep', 'dynasty']);
+    assert.deepEqual(keys(plan({rec: {last: {dynasty: NOW - DAY, keep: NOW - 2 * DAY}}}), 'anytime'), ['dynasty', 'keep']);
+    assert.deepEqual(keys(plan({rec: {last: {dynasty: NOW - DAY, keep: NOW - 2 * DAY}}, sigs: {dynasty: M.signal('pack'), keep: M.signal('raid', {n: 1})}}), 'anytime'), ['keep', 'dynasty']);
+    assert.deepEqual(keys(plan({rec: {last: {dynasty: 1, keep: 1}}}), 'anytime'), ['dynasty', 'keep'], 'opened, when isn\'t known: GAMES order');
     const one = plan({rec: {last: {keep: NOW - DAY}}});
-    assert.deepEqual([keys(one, 'keep'), keys(one, 'new')], [['keep'], ['dynasty', 'blitz']]);
-    assert.equal(row(one, 'keep').meta, null);
-    // a signal brings a game that goes on into Keep playing though it was never opened
-    const sig = plan({sigs: {keep: M.signal('raid', {n: 1, by: 'Mason'})}});
-    assert.deepEqual([keys(sig, 'keep'), keys(sig, 'new')], [['keep'], ['dynasty', 'blitz']]);
-  });
-  await t('rows', 'Still to play: under way first (the latest opened), then the most played, then GAMES order; Played today: PASSED first, then GAMES order', () => {
-    const p = plan({kinds: {'17-0': 'started', return: 'started'}, rec: {last: {return: NOW - MIN, '17-0': NOW - HOUR}, n: {kick: 9, drill: 2, '17-0': 1}}});
-    assert.deepEqual(keys(p, 'still'), ['return', '17-0', 'kick', 'drill']);
-    const d = plan({kinds: {...ALL_DONE, puzzles: 'started'}, sigs: {return: M.signal('passed', {by: 'Mason'}), drill: M.signal('passed', {by: 'Jayton'})}});
-    assert.deepEqual(keys(d, 'done'), ['drill', 'return', '17-0', 'kick'], 'two passed: GAMES order between them');
-    assert.equal(row(d, 'still'), null);
-    assert.deepEqual(keys(plan({kinds: {puzzles: 'done', '17-0': 'done'}}), 'done'), ['puzzles', '17-0'].filter(id => id !== plan({kinds: {puzzles: 'done', '17-0': 'done'}}).hero.id));
-  });
-  await t('rows', 'New: the just released first, then GAMES order; the first row\'s first four tiles load eagerly', () => {
+    assert.deepEqual(keys(one, 'anytime'), ['keep', 'dynasty']);
+    assert.equal(row(one, 'anytime').meta, null);
+    // a signal leads it, opened or not
+    const sig = plan({rec: {last: {dynasty: NOW - DAY}}, sigs: {keep: M.signal('raid', {n: 1, by: 'Mason'})}});
+    assert.deepEqual(keys(sig, 'anytime'), ['keep', 'dynasty']);
+    // never opened: the just released first
     const early = plan({now: new Date(2026, 10, 20, 12).getTime()}); // (Nov 20: Rivals is still just released)
-    assert.deepEqual(keys(early, 'new'), ['dynasty', 'blitz', 'keep']);
+    assert.deepEqual(keys(early, 'anytime'), ['dynasty', 'keep']);
     const g2 = GAMES.map(g => (g.id === 'keep' ? {...g, fresh: '2026-12-20'} : g));
-    assert.deepEqual(keys(M.arrange({...world(), games: g2}), 'new'), ['keep', 'dynasty', 'blitz'], 'a game just released leads New');
+    assert.deepEqual(keys(M.arrange({...world(), games: g2}), 'anytime'), ['keep', 'dynasty'], 'a game just released leads the never opened');
+  });
+  await t('rows', 'Daily games: the ones to play (under way first, the latest opened; then the most played; then GAMES order), then the played (PASSED first, then GAMES order)', () => {
+    const p = plan({kinds: {'17-0': 'started', return: 'started'}, rec: {last: {return: NOW - MIN, '17-0': NOW - HOUR}, n: {kick: 9, drill: 2, '17-0': 1}}});
+    assert.deepEqual(keys(p, 'daily'), ['return', '17-0', 'kick', 'drill', 'blitz']);
+    const d = plan({kinds: {...ALL_DONE, puzzles: 'started'}, sigs: {return: M.signal('passed', {by: 'Mason'}), drill: M.signal('passed', {by: 'Jayton'})}});
+    assert.deepEqual(keys(d, 'daily'), ['drill', 'return', '17-0', 'kick', 'blitz'], 'two passed: GAMES order between them');
+    assert.equal(row(d, 'daily').meta.text, 'New games in 5h 12m', 'nothing left (the hero aside): the countdown to the next');
+    const h = plan({kinds: {puzzles: 'done', '17-0': 'done'}});
+    assert.equal(h.hero.id, 'drill');
+    assert.deepEqual(keys(h, 'daily'), ['kick', 'return', 'blitz', 'puzzles', '17-0']);
+    assert.deepEqual(row(h, 'daily').cells.map(x => x.fin), [false, false, false, true, true], 'fin: finished today');
+    assert.equal(row(h, 'daily').meta.text, '3 left · resets in 5h 12m');
+  });
+  await t('rows', 'the first row\'s first four tiles load eagerly', () => {
     const p = plan();
-    assert.deepEqual(p.rows.flatMap(r => r.cells).filter(x => x.eager).map(x => x.key), ['17-0', 'drill', 'kick', 'return'], 'Still to play\'s four');
+    assert.deepEqual(p.rows.flatMap(r => r.cells).filter(x => x.eager).map(x => x.key), ['17-0', 'drill', 'kick', 'return'], 'Daily games\' four');
     const q = plan({kinds: ALL_DONE, rec: {last: {keep: NOW - 10 * DAY}}});
-    assert.deepEqual(q.rows[0].id, 'keep');
-    assert.deepEqual(q.rows.flatMap(r => r.cells).filter(x => x.eager).map(x => x.key), ['keep'], 'only the first row that has tiles');
+    assert.deepEqual(q.rows[0].id, 'daily');
+    assert.equal(q.hero.id, 'media', '(the Media Room leads, NEW)');
+    assert.deepEqual(q.rows.flatMap(r => r.cells).filter(x => x.eager).map(x => x.key), ['puzzles', '17-0', 'drill', 'kick'], 'only the first row that has tiles');
+    const only = M.arrange({...world({rec: {last: {keep: NOW - 10 * DAY}}}), games: GAMES.filter(g => g.kind !== 'daily' || g.id === 'puzzles')});
+    assert.deepEqual(only.rows.flatMap(r => r.cells).filter(x => x.eager).map(x => x.key), ['keep', 'dynasty'], 'no daily row: Play anytime\'s');
     assert.deepEqual(plan({rec: {pins: ['kick']}, kinds: ALL_DONE}).rows.flatMap(r => r.cells).filter(x => x.eager).map(x => x.key).length <= 4, true);
   });
   await t('rows', 'a tile carries its picture, its accent, where it goes and a key: the id in its row, fav:<id> in Favorites', () => {
     const p = plan({rec: {pins: ['kick']}});
-    const x = cell(p, 'still', 'kick'), f = cell(p, 'pins', 'fav:kick'), kick = GAMES.find(g => g.id === 'kick');
-    assert.deepEqual([x.kind, x.id, x.row, x.art, x.gc, x.to, x.pinned], ['game', 'kick', 'still', kick.tile, ACCENT.kick, {kind: 'hub', id: 'kick'}, true]);
+    const x = cell(p, 'daily', 'kick'), f = cell(p, 'pins', 'fav:kick'), kick = GAMES.find(g => g.id === 'kick');
+    assert.deepEqual([x.kind, x.id, x.row, x.art, x.gc, x.to, x.pinned], ['game', 'kick', 'daily', kick.tile, ACCENT.kick, {kind: 'hub', id: 'kick'}, true]);
     assert.deepEqual([f.kind, f.id, f.row, f.art, f.to, f.pinned, f.star], ['game', 'kick', 'pins', kick.tile, {kind: 'hub', id: 'kick'}, true, false]);
     assert.deepEqual(cell(p, 'watch', 'media').to, {kind: 'path', path: '/puzzles/media', id: 'media'});
     assert.equal(M.arrange({...world(), accent: undefined}).hero.gc, '', 'no accents given: none carried');
@@ -676,13 +683,14 @@ async function t(area, name, fn) {
   });
   await t('rows', 'shapeOf: the hero, and each row\'s cells in order; cellSig: what a tile shows', () => {
     const a = plan({kinds: {kick: 'started'}}), b = plan({kinds: {kick: 'started'}, left: LEFT - MIN}), c = plan({kinds: {kick: 'done'}});
-    assert.equal(a.shape, 'puzzles@1|still:kick,17-0,drill,return|pins:tip|new:dynasty,blitz,keep|watch:media');
+    assert.equal(a.shape, 'puzzles@1|daily:kick,17-0,drill,return,blitz|anytime:dynasty,keep|pins:tip|watch:media');
     assert.equal(M.shapeOf(a), a.shape);
     assert.equal(b.shape, a.shape, 'a minute on: the same shape');
-    assert.notEqual(c.shape, a.shape, 'a game finished: another');
-    assert.notEqual(M.cellSig(cell(b, 'still', 'kick')), M.cellSig(cell(a, 'still', 'kick')), 'its label has the time to go');
-    assert.equal(M.cellSig(cell(b, 'new', 'keep')), M.cellSig(cell(a, 'new', 'keep')), 'a tile that says the same has the same signature');
-    assert.notEqual(M.cellSig(cell(plan({rec: {pins: ['keep']}}), 'new', 'keep')), M.cellSig(cell(a, 'new', 'keep')), 'a star is a change');
+    assert.notEqual(c.shape, a.shape, 'a game finished: another (it moves after the ones to play)');
+    assert.equal(c.shape, 'puzzles@1|daily:17-0,drill,return,blitz,kick|anytime:dynasty,keep|pins:tip|watch:media');
+    assert.notEqual(M.cellSig(cell(b, 'daily', 'kick')), M.cellSig(cell(a, 'daily', 'kick')), 'its label has the time to go');
+    assert.equal(M.cellSig(cell(b, 'anytime', 'keep')), M.cellSig(cell(a, 'anytime', 'keep')), 'a tile that says the same has the same signature');
+    assert.notEqual(M.cellSig(cell(plan({rec: {pins: ['keep']}}), 'anytime', 'keep')), M.cellSig(cell(a, 'anytime', 'keep')), 'a star is a change');
     assert.equal(M.shapeOf(null), '-|');
     assert.equal(M.cellSig(null), '');
   });
@@ -710,7 +718,7 @@ async function t(area, name, fn) {
     assert.deepEqual(keys(plan(), 'watch'), ['media']);
     assert.equal(row(M.arrange({...world({episodes: list}), games: GAMES.filter(g => g.id !== 'media')}), 'watch'), null);
     // the Media Room leading as NEW still has its episodes under it
-    const m = plan({kinds: ALL_DONE, rec: {last: {dynasty: OLD.dynasty, keep: OLD.keep, blitz: OLD.blitz}}, episodes: list});
+    const m = plan({kinds: ALL_DONE, rec: {last: {dynasty: OLD.dynasty, keep: OLD.keep}}, episodes: list});
     assert.equal(m.hero.id, 'media');
     assert.deepEqual(keys(m, 'watch'), ['ep:meal:evan', 'ep:press:2026-w11', 'ep:press:2026-w12', 'ep:press:2026-w9', 'ep:press:2026-w7']);
     // and a press conference that leads isn't shown again under it
@@ -790,7 +798,7 @@ async function t(area, name, fn) {
       } catch (e) { e.message = `${tag}: ${e.message}\n  hero ${p.hero && p.hero.id}@${p.hero && p.hero.tier}; ${p.shape}\n  ${JSON.stringify({kinds, newDay: input.newDay, allDay: input.allDay, live: input.live, last, sigs}).slice(0, 700)}`; throw e; }
     }
     assert.deepEqual([...tiers].sort(), [1, 2, 3, 4, 5, 6, 7, 8], 'the worlds reached every rule');
-    assert.deepEqual([...rowsSeen].sort(), ['done', 'keep', 'new', 'pins', 'still', 'watch'], 'and every row');
+    assert.deepEqual([...rowsSeen].sort(), ['anytime', 'daily', 'pins', 'watch'], 'and every row');
   });
   await t('partition', 'nothing to arrange is arranged without a fuss', () => {
     [undefined, null, {}, {games: []}, {games: null, states: null, rec: null, sigs: null, facts: null, episodes: null}].forEach(inp => {

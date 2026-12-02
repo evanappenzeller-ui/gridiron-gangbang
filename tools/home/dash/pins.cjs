@@ -139,19 +139,19 @@ const {serve, phone, boot, settle, dash, SHOTS} = require('./common.cjs');
       console.log('     tab order:', seen.join(' → '));
       const i = seen.indexOf('PLAY');
       assert.ok(i >= 1, 'the title’s buttons come first');
-      assert.deepEqual(seen.slice(i, i + 8), ['PLAY', 'MORE', '17-0', 'fav:kick', 'dynasty', 'media', 'DOCK:pickem', 'DOCK:lay']);
+      assert.deepEqual(seen.slice(i, i + 8), ['PLAY', 'MORE', '17-0', 'dynasty', 'fav:kick', 'media', 'DOCK:pickem', 'DOCK:lay']);
     });
     await ok('arrows, Home and End along a row; up and down between rows', async () => {
       await q.focus('.dh-cell[data-key="17-0"] .dh-tile');
       await q.keyboard.press('ArrowRight'); assert.equal(await focus(), 'drill');
-      await q.keyboard.press('End'); assert.equal(await focus(), 'return');
+      await q.keyboard.press('End'); assert.equal(await focus(), 'blitz');
       await q.keyboard.press('Home'); assert.equal(await focus(), '17-0');
       await q.keyboard.press('ArrowLeft'); assert.equal(await focus(), '17-0');
-      await q.keyboard.press('ArrowRight'); await q.keyboard.press('ArrowDown'); assert.equal(await focus(), 'fav:keep');
-      await q.keyboard.press('ArrowDown'); assert.equal(await focus(), 'blitz');
+      await q.keyboard.press('ArrowRight'); await q.keyboard.press('ArrowDown'); assert.equal(await focus(), 'keep');
+      await q.keyboard.press('ArrowDown'); assert.equal(await focus(), 'fav:keep');
       await q.keyboard.press('ArrowUp'); await q.keyboard.press('ArrowUp'); assert.equal(await focus(), 'drill');
       // (the row's stop is now the tile focused there last)
-      assert.equal(await q.evaluate(() => [...document.querySelectorAll('.dh-row[data-row="still"] .dh-tile')].map(t => t.tabIndex).join()), '-1,0,-1,-1');
+      assert.equal(await q.evaluate(() => [...document.querySelectorAll('.dh-row[data-row="daily"] .dh-tile')].map(t => t.tabIndex).join()), '-1,0,-1,-1,-1');
     });
     await ok('Enter opens the page with focus on its Play; Escape returns focus to the tile', async () => {
       await q.focus('.dh-cell[data-key="drill"] .dh-tile');

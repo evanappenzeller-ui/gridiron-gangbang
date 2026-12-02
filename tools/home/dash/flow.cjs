@@ -1,4 +1,4 @@
-// Play and back; a finished daily game moves to Played today on coming back; a stand-in board shows places.
+// Play and back; a finished daily game moves to the end of Daily games on coming back; a stand-in board shows places.
 const assert = require('node:assert/strict'), path = require('node:path');
 const {serve, phone, boot, settle, dash, SHOTS} = require('./common.cjs');
 (async () => {
@@ -34,7 +34,7 @@ const {serve, phone, boot, settle, dash, SHOTS} = require('./common.cjs');
       if (o.sheet) { await p.keyboard.press('Escape'); await p.waitForTimeout(600); }
       else if (o.hash !== '#/puzzles') await back(p);
     });
-    await ok('Kick It finished: back on Home it moves to Played today, the hero stays Daily Puzzles', async () => {
+    await ok('Kick It finished: back on Home it moves to the end of Daily games, the hero stays Daily Puzzles', async () => {
       await p.evaluate(() => { location.hash = '#/puzzles/kick'; });
       await p.waitForFunction(() => location.hash === '#/puzzles/kick'); await p.waitForTimeout(900);
       await p.evaluate(async () => {
@@ -50,16 +50,15 @@ const {serve, phone, boot, settle, dash, SHOTS} = require('./common.cjs');
       await p.waitForTimeout(900);
       const d = await dash(p);
       const ids = Object.fromEntries(d.rows.map(x => [x.id, x.cells.map(c => c.key)]));
-      assert.deepEqual(ids.still, ['17-0', 'drill', 'return']);
-      assert.deepEqual(ids.done, ['kick']);
-      const kick = d.rows.find(x => x.id === 'done').cells[0];
+      assert.deepEqual(ids.daily, ['17-0', 'drill', 'return', 'blitz', 'kick']);
+      const kick = d.rows.find(x => x.id === 'daily').cells[4];
       assert.equal(kick.st, `${made} made`); assert.match(kick.deco, new RegExp(`chip is-neutral:${made} MADE`));
       assert.match(kick.label, /^Kick It\. Played today: \d+ made\.$/);
       assert.equal(d.hero.id, 'puzzles');
-      assert.deepEqual(d.rows.map(x => x.id), ['still', 'pins', 'new', 'done', 'watch']);
-      assert.equal(d.rows.find(x => x.id === 'done').meta.replace(/\d+h \d+m|\d+m/, 'T'), 'New games in T');
+      assert.deepEqual(d.rows.map(x => x.id), ['daily', 'anytime', 'pins', 'watch']);
+      assert.equal(d.rows.find(x => x.id === 'daily').meta.replace(/\d+h \d+m|\d+m/, 'T'), '4 left · resets in T');
       await p.screenshot({path: path.join(SHOTS, 'flow-4-kick-done.png')});
-      await p.evaluate(() => { document.querySelector('.dh-row[data-row="done"]').scrollIntoView({block: 'center'}); });
+      await p.evaluate(() => { document.querySelector('.dh-row[data-row="daily"] [data-dh-game="kick"]').scrollIntoView({block: 'center', inline: 'center'}); });
       await p.waitForTimeout(300);
       await p.screenshot({path: path.join(SHOTS, 'flow-5-played-row.png')});
       await p.evaluate(() => { document.querySelector('.screen.v-puzzles').scrollTop = 0; });
@@ -83,9 +82,9 @@ const {serve, phone, boot, settle, dash, SHOTS} = require('./common.cjs');
       await p.evaluate(async () => { const s = (await import('/js/views/dashboard.js')).__dev; s.flush('show'); });
       await p.waitForTimeout(900);
       d = await dash(p);
-      const done = d.rows.find(x => x.id === 'done').cells;
-      console.log('     played today:', JSON.stringify(done.map(c => [c.key, c.st, c.deco])));
-      assert.equal(done[0].key, 'puzzles'); assert.equal(done[0].st, '640 pts · other phone');
+      const daily = d.rows.find(x => x.id === 'daily').cells, done = daily.slice(daily.findIndex(c => c.key === 'puzzles'));
+      console.log('     daily games:', JSON.stringify(daily.map(c => [c.key, c.st, c.deco])));
+      assert.deepEqual(done.map(c => c.key), ['puzzles', 'kick'], 'the finished ones at the end, in the catalogue’s order'); assert.equal(done[0].st, '640 pts · other phone');
       assert.notEqual(d.hero.id, 'puzzles', 'the hero moved on');
       console.log('     hero:', d.hero.id, d.hero.tier, d.hero.eyebrow, '|', d.hero.status.replace(/\n/g, ' / '), '|', d.hero.play);
       await p.screenshot({path: path.join(SHOTS, 'flow-6-board.png')});

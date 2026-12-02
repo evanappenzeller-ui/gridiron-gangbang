@@ -1,5 +1,5 @@
-// Blitz Breakout's leaderboard (Dec 1 2026, Evan: "Continue with leaderboard, sound and ship"): Today (everyone's best
-// run of the day; as many runs as you like, the best counts) and the Season (everyone's best run since the game's first
+// Blitz Breakout's leaderboard (Dec 1 2026, Evan: "Continue with leaderboard, sound and ship"): Today (everyone's run of
+// the day: one a day since Dec 2 2026, a daily game; Dec 1-2's days hold the best of as many as you liked) and the Season (everyone's best run since the game's first
 // day, core/blitz.js START). Shown in the game (views/blitz.js: the title's and the card's Leaderboard).
 // Each profile's day bests ride on the phone's board doc (players/{uid}, core/daily.js) under its own profile key, so a
 // phone that changes who it is never posts one person's runs under another's name: bb1: {<profile key>: {<day>: {y
@@ -13,7 +13,8 @@
 // days (and no older build) takes it for one.
 // THE RULE (CLAUDE.md): the boards read daily.LB.raw, the board as this phone may see it (everyone: members, app users,
 // guests), never LB.all; a profile key is shown by realm-active.js visitWho (a guest's only from a guest's doc).
-// Exports: F, entryOf(v), autoPost(), boardState(), boardRows(n, list), seasonRows(list, today), myPlace(n, list).
+// Exports: F, entryOf(v), autoPost(), boardState(), boardRows(n, list), seasonRows(list, today), myPlace(n, list),
+// todayOf(n) (the day's run here or on the board: one a day).
 import * as data from './data.js';
 import * as daily from './daily.js';
 import * as B from './blitz.js';
@@ -82,6 +83,14 @@ export function seasonRows(list = docs(), today = B.dayNumber()) {
 export function myPlace(n = B.dayNumber(), list = docs()) {
   const rows = boardRows(n, list), me = rows.find(r => r.me);
   return me ? {rank: me.rank, of: rows.length, y: me.y} : null;
+}
+/** Day n's run for this profile (one a day): this phone's (core/blitz.js dayOf: banked, or under way), else its row on
+ *  the board (run on another phone): {played, y, c, live (under way here), elsewhere (the board's)}. */
+export function todayOf(n = B.dayNumber()) {
+  const d = B.dayOf(n);
+  if (d.played) return {...d, elsewhere: false};
+  const me = boardState() === 'ready' && B.profileKey() !== 'visitor' ? boardRows(n).find(r => r.me) : null;
+  return me ? {played: true, y: me.y, c: me.c, live: false, elsewhere: true} : {...d, elsewhere: false};
 }
 /** 'ready', 'loading', 'off' (no board on this phone) or 'wait' (the day's puzzles failed to load, so no board yet). */
 export function boardState() {
@@ -169,6 +178,7 @@ function drain() {
 }
 try {
   drain();
+  B.settleLive(); // (a run left behind when the page went: it counts where it got to; nothing's under way yet in this page)
   data.subscribe(type => { if (type === 'me') { drain(); autoPost(); } });
   daily.subscribe(type => { if (type === 'lb') autoPost(); });
   addEventListener('online', () => autoPost());

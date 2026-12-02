@@ -58,5 +58,6 @@ exports.dash = p => p.evaluate(async () => {
   const h = document.querySelector('.dh-hero');
   return {shape: s.plan.shape, pending: s.pending && s.pending.shape, settled: s.settled, hero: {id: h.dataset.dhHero, tier: h.dataset.tier, eyebrow: h.querySelector('.dh-eyebrow').textContent, name: h.querySelector('[data-dh-nm]').textContent,
     status: h.querySelector('[data-dh-st]').innerText, foot: h.querySelector('[data-dh-ft]').innerHTML.length, play: h.querySelector('.dh-play').textContent, aria: h.querySelector('.dh-play').getAttribute('aria-label'), more: h.querySelector('.dh-more').getAttribute('aria-label'), moreHidden: h.querySelector('.dh-more').hidden},
-    rows, sigs: s.sigs, facts: s.facts, live: s.live, pins: s.rec && s.rec.pins};
+    rows, sigs: s.sigs, facts: s.facts, live: s.live, pins: s.rec && s.rec.pins,
+    fin: s.plan.rows.flatMap(r => r.cells.filter(c => c.fin).map(c => c.key))}; // (the daily games finished today, in Daily games' order)
 });

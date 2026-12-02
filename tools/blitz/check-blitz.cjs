@@ -1,5 +1,7 @@
 // Blitz Breakout (views/blitz.js, core/blitz.js, views/blitz-art.js; Dec 1 2026). In a real browser, Firebase off,
-// nothing off-site:
+// nothing off-site (one run a day since Dec 2 2026: the sections below run as often as they like through __dev.many; the
+// last section checks the daily rule: no Run it back, today's run on the title with its countdown, midnight, a run left
+// behind, leaving mid-run, a run on another phone, Home's Daily games):
 //   its tile is on Home's dashboard (BETA) for a member, an app user, a guest and an unselected phone; its page from Home
 //   has the tile's picture and Evan's printed back cover (About), and Play opens the game;
 //   the title waits (no run, the tab bar hidden); Break out charges him through the wall (bricks fly) into the run;
@@ -77,7 +79,9 @@ const real = e => !/ERR_FAILED|net::/.test(e); // (off-site requests are blocked
   const boot = async (p, hash) => { await p.goto(url + '/' + hash); await p.waitForFunction(() => window.__ggBooted, null, {timeout: 30000}); };
   const st = (p, f, arg) => p.evaluate(`(async () => { const s = await ${S}; return (${f})(s, ${JSON.stringify(arg)}); })()`);
   // (waitForFunction needs a plain value, not a promise: the game's state through a hook put on the page once it's up)
-  const hook = p => p.evaluate(async () => { const m = await import('/js/views/blitz.js'); window.__bbS = () => [...m.__dev.states.values()][0]; });
+  // (one run a day since Dec 2 2026: these phones run as often as the checks want, __dev.many; the daily rule has its own
+  // section, which hooks with many off)
+  const hook = (p, many = true) => p.evaluate(async many => { const m = await import('/js/views/blitz.js'); m.__dev.many = many; window.__bbS = () => [...m.__dev.states.values()][0]; }, many);
   const until = (p, body, timeout = 4000) => p.waitForFunction(`(() => { const s = window.__bbS && window.__bbS(); return !!s && !!(${body}); })()`, null, {timeout, polling: 16});
   // (the board as the app leaves it with Firebase off here: waited for with a plain value, since waitForFunction takes a
   // promise for true at once; a stand-in put in before it's off would be undone)
@@ -1062,6 +1066,96 @@ const real = e => !/ERR_FAILED|net::/.test(e); // (off-site requests are blocked
       assert.ok(card.top >= card.hud + 4 && card.bottom <= card.H && card.done && card.back <= card.W && (h > 660 || rot || card.stats === 'none'), `${w} x ${h}: the run's card fits (${JSON.stringify(card)})`);
       await shot(p, `46-over-${w}x${h}`);
       assert.deepEqual(errors, [], `${w} x ${h}: no errors`);
+      await c.close();
+    }
+    // ---- one run a day (Dec 2 2026, Evan: "Make the blitz breakout game mode a daily game"): the run's card has no Run it
+    // back, the title says today's run is in with the countdown, a new day brings Break out back, a run left behind (the
+    // page gone mid-run) counts where it got to, leaving mid-run banks it, a run on another phone (the board) counts
+    {
+      const {c, p, errors} = await phone('mason');
+      await c.clock.install({time: new Date(2026, 11, 3, 12)}); await c.clock.resume();
+      await boot(p, '#/puzzles/blitz');
+      await p.waitForSelector('.v-blitz .bb-title-card', {timeout: 20000});
+      await hook(p, false);
+      await lbOff(p); await standIn(p, 'doc-mason');
+      assert.match(await p.$eval('.bb-title-card .bb-kick', el => el.textContent), /^ONE RUN A DAY/, 'the title says one run a day');
+      await p.click('[data-bb-play]');
+      await until(p, "s.run && s.run.phase === 'run'", 6000);
+      await st(p, s => { s.run.p.inv = 1e9; s.run.ents = []; s.run.nextAt = s.run.nextTok = 1e12; s.run.defT = 1e9; s.run.dist = 240 * 12; });
+      // begun (the day's marker), and kept as it goes
+      await p.waitForFunction(() => { const v = JSON.parse(localStorage.getItem('gg-blitz-day:m_mason:v1') || 'null'); return !!v && v.n === 3 && v.y >= 240 && !v.done; }, null, {timeout: 5000});
+      await p.keyboard.press('Escape'); await p.click('[data-bb-quit]');
+      await p.waitForSelector('.bb-over-card');
+      await p.waitForFunction(() => document.activeElement && document.activeElement.hasAttribute('data-bb-leave'), null, {timeout: 2000}).catch(() => {});
+      const over = await p.evaluate(() => ({again: !!document.querySelector('.bb-over-card [data-bb-play]'), next: (document.querySelector('.bb-over-card .bb-next') || {}).textContent || '',
+        leave: !!document.querySelector('.bb-over-card [data-bb-leave]'), focus: !!document.activeElement && document.activeElement.hasAttribute('data-bb-leave'),
+        mark: JSON.parse(localStorage.getItem('gg-blitz-day:m_mason:v1')), rec: JSON.parse(localStorage.getItem('gg-blitz:m_mason:v1'))}));
+      assert.ok(!over.again && over.leave && over.focus, `the run's card: no Run it back, Leave focused (${JSON.stringify(over)})`);
+      assert.match(over.next.trim(), /^Next run in 1[12]h \d+m$/, `the next run's countdown (${over.next})`);
+      assert.ok(over.mark.done === 1 && over.rec.days[3] && over.rec.days[3].y >= 240 && over.rec.runs === 1, `banked once, the day's marker done (${JSON.stringify(over)})`);
+      await p.waitForFunction(() => window.__posts.length === 1, null, {timeout: 4000});
+      await shot(p, '50-daily-over');
+      // Home: Blitz played today, at the end of Daily games with its yards
+      await p.click('.bb-over-card [data-bb-leave]');
+      await p.waitForSelector('.dh [data-row="daily"] [data-dh-game="blitz"]', {state: 'attached', timeout: 20000});
+      await p.waitForFunction(() => /YDS$/.test((document.querySelector('.dh [data-row="daily"] [data-dh-game="blitz"] .dh-chip') || {}).textContent || ''), null, {timeout: 8000});
+      const home = await p.evaluate(() => ({ids: [...document.querySelectorAll('.dh [data-row="daily"] [data-dh-game]')].map(e => e.dataset.dhGame), any: [...document.querySelectorAll('.dh [data-row="anytime"] [data-dh-game]')].map(e => e.dataset.dhGame)}));
+      assert.ok(!home.any.includes('blitz') && home.any.every(id => id === 'dynasty' || id === 'keep'), `only Rivals and Keepfall play anytime (${JSON.stringify(home)})`);
+      // back in: today's run is in, no Break out, and a press of Space starts nothing
+      await p.evaluate(() => { location.hash = '#/puzzles/blitz'; });
+      await p.waitForSelector('.v-blitz .bb-title-card .bb-today', {timeout: 20000});
+      await hook(p, false);
+      const title = await p.evaluate(() => ({kick: document.querySelector('.bb-title-card .bb-kick').textContent, play: !!document.querySelector('.bb-title-card [data-bb-play]'), today: document.querySelector('.bb-today').getAttribute('aria-label')}));
+      assert.ok(/^TODAY’S RUN IS IN/.test(title.kick) && !title.play && /^Today’s run: \d+ yards, 4th of 4 today\. Next run in 1[12]h \d+m$/.test(title.today), `the title after today's run (${JSON.stringify(title)})`);
+      await p.keyboard.press('Space'); await p.waitForTimeout(300);
+      assert.equal(await st(p, s => s.mode), 'title', 'Space starts nothing once today’s run is in');
+      await shot(p, '51-daily-title');
+      // midnight: Break out comes back without a reload
+      await p.clock.setSystemTime(new Date(2026, 11, 4, 0, 0, 5));
+      await p.clock.runFor(16000);
+      await p.waitForSelector('.bb-title-card [data-bb-play]', {timeout: 6000});
+      // a run left behind: the page goes mid-run, and it counts where it got to
+      await p.click('[data-bb-play]');
+      await until(p, "s.run && s.run.phase === 'run'", 6000);
+      await st(p, s => { s.run.p.inv = 1e9; s.run.ents = []; s.run.nextAt = s.run.nextTok = 1e12; s.run.defT = 1e9; s.run.dist = 130 * 12; });
+      await p.waitForFunction(() => { const v = JSON.parse(localStorage.getItem('gg-blitz-day:m_mason:v1') || 'null'); return !!v && v.n === 4 && v.y >= 130; }, null, {timeout: 5000});
+      await p.reload(); await p.waitForFunction(() => window.__ggBooted, null, {timeout: 30000});
+      await p.waitForSelector('.v-blitz .bb-title-card .bb-today', {timeout: 20000});
+      const left = await p.evaluate(() => ({mark: JSON.parse(localStorage.getItem('gg-blitz-day:m_mason:v1')), rec: JSON.parse(localStorage.getItem('gg-blitz:m_mason:v1')), play: !!document.querySelector('[data-bb-play]')}));
+      assert.ok(left.mark.done === 1 && left.rec.days[4] && left.rec.days[4].y >= 130 && left.rec.runs === 2 && !left.play, `a run left behind counts (${JSON.stringify(left)})`);
+      assert.deepEqual(errors, [], 'one a day: no errors');
+      await c.close();
+    }
+    // leaving mid-run banks it there and then
+    {
+      const {c, p, errors} = await phone('mason');
+      await c.clock.install({time: new Date(2026, 11, 3, 12)}); await c.clock.resume();
+      await boot(p, '#/puzzles/blitz');
+      await p.waitForSelector('.v-blitz .bb-title-card [data-bb-play]', {timeout: 20000});
+      await hook(p, false);
+      await p.click('[data-bb-play]');
+      await until(p, "s.run && s.run.phase === 'run'", 6000);
+      await st(p, s => { s.run.p.inv = 1e9; s.run.ents = []; s.run.nextAt = s.run.nextTok = 1e12; s.run.defT = 1e9; s.run.dist = 300 * 12; });
+      await p.evaluate(() => { location.hash = '#/puzzles'; });
+      await p.waitForFunction(() => !document.documentElement.classList.contains('is-blitz'), null, {timeout: 5000});
+      const gone = await p.evaluate(() => ({mark: JSON.parse(localStorage.getItem('gg-blitz-day:m_mason:v1')), rec: JSON.parse(localStorage.getItem('gg-blitz:m_mason:v1'))}));
+      assert.ok(gone.mark.done === 1 && gone.rec.days[3] && gone.rec.days[3].y >= 300 && gone.rec.runs === 1, `leaving mid-run banks it (${JSON.stringify(gone)})`);
+      assert.deepEqual(errors, [], 'leaving mid-run: no errors');
+      await c.close();
+    }
+    // a run on another phone (the board has Evan's 900 today, this phone nothing): today's run is in
+    {
+      const {c, p, errors} = await phone('evan');
+      await c.clock.install({time: new Date(2026, 11, 3, 12)}); await c.clock.resume();
+      await boot(p, '#/puzzles/blitz');
+      await p.waitForSelector('.v-blitz .bb-title-card [data-bb-play]', {timeout: 20000});
+      await hook(p, false);
+      await lbOff(p); await standIn(p, 'doc-evan2');
+      await p.waitForSelector('.bb-title-card .bb-today', {timeout: 4000});
+      const other = await p.evaluate(() => ({play: !!document.querySelector('.bb-title-card [data-bb-play]'), v: document.querySelector('.bb-today-v').textContent, label: document.querySelector('.bb-today').getAttribute('aria-label')}));
+      assert.ok(!other.play && /^900YDS · OTHER PHONE$/.test(other.v) && /on another phone/.test(other.label), `played on another phone (${JSON.stringify(other)})`);
+      await shot(p, '52-daily-other-phone');
+      assert.deepEqual(errors, [], 'another phone: no errors');
       await c.close();
     }
     console.log('Blitz Breakout: all checks passed');
