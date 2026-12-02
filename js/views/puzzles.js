@@ -728,7 +728,7 @@ export default {
     const st = HUB.get(ctx);
     if (!st) return;
     st.pending = false;
-    // Back on Home from a game's page: the dashboard catches up (a game just finished moves to Played today, the hero
+    // Back on Home from a game's page: the dashboard catches up (a game just finished moves along Daily games, the hero
     // moves on).
     if (st.game === null) { patchEyebrow(st); fitDate(st); if (st.dash) st.dash.show(); patchPill(st, true); return; }
     if (st.game === 'puzzles' && ready()) sync(st, true);

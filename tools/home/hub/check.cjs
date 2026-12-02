@@ -306,8 +306,9 @@ const season = async (p, v) => { await p.evaluate(v => { const el = document.que
       await openHub(p, 'blitz', {page: false}); await up(p);
       await p.waitForSelector(`${HUB} .dh-hub-rows .gm-r`, {timeout: 8000}); await scrollEnd(); await sleep(700);
       o = await body();
-      assert.deepEqual(o.head, ['Blitz Breakout', 'Lv 7 · Rotation · best 2,431 yds', 'BETA']);
-      assert.deepEqual(o.secs.map(s => [s[0], s[2]]), [['you', ['Today 812 yds · 3rd of 5']], ['board', []], ['about', []]]);
+      // (a daily game since Dec 2 2026: today's run, its place and the next run's countdown; the level under Your runs)
+      assert.deepEqual(o.head.map(t => t.replace(/\d+h \d+m|\d+m/, 'T')), ['Blitz Breakout', '812 yds · 3rd of 5 today', 'Next run in T', 'BETA812 YDS']);
+      assert.deepEqual(o.secs.map(s => [s[0], s[2]]), [['res', []], ['you', ['Lv 7 · Rotation', 'Best 2,431 yds']], ['board', []], ['cd', []], ['about', []]]);
       assert.deepEqual(o.img.slice(0, 4), ['img/games/blitz-back-v1.webp', 'Run. Dodge. Blitz. Breakout! A jetpack runner flies over the stadium past three scenes of the game: the field, the city and the canyon', 'lazy', true]);
       await p.evaluate(() => window.__hub.close()); await gone(p);
       assert.deepEqual(errors, []);
@@ -319,7 +320,9 @@ const season = async (p, v) => { await p.evaluate(v => { const el = document.que
       for (const id of ['dynasty', 'keep', 'blitz']) {
         await openHub(b.p, id, {page: false}); await up(b.p); await sleep(500);
         const t = await b.p.evaluate(() => { const el = document.querySelector('.sheet.dh-hub'); return {head: [...el.querySelectorAll('.dh-hub-txt > *')].map(x => x.textContent), secs: [...el.querySelectorAll('[data-dh-hsec]')].map(s => s.dataset.dhHsec).join()}; });
-        assert.deepEqual(t, {dynasty: {head: ['Gridiron Rivals', 'Card battles', 'NEW'], secs: 'about'}, keep: {head: ['Keepfall', 'Build a kingdom', 'NEW'], secs: 'about'}, blitz: {head: ['Blitz Breakout', 'Fly out of the locker room', 'NEWBETA'], secs: 'board,about'}}[id], id + ' ' + JSON.stringify(t));
+        // (Blitz: Jayton's run today is on the board, from another phone: it counts, one a day, and still no save made here)
+        t.head = t.head.map(x => x.replace(/\d+h \d+m|\d+m/, 'T'));
+        assert.deepEqual(t, {dynasty: {head: ['Gridiron Rivals', 'Card battles', 'NEW'], secs: 'about'}, keep: {head: ['Keepfall', 'Build a kingdom', 'NEW'], secs: 'about'}, blitz: {head: ['Blitz Breakout', '1,500 yds · 2nd of 4 today', 'Next run in T', 'BETA1,500 YDS'], secs: 'res,board,cd,about'}}[id], id + ' ' + JSON.stringify(t));
         await b.p.evaluate(() => window.__hub.close()); await gone(b.p);
       }
       assert.equal(await keys(), before, 'no save was made by looking (' + before + ')');

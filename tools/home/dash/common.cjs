@@ -54,11 +54,11 @@ exports.dash = p => p.evaluate(async () => {
   const D = await import('/js/views/dashboard.js'), s = D.__dev.state();
   if (!s) return null;
   const rows = [...document.querySelectorAll('.dh .dh-row')].map(r => ({id: r.dataset.row, title: r.querySelector('h2').textContent, meta: r.querySelector('.dh-rm').textContent,
-    cells: [...r.querySelectorAll('.dh-cell')].map(c => { const t = c.querySelector('.dh-tile'); return t ? {key: c.dataset.key, nm: c.querySelector('.dh-nm, .dh-lv-nm').textContent, st: c.querySelector('.dh-st, .dh-lv-st').textContent, label: t.getAttribute('aria-label'), tab: t.tabIndex, deco: [...c.querySelectorAll('.dh-art > i')].map(i => i.className.replace('dh-', '') + (i.textContent ? ':' + i.textContent : '')).join(' ')} : {key: c.dataset.key, tip: c.textContent}; })}));
+    cells: [...r.querySelectorAll('.dh-cell')].map(c => { const t = c.querySelector('.dh-tile'); if (!t) return {key: c.dataset.key, tip: c.textContent}; const n = c.querySelector('.dh-st'); return {key: c.dataset.key, nm: c.querySelector('.dh-nm, .dh-lv-nm').textContent, st: c._st != null ? c._st : (c.querySelector('.dh-lv-st') || {}).textContent || '', note: n ? n.textContent : '', noteShown: !!n && n.getBoundingClientRect().height > 0, label: t.getAttribute('aria-label'), tab: t.tabIndex, deco: [...c.querySelectorAll('.dh-art > i')].map(i => i.className.replace('dh-', '') + (i.textContent ? ':' + i.textContent : '')).join(' ')}; })}));
   const h = document.querySelector('.dh-hero');
-  // (no hero since Dec 2 2026: hero is null; cell(d, row, key) finds a tile)
+  // (no hero since Dec 2 2026: hero is null)
   return {shape: s.plan.shape, pending: s.pending && s.pending.shape, settled: s.settled, hero: h && {id: h.dataset.dhHero, tier: h.dataset.tier, eyebrow: h.querySelector('.dh-eyebrow').textContent, name: h.querySelector('[data-dh-nm]').textContent,
     status: h.querySelector('[data-dh-st]').innerText, foot: h.querySelector('[data-dh-ft]').innerHTML.length, play: h.querySelector('.dh-play').textContent, aria: h.querySelector('.dh-play').getAttribute('aria-label'), more: h.querySelector('.dh-more').getAttribute('aria-label'), moreHidden: h.querySelector('.dh-more').hidden},
-    rowOf: Object.fromEntries(rows.flatMap(r => r.cells.filter(c => r.id !== 'pins').map(c => [c.key, r.id]))),
-    rows, sigs: s.sigs, facts: s.facts, live: s.live, pins: s.rec && s.rec.pins};
+    rows, sigs: s.sigs, facts: s.facts, live: s.live, pins: s.rec && s.rec.pins,
+    fin: s.plan.rows.flatMap(r => r.cells.filter(c => c.fin).map(c => c.key))}; // (the daily games finished today, in Daily games' order)
 });

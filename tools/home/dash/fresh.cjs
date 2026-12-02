@@ -23,11 +23,14 @@ const WHO = {mason: {me: 'mason'}, evan: {me: 'evan'}, guest: {me: 'none', guest
         assert.equal(d.hero, null, 'no suggested game at the top (Dec 2 2026)');
         assert.equal(await p.evaluate(() => !!document.querySelector('.dh-hero, .dh-amb, [data-dh-play]')), false);
         const ids = Object.fromEntries(d.rows.map(x => [x.id, x.cells.map(c => c.key)]));
-        assert.deepEqual(ids.still, ['puzzles', '17-0', 'drill', 'kick', 'return'], 'Daily Puzzles first in Still to play');
+        // (Dec 2 2026: Daily games, Blitz among them, then Play anytime: Rivals and Keepfall only)
+        assert.deepEqual(ids.daily, ['puzzles', '17-0', 'drill', 'kick', 'return', 'blitz'], 'Daily Puzzles first');
+        assert.deepEqual(ids.anytime, r.who === 'visitor' ? ['keep'] : ['dynasty', 'keep']);
         assert.deepEqual(ids.pins, ['tip']);
-        assert.deepEqual(ids.new, r.who === 'visitor' ? ['blitz', 'keep'] : ['dynasty', 'blitz', 'keep']);
         assert.deepEqual(ids.watch, ['latest'], 'the Media Room: its own section, one card');
-        assert.deepEqual(d.rows.map(x => x.id), ['still', 'pins', 'new', 'watch']);
+        // (Dec 2 2026: no words under a game's tile, nothing waiting on a fresh day)
+        assert.ok(d.rows.every(x => x.cells.every(c => c.tip || c.key === 'latest' || (c.note === '' && !c.noteShown))), 'no words under the game tiles');
+        assert.deepEqual(d.rows.map(x => x.id), ['daily', 'anytime', 'pins', 'watch']);
         const key = await p.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('gg-home:')));
         assert.deepEqual(key, [{mason: 'gg-home:m_mason:v1', evan: 'gg-home:m_evan:v1', guest: 'gg-home:g_70_61_74:v1', user: 'gg-home:u_ryan-stewart:v1', visitor: 'gg-home:visitor:v1'}[r.who]]);
         const lay = await p.evaluate(() => { const sc = document.querySelector('.screen.v-puzzles'); const dock = document.querySelector('.hm-apps').getBoundingClientRect(), app = document.getElementById('app').getBoundingClientRect();

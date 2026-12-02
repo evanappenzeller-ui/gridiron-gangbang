@@ -43,8 +43,9 @@ export const GAMES = [
   // (Blitz Breakout, Dec 1 2026, Evan: "Start designing a Jetpack joyride like game called blitz breakout": views/blitz.js,
   // the side-on flight game; BETA while it's being designed, its leaderboard in the game. Its cover, printed back and disc
   // are Evan's art (Dec 1 2026, cut from his picture of the case by tools/blitz/case_crop.py); the booklet is our own
-  // (tools/blitz/booklet.cjs))
-  {id: 'blitz', name: 'Blitz Breakout', title: 'Blitz Breakout', kind: 'anytime', tile: 'img/games/tiles/blitz-v1.webp', bg: 'img/games/tiles/blitz-bg-v1.webp', art: 'img/games/blitz-cover-v2.webp', back: 'img/games/blitz-back-v1.webp', book: 'img/games/blitz-book-v3.webp', disc: 'img/games/blitz-disc-v2.webp', beta: true},
+  // (tools/blitz/booklet.cjs). A daily game since Dec 2 2026, one run a day (Evan: "Make the blitz breakout game mode a daily
+  // game. The Keepfall and Gridiron Rivals games should be the only repeatable games"))
+  {id: 'blitz', name: 'Blitz Breakout', title: 'Blitz Breakout', kind: 'daily', cd: 'Next run in', tile: 'img/games/tiles/blitz-v1.webp', bg: 'img/games/tiles/blitz-bg-v1.webp', art: 'img/games/blitz-cover-v2.webp', back: 'img/games/blitz-back-v1.webp', book: 'img/games/blitz-book-v3.webp', disc: 'img/games/blitz-disc-v2.webp', beta: true},
   {id: 'keep', name: 'Keepfall', title: 'Keepfall', kind: 'anytime', tile: 'img/games/tiles/keep-v1.webp', bg: 'img/games/tiles/keep-bg-v1.webp', art: 'img/games/keepfall-cover-v2.webp', book: 'img/games/keepfall-book-v2.webp', disc: 'img/games/keepfall-disc-v2.webp'},
   // (the Media Room, Nov 24 2026, Evan: "Create a new disc on the Home Screen for the media room": every video in the app,
   // the press conferences and the Happy Meals, in views/media.js; it replaced League › Media. NEW for two weeks)
@@ -136,7 +137,8 @@ const unplayed = (board = 'loading', rows = []) => ({board, rows});
 
 // ============================================================================ 17-0, the drill, Kick It
 // Their cores, once loaded (17-0's and the drill's need their day files).
-const C = {sv: null, dr: null, kk: null, rm: null};
+const C = {sv: null, dr: null, kk: null, rm: null, bz: null};
+let BZB = null; // (Blitz's board, core/blitz-board.js: with its core, C.bz)
 export const __dev = {cores: C}; // (the kit's checks put a core in place)
 let coresAsked = false;
 // (Home's dashboard asks too: coresLeft counts the cores asked for and not yet in, or failed; coreLate holds who asked
@@ -144,7 +146,7 @@ let coresAsked = false;
 // they're all in: nothing more will come, and a closed screen's callback isn't kept.)
 let coresLeft = 0;
 const coreLate = new Set();
-/** Loads the four daily games' cores once (17-0's and the drill's with their day files); then() after each one that
+/** Loads the daily games' cores once (17-0's and the drill's with their day files; Blitz's with its board); then() after each one that
  *  comes in (its state is real from then on: no more `pending`). Asked again while they're on their way, then is told
  *  of the rest too. */
 export function loadCores(then) {
@@ -165,6 +167,7 @@ export function loadCores(then) {
   ask('dr', () => import('../core/drill.js').then(m => m.load().then(() => m)));
   ask('kk', () => import('../core/kick.js'));
   if (gameOpen('return')) ask('rm', () => import('../core/return.js'));
+  ask('bz', () => Promise.all([import('../core/blitz.js'), import('../core/blitz-board.js')]).then(([b, bb]) => { BZB = bb; return b; }));
 }
 /** Whether every core asked for is in (or couldn't be loaded): nothing more to wait for before Home settles. */
 export const coresSettled = () => coresAsked && coresLeft === 0;
@@ -266,10 +269,25 @@ function returnState() {
     yds: best, tds: tds || 0, chip: `${nf(best)} YDS`, gold: false, place: placeOf(rows, test),
     head: 'Your return today', lines: [[tds ? plural(tds, 'touchdown') : '', place].filter(Boolean).join(' · ')].filter(Boolean)};
 }
+// Blitz Breakout: one run a day (Dec 2 2026; it went on before). Today's run as this profile has it (this phone's, or
+// another phone's on the board: core/blitz-board.js todayOf), its yards and place; never a run under way (the game's
+// screen is the only way to one, and it ends there). Test play's sandbox runs as often as the owner likes: new.
+function blitzState() {
+  const B = C.bz, BB = BZB;
+  if (!B || !BB) return {kind: 'new', pending: true, ...unplayed()};
+  const n = B.dayNumber(), test = B.testing(), board = boardOf(BB);
+  const rows = board === 'ready' ? safe(() => BB.boardRows(n)).map(r => ({...r, val: nf(r.y)})) : [];
+  const t = BB.todayOf(n), back = unplayed(board, rows);
+  if (!t.played || test) return {kind: 'new', test, place: null, ...back};
+  const mine = rows.find(r => r.me), yds = Math.max(t.y, mine ? mine.y : 0);
+  const place = mine ? `${ui.ordinal(mine.rank)} of ${rows.length} today` : '';
+  return {kind: 'done', test, board, rows, vis: tileHTML(nf(yds), 'yds'), yds, chip: `${nf(yds)} YDS`, gold: false, place: placeOf(rows, test),
+    head: 'Your run today', lines: [[mine && mine.c ? plural(mine.c, 'coin') : t.c ? plural(t.c, 'coin') : '', place, t.elsewhere ? 'on another phone' : ''].filter(Boolean).join(' · ')].filter(Boolean)};
+}
 // The games that go on (no day's final, countdown or league board) and the Media Room say only whether this phone has
 // opened them (each one's own first-visit flag); reading one never starts or changes a save.
 const seenState = flag => () => ({kind: ui.lsGet(flag) === '1' ? 'started' : 'new'});
-const keepState = seenState('gg-realm-seen'), dynastyState = seenState('gg-dynasty-seen'), mediaState = seenState('gg-media-seen'), blitzState = seenState('gg-blitz-seen');
+const keepState = seenState('gg-realm-seen'), dynastyState = seenState('gg-dynasty-seen'), mediaState = seenState('gg-media-seen');
 const STATE = {blitz: blitzState, media: mediaState, puzzles: puzzlesState, '17-0': seventeenState, drill: drillState, kick: kickState, return: returnState, keep: keepState, dynasty: dynastyState};
 
 // ============================================================================ The boards' pieces
@@ -285,11 +303,13 @@ export const SUB_TODAY = {
   '17-0': r => `${(Number(r.p) || 0).toFixed(1)} points a game`,
   drill: r => (r.grade != null ? `Call grade ${Math.round(r.grade)}` : ''), // (its letter is by the score)
   kick: r => (r.l ? `Longest ${r.l} yds` : ''),
-  return: r => (r.td ? plural(r.td, 'touchdown') : '') // (one kickoff a day: its yards are the row's)
+  return: r => (r.td ? plural(r.td, 'touchdown') : ''), // (one kickoff a day: its yards are the row's)
+  blitz: r => plural(r.c, 'coin')
 };
 /** The season's board for a game (every day so far, the board as this phone may see it): rows with val and sub. */
 export function seasonRowsOf(id) {
   if (id === 'puzzles') return dailyBoard() === 'ready' ? safe(() => daily.boardRows('season')).map(r => ({...r, val: nf(r.pts)})) : [];
+  if (id === 'blitz') return BZB && boardOf(BZB) === 'ready' ? safe(() => BZB.seasonRows()).map(r => ({...r, val: `${nf(r.y)} yds`, sub: plural(r.played, 'day')})) : [];
   const M = {'17-0': C.sv, drill: C.dr, kick: C.kk, return: C.rm}[id];
   if (!M || boardOf(M) !== 'ready') return [];
   if (id === '17-0') return safe(() => M.boardRows('all')).map(r => ({...r, val: `${r.w}–${r.l}`, sub: `${plural(r.seasons, 'season')}${r.perfect ? ` · ${r.perfect} perfect` : ''}`}));
@@ -350,7 +370,8 @@ export function placeText(s) {
  *    the Drill      done: r ('W' | 'L' | 'T'), us, them (null when the score isn't known), letter (the call grade's)
  *    Kick It        started: made, missed; done: made, longest
  *    Return Man     started: live; done: yds, tds
- *  The games that go on (Rivals, Blitz, Keepfall) and the Media Room say only new or started (this phone has opened it). */
+ *    Blitz          done: yds (one run a day since Dec 2 2026)
+ *  The games that go on (Rivals, Keepfall) and the Media Room say only new or started (this phone has opened it). */
 export function stateOf(g) {
   try { return STATE[g.id](); } catch (e) { console.error(e); return {kind: 'new'}; }
 }

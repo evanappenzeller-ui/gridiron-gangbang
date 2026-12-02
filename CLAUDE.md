@@ -3,21 +3,70 @@
 ## Home: no suggested game at the top (December 2, 2026)
 
 Evan, with Home showing Return Man as "Up next": "Remove the suggested game at the top". Everyone. Home is the date, then
-the rows (Still to play today first) and the dock: no hero, no wash of its art behind the top, no Play on Home.
-`dash-model.js` `SHOW_HERO = false` (true brings it back; `arrange`'s input `hero: true` turns it on for the checks, as
-`allDay` does): the plan's `hero` and `heroTile` are null and every game is in its status row, Daily Puzzles too (first
-in Still to play on a fresh day, then Played today). `dashboard.js` draws and patches without it (a null hero is guarded
-everywhere; focus falls back to the first tile). A tile opens its game's page as before, and the page's Play is the one
-the hero had: Try again while the puzzles can't be reached (the tile says Offline), Load new puzzles on a new day (the
-tile says "New puzzles are here" with a gold NEW PUZZLES chip and sits in Still to play: `ownWords`, `rowsOf`), Accept for
-a live Rivals challenge (declined from the challenge's own notice, which drops in on any screen), Back to the table, See
-your realm. Signals still put their game first in its row with a chip and gold words. A check fixed with it: the "wobbled
-hold" in `tools/home/dash/pins.cjs` can open the page as a tap would, and with the first row now where the page's Play
-lands, the next test's tap pressed Play; it shuts the page first. Verify `node tools/home/check-dash-rules.cjs` (the hero
-rules with the switch on, the shipped Home with it off, 3000 random worlds of each), `node tools/home/check-home-record.cjs`,
-`node tools/home/check-dashboard.cjs`, `tools/media/check-media-room.cjs`, `tools/dynasty/check-launch-reset.cjs`,
-`tools/puzzles/check-home-browser.cjs`, `check-home-transition.cjs`. This supersedes "The hero" in the console dashboard
-section below and the Media Room section's note on the hero.
+the rows (Daily games first) and the dock: no hero, no wash of its art behind the top, no Play on Home. `dash-model.js`
+`SHOW_HERO = false` (true brings it back; `arrange`'s input `hero: true` turns it on for the checks, as `allDay` does):
+the plan's `hero` and `heroTile` are null and every game is in its row, Daily Puzzles too (first in Daily games on a fresh
+day, at the end once finished). `dashboard.js` draws and patches without it (a null hero is guarded everywhere; focus falls
+back to the first tile). A tile opens its game's page as before, and the page's Play is the one the hero had: Try again
+while the puzzles can't be reached (the tile's label says Offline), Load new puzzles on a new day (Daily Puzzles is then
+still to play, not `fin`, with a gold NEW PUZZLES chip on its art: `ownWords`, `rowsOf`, `gameCell`), Accept for a live
+Rivals challenge (declined from the challenge's own notice, which drops in on any screen), Back to the table, See your
+realm. Signals still put their game first in its row with a chip, and Rivals' and Keepfall's words under their tiles. A
+check fixed with it: the "wobbled hold" in `tools/home/dash/pins.cjs` can open the page as a tap would, and with the first
+row now where the page's Play lands, the next test's tap pressed Play; it shuts the page first. Verify
+`node tools/home/check-dash-rules.cjs` (the hero's rules with the switch on, the shipped Home with it off, 3000 random
+worlds of both), `node tools/home/check-home-record.cjs`, `node tools/home/check-dashboard.cjs`,
+`tools/media/check-media-room.cjs`, `tools/dynasty/check-launch-reset.cjs`, `tools/puzzles/check-home-browser.cjs`,
+`check-home-transition.cjs`. This supersedes "The hero" in the console dashboard section below and every other mention
+of the hero in the Home sections.
+
+## Home: no words under the game tiles, but Rivals' and Keepfall's notifications (December 2, 2026)
+
+Evan: "Remove the text under each game card. Only the Keepfall and Rivals game modes should have notifications underneath
+them." Everyone. A game's tile (`views/dashboard.js` `cellHTML`/`patchCell`) shows its art and name only; under Gridiron
+Rivals and Keepfall (`dash-model.js` `NOTES`) goes a signal's words in gold (a challenge or battle, a raid, a finished
+upgrade, the free pack) and nothing otherwise. Each cell's `note` is that line (`.dh-st`, hidden while empty). Its `st`
+(where it stands: "2 of 4 left", "7 made · 2nd of 5", "Raided by Mason") still makes the tile's spoken label and the
+cold-start cache, and the dashboard keeps it on the cell as `li._st` for the checks. The chips, dots, marks and Daily
+Puzzles' bar on the art, the hero's status and the Media Room's card (a video, not a game tile) are unchanged.
+Verify `node tools/home/check-dash-rules.cjs` (every tile's `note`) and `node tools/home/check-dashboard.cjs` (fresh: no
+words under any game tile; signals: Rivals' challenge and Keepfall's raid under theirs, nothing under the rest).
+The tile's "status line" in the sections below is now that note.
+
+## Blitz Breakout is a daily game; Home sorts by daily games and the others (December 2, 2026)
+
+Evan: "Make the blitz breakout game mode a daily game. The Keepfall and Gridiron Rivals games should be the only repeatable
+games. Sort on the Home Screen by daily games and the others." Everyone.
+- **One run a day** (`core/blitz.js`): `begin(run)` starts today's run only if the profile hasn't run today (`dayOf(n)`: the
+  record's day, or the day's marker), writing a marker under its own key, `gg-blitz-day:<profile key>:v1` (`{n, t, y, c,
+  done}`), before anything is used up (a Head Start). An older build's tab can't overwrite it. The run keeps its yards and
+  coins in the marker as it goes (`keepLive`: on Pause and every second of run time). `bank` marks it done (`run.day`, the day
+  it began, even past midnight). A run left behind (the page went mid-run) is banked where it got to by `settleLive` (when
+  blitz-board loads, and when the game's screen mounts or refreshes outside a run): yards and coins only, no challenges.
+  Leaving the screen mid-run banks it then and there (`unmount`) and posts it. `moveRecord` moves the marker with a renamed guest.
+  Another phone's run counts: `blitz-board.js` `todayOf(n)` takes this profile's row on today's board (`LB.raw`) when the
+  phone has none (`elsewhere`). Today, Dec 2, counts as played for anyone who already ran.
+- **The screen** (`views/blitz.js`): the title's kicker says ONE RUN A DAY, or TODAY'S RUN IS IN, which replaces Break out with
+  today's yards, the place (or OTHER PHONE) and "Next run in" (`.bb-today`). A press of Break out (or Space) once today's run
+  is in starts nothing. The run's card has no Run it back: "Next run in" (`.bb-next`) and Leave (focused). The countdown
+  ticks every 15 s, and midnight brings Break out back without a reload. Evan's Test play (`B.setTest`, from `games.js`
+  `testAll`) runs as often as he likes: no gear, nothing banked, posted or counted toward challenges, with a note on the card.
+  The checks' phones can run again through `__dev.many` (never set by the app).
+- **Home** (`views/games.js` `GAMES` blitz `kind: 'daily'`, `blitzState`: `done` with today's yards (`812 YDS`), place, "on
+  another phone"; `dash-model.js`): the rows are now **Daily games** (the ones still to play today first, in the old Still
+  to play order, then the ones finished today, a PASSED one first, then the catalogue's order; the meta "N left · resets in"
+  or "New games in"), **Play anytime** (Rivals and Keepfall only: something waiting first, then opened, the latest first,
+  then never opened), **Favorites** and the **Media Room** (its own section since the same day, below). Still to play today, Keep playing, New and Played today are gone, and the
+  facts' `blitz` too (its tile's words come from its state like any daily game). A game finishing slides to the end of
+  Daily games and glows (`dashboard.js`; said "X finished: moved to the end of Daily games."). Its page (`dash-hub.js`) has
+  Your result, Your runs (level, title, best), the Leaderboard, the countdown and About. NEW games never opened are no
+  longer a row: Rivals and Keepfall show NEW on their tiles in Play anytime.
+- Challenges and levels still come from runs, so they move one run a day now.
+Verify `node tools/blitz/check-blitz.cjs` (its last section: no Run it back, today's run on the title with its place and
+countdown, Space refused, midnight, a run left behind across a reload, leaving mid-run, a run on another phone, Home's two
+rows), `tools/blitz/check-challenges.cjs`, `node tools/home/check-dash-rules.cjs` (Daily games' order and `fin`, Play
+anytime's order, Blitz's words), `node tools/home/check-dashboard.cjs` (every script now reads the new rows),
+`tools/home/check-home-record.cjs` and the other checks listed under Home below.
 
 ## Home: the Media Room is its own section, the newest video only (December 2, 2026)
 
@@ -139,7 +188,7 @@ pill). Three designs (the player, the code, the screens) were judged into one sp
   profile); the hero's status cut puzzle names (4 lines) and a tile's cut its place (2 lines; the name keeps one); a
   waiting refresh left the hero's own game's tile words stale (`arrange` returns `heroTile`); a hold cancelled by a
   redraw opened the game's page on release; the red LIVE chip's white text was 4.2:1 (`#D92D30`).
-The sections below that describe the shelf, the cases, "Daily Puzzles leads the shelf", the case scoreboard controls and
+The rows above were replaced the same day by Daily games and Play anytime (the section above this one). The sections below that describe the shelf, the cases, "Daily Puzzles leads the shelf", the case scoreboard controls and
 the Home screen's app grid are history where they differ from this one.
 
 ## Word Wheel: three words in a crossword, the wheel on top (December 2, 2026)

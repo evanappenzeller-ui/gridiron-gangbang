@@ -16,13 +16,13 @@ const {serve, phone, boot, settle, dash, SHOTS} = require('./common.cjs');
       let block = true, slow = 0;
       await c.route('**/data/puzzles*.json*', async r => { if (block) return r.abort(); if (slow) await new Promise(res => setTimeout(res, slow)); return r.continue(); });
       await boot(p, url); await p.waitForSelector('.dh-row'); await p.waitForTimeout(1500);
-      const pzSt = () => p.$eval(tile('puzzles') + ' .dh-st', e => e.textContent);
+      const pz = async () => (await dash(p)).rows.find(x => x.id === 'daily').cells.find(x => x.key === 'puzzles');
       const hplay = () => p.$eval('.sheet.dh-hub [data-dh-hplay]', e => e.textContent.trim());
       await ok('the puzzles can’t be reached: Daily Puzzles’ tile says Offline; its page’s Try again loads them once they can be reached', async () => {
-        let d = await dash(p);
+        const d = await dash(p);
         assert.equal(d.hero, null);
-        assert.equal(d.rows[0].id, 'still'); assert.equal(d.rows[0].cells[0].key, 'puzzles');
-        assert.equal(await pzSt(), 'Offline');
+        assert.equal(d.rows[0].id, 'daily'); assert.equal(d.rows[0].cells[0].key, 'puzzles');
+        assert.equal((await pz()).st, 'Offline'); assert.match((await pz()).label, /Offline/);
         await p.screenshot({path: path.join(SHOTS, 'edge-1-error.png')});
         await p.click(tile('puzzles'));
         await p.waitForSelector('.sheet.dh-hub [data-dh-hplay]', {timeout: 5000}); await p.waitForTimeout(500);
@@ -35,8 +35,8 @@ const {serve, phone, boot, settle, dash, SHOTS} = require('./common.cjs');
         console.log('     page after Try again:', JSON.stringify(now));
         if (now) { await p.keyboard.press('Escape'); await p.waitForTimeout(600); }
         await p.evaluate(async () => (await import('/js/views/dashboard.js')).__dev.flush('show')); await p.waitForTimeout(900);
-        assert.notEqual(await pzSt(), 'Offline');
-        assert.match(await pzSt(), /puzzles?$/, 'the day’s puzzles');
+        assert.notEqual((await pz()).st, 'Offline');
+        assert.match((await pz()).st, /puzzles?$/, 'the day’s puzzles');
         assert.deepEqual(errors, []);
       });
       await c.close();
@@ -53,10 +53,10 @@ const {serve, phone, boot, settle, dash, SHOTS} = require('./common.cjs');
       await p.waitForTimeout(900);
       const shape0 = (await dash(p)).shape;
       await ok('a cold start draws the tiles as they last stood today (the cache), and the first cores change nothing', async () => {
-        assert.match(shape0, /done:kick/);
+        assert.match(shape0, /daily:17-0,drill,return,blitz,kick\|/); // (played: at the end of Daily games)
         const rec = await p.evaluate(() => JSON.parse(localStorage.getItem('gg-home:m_mason:v1')).k);
         assert.deepEqual([rec.kick.kind, rec.kick.st, rec.kick.chip], ['done', '2 made', '2 MADE']);
-        await p.addInitScript(() => { window.__first = null; new MutationObserver(() => { const dh = document.querySelector('.dh'); if (dh && !window.__first) window.__first = {shape: dh.dataset.shape, kick: (dh.querySelector('.dh-cell[data-key="kick"] .dh-st') || {}).textContent}; }).observe(document, {childList: true, subtree: true}); });
+        await p.addInitScript(() => { window.__first = null; new MutationObserver(() => { const dh = document.querySelector('.dh'); if (dh && !window.__first) window.__first = {shape: dh.dataset.shape, kick: ((dh.querySelector('.dh-cell[data-key="kick"] .dh-tile') || {getAttribute: () => ''}).getAttribute('aria-label').match(/\d+ made/) || [''])[0]}; }).observe(document, {childList: true, subtree: true}); });
         await p.reload(); await p.waitForFunction(() => window.__ggBooted);
         await p.waitForSelector('.dh-row');
         const first = await p.evaluate(() => window.__first);
@@ -137,15 +137,15 @@ const {serve, phone, boot, settle, dash, SHOTS} = require('./common.cjs');
       // a new day: the clock goes past midnight with Home open
       const {c, p, errors} = await phone(b, 'mason', {clock: new Date(2026, 11, 2, 23, 58, 30)});
       await boot(p, url); await settle(p);
-      await ok('past midnight: Daily Puzzles’ tile says New puzzles are here; its page’s Play is Load new puzzles', async () => {
+      await ok('past midnight: Daily Puzzles’ tile says New puzzles are here (NEW PUZZLES on its art); its page’s Play is Load new puzzles', async () => {
         let d = await dash(p);
         console.log('     before:', d.rows[0].cells[0].key, '|', d.rows[0].meta);
-        assert.match(d.rows.find(x => x.id === 'still').meta, /[12]m$/);
+        assert.match(d.rows.find(x => x.id === 'daily').meta, /[12]m$/);
         await c.clock.fastForward(120000);
         await p.waitForTimeout(800);
         await p.evaluate(async () => (await import('/js/views/dashboard.js')).__dev.flush('show')); await p.waitForTimeout(900);
         d = await dash(p);
-        const pz = d.rows.find(x => x.id === 'still').cells[0];
+        const pz = d.rows.find(x => x.id === 'daily').cells[0];
         console.log('     after:', pz.key, '|', pz.st, '|', pz.deco);
         assert.deepEqual([d.hero, pz.key, pz.st], [null, 'puzzles', 'New puzzles are here']); assert.match(pz.deco, /NEW PUZZLES/);
         await p.click(tile('puzzles'));

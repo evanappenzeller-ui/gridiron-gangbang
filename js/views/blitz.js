@@ -8,6 +8,12 @@
 // The screen is the game, full screen (no tab bar): the title (he waits in his stance behind the locker-room wall), the
 // charge through the wall, the run (hold anywhere, Space, W or ↑ to fire the jetpack; let go to fall), the hit and the
 // card (yards, coins, best). Pause: the button, Escape, or leaving the screen or the app.
+// A daily game since Dec 2 2026 (Evan: "Make the blitz breakout game mode a daily game. The Keepfall and Gridiron Rivals
+// games should be the only repeatable games"): one run a day (core/blitz.js begin/dayOf, core/blitz-board.js todayOf: this
+// phone's run, or another phone's on the board). Once it's in, the title and the run's card show today's yards and the
+// next run's countdown in place of Break out / Run it back; the shop, the challenges and the leaderboard stay open. A run
+// is kept as it goes (keepLive), so one left behind still counts where it got to; leaving the screen mid-run ends it there.
+// Evan's Test play (views/games.js testAll) runs as often as he likes: nothing banked, posted or used up.
 // The rules are core/blitz.js; the drawing views/blitz-art.js; the sound views/blitz-sound.js (the speaker in the corner
 // turns it off). Each profile's best and coins stay on this phone (core/blitz.js load/bank); its best run of each day
 // goes on the leaderboard (core/blitz-board.js: Today and the Season, from the title's and the card's Leaderboard), and
@@ -84,19 +90,34 @@ const ST = new Map();
 const VEH_NAME = {eagle: 'The Eagle', buggy: 'The Buggy', truck: 'The Truck'};
 const VEH_HINT = {eagle: 'Hold to climb', buggy: 'Tap to hop', truck: 'Tap to hop · faster'};
 const WHY = {zap: 'Zapped by the chains', laser: 'Caught on the first-down line', fire: 'Torched by a flaming football'};
+// The day's run (one a day): today's as this profile has it, here or on the board; and the time to the next one
+// (the checks' phones may run as often as they like: __dev.many; never set by the app)
+const todayOf = () => DEV.many ? {played: false, y: 0, c: 0, live: false, elsewhere: false} : BB.todayOf(B.dayNumber());
+const untilNext = () => { const t = new Date(); return new Date(t.getFullYear(), t.getMonth(), t.getDate() + 1) - t; };
+// (what the title shows of it: when this changes, the title's drawn again)
+const daySig = () => { const t = todayOf(); return `${B.testing() ? 1 : 0}|${B.dayNumber()}|${t.played ? 1 : 0}|${t.y}|${t.elsewhere ? 1 : 0}`; };
+// Played today: the run's yards (and where they stand today), and the countdown to the next run
+function todayHTML(t) {
+  const me = BB.boardState() === 'ready' ? BB.myPlace() : null, place = me ? `${ui.ordinal(me.rank)} of ${nf(me.of)} today` : '';
+  const cd = ui.untilText(untilNext());
+  return `<div class="bb-today" role="group" aria-label="${esc(`Today’s run: ${nf(t.y)} yards${t.elsewhere ? ', on another phone' : ''}${place ? `, ${place}` : ''}. Next run in ${cd}`)}">`
+    + `<span class="bb-today-v" aria-hidden="true"><b>${nf(t.y)}</b><small>${t.elsewhere ? 'YDS · OTHER PHONE' : place ? `YDS · ${esc(place.replace(' today', '').toUpperCase())}` : 'YDS TODAY'}</small></span>`
+    + `<span class="bb-today-cd" aria-hidden="true">${ui.icon('clock', {size: 14})}<span>Next run in<b data-bb-cd>${esc(cd)}</b></span></span></div>`;
+}
 
 // ============================================================================ Markup
 function cardTitle(s) {
-  const r = B.load();
+  const r = B.load(), test = B.testing(), t = todayOf(), done = t.played && !test;
+  s.daySig = daySig();
   return `<div class="bb-card bb-title-card">`
-    + `<p class="bb-kick">GRIDIRON HUB <i>BETA</i></p>`
+    + `<p class="bb-kick">${test ? 'TEST PLAY' : done ? 'TODAY’S RUN IS IN' : 'ONE RUN A DAY'} <i>BETA</i></p>`
     + `<h1 class="bb-logo"><span>BLITZ</span><b>BREAKOUT</b></h1>`
     + (r.runs ? chListHTML(r) : `<p class="bb-how">Hold to fire the jetpack, let go to fall. Dodge the chains, the first-down line and the flaming footballs. A crate gives you a ride that takes one hit for you.</p>`)
     + `<div class="bb-stats"><span><b>${nf(r.best)}</b><small>Best yards</small></span>${lvlCellHTML(r)}</div>`
-    + `<div class="bb-gorow"><button type="button" class="bb-btn is-go" data-bb-play>${ui.icon('play-fill')}<span>Break out</span></button>${headChipHTML(r)}</div>`
+    + (done ? todayHTML(t)
+      : `<div class="bb-gorow"><button type="button" class="bb-btn is-go" data-bb-play>${ui.icon('play-fill')}<span>Break out</span></button>${test ? '' : headChipHTML(r)}</div>`)
     + linksHTML(r)
     + `</div>`;
-  void s;
 }
 // The title's level: the badge, the title and the XP into it (it opens the Challenges card)
 function lvlCellHTML(r) {
@@ -234,9 +255,12 @@ function cardOver(s) {
     + goalsBlockHTML(s)
     + `<div class="bb-stats"><span><b>${nf(run.coins)}</b><small>Coins this run</small></span><span><b>${nf(now.coins)}</b><small>Coins banked</small></span><span><b>${nf(run.vehicles)}</b><small>Rides</small></span></div>`
     + linksHTML(now)
-    + `<div class="bb-row"><button type="button" class="bb-btn is-go" data-bb-play>${ui.icon('football')}<span>Run it back</span></button>`
-    + headChipHTML(now)
-    + `<button type="button" class="bb-btn${now.shop.head ? ' is-icon' : ''}" data-back aria-label="Leave">${ui.icon('chevron-left')}<span>Leave</span></button></div>`
+    // (one run a day: the next one's countdown and the way out; Test play runs it back)
+    + (run.test || DEV.many ? `<div class="bb-row"><button type="button" class="bb-btn is-go" data-bb-play>${ui.icon('football')}<span>Run it back</span></button>`
+        + (run.test ? '' : headChipHTML(now))
+        + `<button type="button" class="bb-btn${!run.test && now.shop.head ? ' is-icon' : ''}" data-back aria-label="Leave">${ui.icon('chevron-left')}<span>Leave</span></button></div>`
+      : `<div class="bb-row"><p class="bb-next" role="note">${ui.icon('clock', {size: 14})}<span>Next run in <b data-bb-cd>${esc(ui.untilText(untilNext()))}</b></span></p>`
+        + `<button type="button" class="bb-btn is-go" data-back data-bb-leave aria-label="Leave">${ui.icon('chevron-left')}<span>Leave</span></button></div>`)
     + `</div>`;
 }
 function cardPause(s) {
@@ -266,6 +290,7 @@ function pauseGoalsHTML(s) {
 // The run's card: the level (it opens the Challenges card), what this run finished, the three as they now stand
 function goalsBlockHTML(s) {
   const res = s.result;
+  if (res && res.test) return `<div class="bb-gr"><p class="bb-note is-small">Test play: this run isn’t banked, posted or counted.</p></div>`;
   if (res && res.saved === false) return `<div class="bb-gr"><p class="bb-note is-small">This phone couldn’t save this run, so its coins and challenges didn’t count.</p></div>`;
   const g = res && res.goals, key = s.resultKey || B.profileKey(), rec = B.load(key), st = CH.state(rec.ch, key), i = lvInfo(st);
   const m = s.run ? B.tallyOf(s.run) : {}, gained = g ? g.xp - g.xp0 : 0;
@@ -628,7 +653,7 @@ function setMode(s, m) {
   card.hidden = !card.innerHTML;
   s.el.querySelector('[data-bb-pause]').hidden = m !== 'play';
   s.el.querySelector('[data-bb-back]').hidden = m === 'play';
-  const go = card.querySelector(m === 'board' || m === 'shop' || m === 'goals' ? '[aria-selected="true"]' : m === 'level' ? '[data-bb-lvdone]' : s.focusBoard ? `[data-bb-${s.focusBoard}]` : '[data-bb-play], [data-bb-resume]');
+  const go = card.querySelector(m === 'board' || m === 'shop' || m === 'goals' ? '[aria-selected="true"]' : m === 'level' ? '[data-bb-lvdone]' : s.focusBoard ? `[data-bb-${s.focusBoard}]` : '[data-bb-play], [data-bb-resume], [data-bb-leave]');
   if (m === 'goals' && s.goalTab === 'levels') { const rows = card.querySelector('[data-bb-goalrows]'); if (rows) scrollLevels(rows); }
   if (m === 'over') fillBar(s);
   if (go && (m !== 'title' || s.focusBoard)) setTimeout(() => { if (s.mode === m) go.focus({preventScroll: true}); }, 60);
@@ -702,26 +727,40 @@ function boardChanged(s) {
   if (s.dead) return;
   const rows = s.el.querySelector('[data-bb-rows]');
   if (rows && s.mode === 'board') rows.innerHTML = boardBody(s.boardTab === 'season' ? 'season' : 'today');
+  // (the title, when today's run has changed under it: another phone's came in, a new day)
+  if (s.mode === 'title' && s.daySig !== daySig()) { const a = document.activeElement, on = a && s.el.contains(a) && a.matches('[data-bb-board], [data-bb-shop], [data-bb-goals]') ? a : null;
+    setMode(s, 'title'); if (on) { const b = s.el.querySelector(`[data-bb-${on.matches('[data-bb-board]') ? 'board' : on.matches('[data-bb-shop]') ? 'shop' : 'goals'}]`); if (b) b.focus({preventScroll: true}); } }
   const place = s.el.querySelector('[data-bb-place]');
   if (place) { const t = placeText(); if (place.textContent !== t) place.textContent = t; }
+  s.el.querySelectorAll('[data-bb-cd]').forEach(b => { const t = ui.untilText(untilNext()); if (b.textContent !== t) b.textContent = t; });
   const wallet = s.el.querySelector('[data-bb-wallet]');
   if (wallet) wallet.textContent = plural(B.load().coins, 'coin');
 }
 function start(s) {
   clearSelection();
+  // one run a day (Test play: as many as Evan likes): today's begun before anything's used up, or no run
+  const test = B.testing(), key = B.profileKey(), day = {};
+  if (!test && todayOf().played) { setMode(s, s.mode === 'over' ? 'over' : 'title'); ui.toast(`Today’s run is in. Next run in ${ui.untilText(untilNext())}.`); return; }
+  if (!test && !B.begin(day, key)) {
+    if (!DEV.many) { ui.toast('This phone couldn’t start today’s run. Try again.'); return; }
+    Object.assign(day, {day: B.dayNumber(), at: Date.now()});
+  }
   // the shop's gear: the magnet's reach, a Head Start (switched on, and used up now: none if the phone can't save that), a
-  // Second Wind (used up when it saves him)
+  // Second Wind (used up when it saves him); none of them in Test play
   const opts = SHOP.runOptions(B.load());
-  if (opts.head && !SHOP.useItem('head')) opts.head = 0;
+  if (test) { opts.head = 0; opts.wind = 0; } else if (opts.head && !SHOP.useItem('head')) opts.head = 0;
   s.run = B.newRun(undefined, s.vw, opts);
-  s.run.key = B.profileKey(); // (whose run it is: banked there, its Second Wind taken from there, whatever another tab does)
+  s.run.key = key; // (whose run it is: banked there, its Second Wind taken from there, whatever another tab does)
+  Object.assign(s.run, {test, day: day.day, at: day.at}); s.keptT = 0; // (the day it counts on)
   s.goals = CH.state(B.load(s.run.key).ch, s.run.key); s.goalsShown = new Set(); s.goalT = 0; clearToasts(s);
   s.zoneAt = null; s.hintUntil = 3.2; clearTimeout(s.turnT);
   s.fx = []; s.wallGone = false; s.zoneShown = 0; s.scorch = 0; s.beamAt = -9; s.result = null; s.held = false; s.keys.clear(); s.ptrs.clear();
   setMode(s, 'play');
   ui.lsSet('gg-blitz-seen', '1');
 }
-function pause(s) { if (s.mode === 'play' && s.run && (s.run.phase === 'run' || s.run.phase === 'intro')) { s.held = false; setMode(s, 'paused'); } }
+function pause(s) { if (s.mode === 'play' && s.run && (s.run.phase === 'run' || s.run.phase === 'intro')) { s.held = false; keepLive(s); setMode(s, 'paused'); } }
+// how far today's run has got, kept as it goes (one left behind counts where it got to)
+function keepLive(s) { if (s.run && !s.run.test && !s.run.banked) B.keepLive(s.run, runKey(s)); }
 // The profile a run is banked to: the one it started on, even if another tab has since switched who this phone is (its
 // record is still there), else the one on now (a guest renamed mid-run: their record moved to the new name)
 function runKey(s) {
@@ -731,10 +770,11 @@ function runKey(s) {
 }
 function finish(s) {
   s.resultKey = runKey(s);
-  s.result = B.bank(s.run, s.resultKey, new Date(), CH.settle);
+  // (Test play's run: nothing banked or posted)
+  s.result = s.run.test ? {rec: B.load(s.resultKey), newBest: false, dayBest: false, saved: true, goals: null, test: true} : B.bank(s.run, s.resultKey, new Date(), CH.settle);
   clearToasts(s); hint(s, false);
   clearTimeout(s.bannerT); const bn = s.el.querySelector('[data-bb-banner]'); if (bn) bn.classList.remove('is-on'); // (the card has the floor)
-  BB.autoPost().then(posted => { if (posted) boardChanged(s); });
+  if (!s.run.test) BB.autoPost().then(posted => { if (posted) boardChanged(s); });
   const g = s.result.goals, ups = (g && g.ups) || [], sum = g ? g.done.reduce((a, d) => a + d.xp, 0) : 0;
   const said = `${nf(B.yards(s.run))} yards, ${nf(s.run.coins)} coins${s.result.newBest ? ', a new best' : ''}.`
     + (g && g.done.length ? ` ${g.done.length === 1 ? '1 challenge' : `${g.done.length} challenges`} done, ${nf(sum)} XP.` : '');
@@ -795,6 +835,7 @@ function frame(s, now) {
     if (s.hintOn && s.run.t > (s.hintUntil || 3.2)) hint(s, false);
     goalsTick(s);
     hud(s, false);
+    if (s.run.t - (s.keptT || 0) >= 1) { s.keptT = s.run.t; keepLive(s); }
   } else if (s.mode === 'over' && s.run) {
     // the scene keeps settling behind the card
   }
@@ -1111,7 +1152,10 @@ export default {
     s.ro = new ResizeObserver(() => size(s));
     s.ro.observe(root);
     bind(s);
+    B.settleLive(); // (a run left behind when the page went: it counts where it got to)
     setMode(s, 'title');
+    // the countdown to the next run, and the title when the day turns (or today's run comes in from another phone)
+    s.cdT = setInterval(() => boardChanged(s), 15000);
     s.raf = requestAnimationFrame(t => frame(s, t));
   },
 
@@ -1120,6 +1164,7 @@ export default {
     const s = ST.get(ctx);
     if (!s || s.dead) return;
     looks(s); // (another profile wears its own)
+    if (s.mode !== 'play' && s.mode !== 'paused') B.settleLive();
     if (s.mode === 'title') setMode(s, 'title'); // (the title card's best, coins and runs are the profile's)
     else if (s.mode === 'shop') { const rows = s.el.querySelector('[data-bb-shoprows]'); if (rows) rows.innerHTML = shopBody(s.shopTab || 'gear', B.load()); shopChanged(s, ''); }
     else if (s.mode === 'goals') setMode(s, 'goals');
@@ -1147,8 +1192,10 @@ export default {
     const s = ST.get(ctx);
     document.documentElement.classList.remove('is-blitz');
     if (!s) return;
+    // (leaving mid-run ends the run there: today's, banked where it got to)
+    if (s.run && !s.run.test && !s.run.banked && (s.mode === 'play' || s.mode === 'paused')) { try { B.bank(s.run, runKey(s), new Date(), CH.settle); BB.autoPost(); } catch (e) { console.error(e); } }
     s.dead = true;
-    cancelAnimationFrame(s.raf);
+    cancelAnimationFrame(s.raf); clearInterval(s.cdT);
     clearTimeout(s.bannerT); clearTimeout(s.warmT); clearTimeout(s.toastT); clearTimeout(s.swapT); clearTimeout(s.turnT);
     s.snd.close();
     s.unsubBoard && s.unsubBoard();
@@ -1161,4 +1208,5 @@ export default {
   }
 };
 
-export const __dev = {states: ST};
+export const __dev = {states: ST, many: false};
+const DEV = __dev;

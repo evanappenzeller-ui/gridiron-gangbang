@@ -11,7 +11,8 @@
 // Exports: H, FLOOR, CEIL, YD, SCENES, SCENE_TOP, sceneScale(sc), sceneWidth(sc), zoneAt(x), VEHICLES, newRun(seed, vw),
 // step(s, dt, held), yards(s), ownYards(s), BOOST, boostOf(s), tallyOf(s), SKIM, BOOST_V, ITEM_MAX, chKey(p), cleanCh(v),
 // playerBody(s), segDist, G, THRUST, VMAX_UP, VMAX_DN, speedAt(dist), fireSpeed(dist), BALL, START, dayNumber(t), profileKey(), storageKey(p), shopKey(p), load(p), save(rec, p), bank(run, p, at),
-// moveRecord(from, to).
+// moveRecord(from, to); the day's run: dayKey(p), dayOf(n, p), begin(run, p, at), keepLive(run, p), settleLive(p),
+// testing(), setTest(on).
 import {profileKey as selectedProfileKey} from './realm-active.js';
 
 export const H = 400, CEIL = 18, FLOOR = 372, YD = 12;
@@ -465,7 +466,10 @@ export function step(s, dt, held) {
 }
 
 // ---------------------------------------------------------------- Days (the leaderboard's: core/blitz-board.js)
-// Day 1 is START (the game's first day), a new day at local midnight. As many runs a day as you like: the best counts.
+// Day 1 is START (the game's first day), a new day at local midnight. One run a day since Dec 2 2026 (Evan: "Make the
+// blitz breakout game mode a daily game. The Keepfall and Gridiron Rivals games should be the only repeatable games"; Dec 1-2
+// had as many as you liked, the best counting): the day's run is the profile's first, wherever it ran (this phone's record,
+// its run under way, or the board: another phone's). A run counts on the day it started (one crossing midnight too).
 export const START = '2026-12-01';
 /** The day number for a moment (local date): 1 on START, never below 1. */
 export function dayNumber(t = new Date()) {
@@ -567,17 +571,76 @@ export function moveRecord(from, to) {
     const ch = {v: 1, xp: Math.max(ca.xp, cb.xp), lv: Math.max(ca.lv, cb.lv), n: Math.max(ca.n, cb.n), sw: Math.max(ca.sw, cb.sw), a: slots.a, last: slots.last};
     const next = {best: Math.max(a.best, b.best), coins: a.coins + b.coins, runs: a.runs + b.runs, coinsBest: Math.max(a.coinsBest, b.coinsBest), days: cleanDays(days), shop, ch};
     if (!save(next, to)) return false;
-    localStorage.removeItem(storageKey(from)); localStorage.removeItem(shopKey(from)); localStorage.removeItem(chKey(from));
+    // (and the day's run: the new name's if it has one, else the old name's)
+    const La = readLive(from), Lb = readLive(to);
+    if (La && (!Lb || Lb.n < La.n)) writeLive(La, to);
+    localStorage.removeItem(storageKey(from)); localStorage.removeItem(shopKey(from)); localStorage.removeItem(chKey(from)); localStorage.removeItem(dayKey(from));
     return true;
   } catch (_) { return false; }
 }
+// ---------------------------------------------------------------- The day's run (one a day)
+// gg-blitz-day:<profile key>:v1 = {n (the day), t (when it started), y, c (its yards and coins so far), done (1: banked)}:
+// the run under way, written as Break out is pressed and kept as it goes (keepLive), so one left behind (the app closed,
+// the page reloaded) still counts, ending where it was (settleLive banks it: its yards and coins, no challenges). Its own
+// key, so a tab still on a build from before (as many runs as you liked) never writes over it.
+export const dayKey = (profile = profileKey()) => `gg-blitz-day:${profile}:v1`;
+function readLive(profile) {
+  const v = read(dayKey(profile));
+  return v && typeof v === 'object' && Number.isInteger(v.n) && v.n >= 1
+    ? {n: v.n, t: Number(v.t) || 0, y: whole(v.y, MAX_YD), c: whole(v.c), done: v.done === 1 ? 1 : 0} : null;
+}
+const writeLive = (v, profile) => { try { localStorage.setItem(dayKey(profile), JSON.stringify(v)); return true; } catch (_) { return false; } };
+/** Day n as this profile has it on this phone: {played (a run banked or begun that day), y (its yards: the banked run's,
+ *  else how far the one under way got), c, live (begun, not banked)}. The board (another phone's run) is
+ *  core/blitz-board.js's: playedToday. */
+export function dayOf(n = dayNumber(), profile = profileKey()) {
+  const d = load(profile).days[n], L = readLive(profile), live = !!L && L.n === n && !L.done && !d;
+  if (d) return {played: true, y: d.y, c: d.c, live: false};
+  if (L && L.n === n) return {played: true, y: L.y, c: L.c, live};
+  return {played: false, y: 0, c: 0, live: false};
+}
+/** Starts day n's run for this profile (the run's own day: run.day): false when that day's been played here, or the phone
+ *  can't keep the start (a run it couldn't hold to one a day). */
+export function begin(run, profile = profileKey(), at = new Date()) {
+  const n = dayNumber(at);
+  if (dayOf(n, profile).played) return false;
+  if (!writeLive({n, t: at.getTime(), y: 0, c: 0, done: 0}, profile)) return false;
+  run.day = n; run.at = at.getTime();
+  return true;
+}
+/** Keeps how far the run under way has got (its day's, as begun). */
+export function keepLive(run, profile = profileKey()) {
+  const L = readLive(profile);
+  if (!L || L.done || L.n !== run.day || run.banked) return;
+  const y = Math.min(MAX_YD, yards(run)), c = whole(run.coins);
+  if (y !== L.y || c !== L.c) writeLive({...L, y, c}, profile);
+}
+/** Banks a run left behind (begun, never banked: the page went) where it got to. Returns whether it did. */
+export function settleLive(profile = profileKey()) {
+  const L = readLive(profile);
+  if (!L || L.done) return false;
+  const rec = load(profile);
+  if (rec.days[L.n]) return writeLive({...L, done: 1}, profile); // (banked by a build that didn't mark it)
+  const days = Object.assign({}, rec.days, {[L.n]: {y: L.y, c: L.c, t: L.t || Date.now(), r: 1}});
+  const next = {...rec, best: Math.max(rec.best, L.y), coins: rec.coins + L.c, runs: rec.runs + 1, coinsBest: Math.max(rec.coinsBest, L.c), days: cleanDays(days)};
+  if (!save(next, profile)) return false;
+  writeLive({...L, done: 1}, profile);
+  return true;
+}
+// Evan's Test play (views/games.js testAll: every daily game in its sandbox): runs as often as he likes, never banked,
+// posted or counted, and no gear used up.
+let TEST = false;
+export const testing = () => TEST;
+export function setTest(on) { TEST = !!on; }
+
 /** Banks a finished run (its day's best too), once: a second call gives the first's result. settle(next, run, profile)
  *  (core/blitz-challenges.js) judges the challenges on the record about to be saved, replacing its coins, shop and ch, and
  *  returns what it did (goals). Returns {rec, newBest, dayBest, saved, goals}. A storage failure changes nothing (newBest
  *  and dayBest are still reported; goals is null). */
 export function bank(run, profile = profileKey(), at = new Date(), settle = null) {
   if (run.banked) return run.banked;
-  const rec = load(profile), yd = Math.min(MAX_YD, yards(run)), newBest = yd > rec.best, n = dayNumber(at);
+  // (n: the day it started on, one crossing midnight too)
+  const rec = load(profile), yd = Math.min(MAX_YD, yards(run)), newBest = yd > rec.best, n = run.day || dayNumber(at);
   const day = rec.days[n], dayBest = !day || yd > day.y;
   const b = boostOf(run), best = {y: yd, c: run.coins, t: at.getTime(), r: (day ? day.r : 0) + 1};
   if (b) best.b = b; // (a boosted run: its tag goes with it to the leaderboard)
@@ -585,5 +648,7 @@ export function bank(run, profile = profileKey(), at = new Date(), settle = null
   const next = {best: Math.max(rec.best, yd), coins: rec.coins + run.coins, runs: rec.runs + 1, coinsBest: Math.max(rec.coinsBest, run.coins), days: cleanDays(days), shop: rec.shop, ch: rec.ch};
   const goals = settle ? settle(next, run, profile) : null;
   if (!save(next, profile)) return {rec, newBest, dayBest, saved: false, goals: null};
+  const L = run.day ? readLive(profile) : null;
+  if (L && L.n === run.day && !L.done) writeLive({...L, y: yd, c: whole(run.coins), done: 1}, profile);
   return (run.banked = {rec: next, newBest, dayBest, saved: true, goals});
 }

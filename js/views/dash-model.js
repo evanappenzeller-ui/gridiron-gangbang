@@ -19,6 +19,7 @@
 //               drill    r ('W' | 'L' | 'T'), us, them (done)
 //               kick     made, missed (started); made (done)
 //               return   yds (done)
+//               blitz    yds (done)
 //             A game with no state reads as new. A pending one is shown as rec.k has it (below); rec.k's entry
 //             may also be passed as the state itself.
 //   sigs      {id: signal}: at most one "waiting for you" signal a game, {k, w, text, ...} (signal(k, extra) builds
@@ -38,8 +39,6 @@
 //   facts     what only the dashboard can read, by game; each one optional (a game without them keeps its plain words):
 //               dynasty  {ladder}  the next Solo ladder game, 1..30; 31: the ladder's complete
 //               keep     {castle, up}  the Castle's level; up: when the upgrade under way ends (ms; 0: none)
-//               blitz    {best, lv, title, today, place}  best yards ever, the level and its title ('Starter'),
-//                        today's best yards (0: no run today), today's place {rank, of} | null
 //               media    {continuing}  something is part-watched (left out: worked out from `episodes`)
 //   newDay    daily.checkDay(): the day has moved on from the puzzles that are loaded.
 //   now       the time (ms).
@@ -64,12 +63,13 @@
 //          to:   {kind: 'play', id} (as the game's own Play: Daily Puzzles into today's run, the others their page) |
 //                {kind: 'path', path, id} | {kind: 'retry'} | {kind: 'reload'} | {kind: 'accept', inv: {id, from, name}}
 //                | null (disabled: loading)
-//   rows   [{id: 'still' | 'keep' | 'pins' | 'new' | 'done' | 'watch', title, meta: line | null, cells, all?}], in
-//          that order, an empty row left out. 'watch' is the Media Room's own section (titled so): one 'latest' cell,
-//          and all: {label: 'See all', aria, to: {kind: 'path', path: '/puzzles/media'}} (the header's link). The
-//          Media Room is never the hero, a tile or a Favorite. cells:
-//            {kind: 'game', key (the id; 'fav:<id>' in Favorites), id, row, name, st (the line under the name), hot (st
-//             is a signal's: gold), chip: {text, tone: 'neutral' | 'wait' | 'live', gold} | null, mark: 'TEST' | 'BETA'
+//   rows   [{id: 'daily' | 'anytime' | 'pins' | 'watch', title, meta: line | null, cells, all?}], in that order, an
+//          empty row left out. 'watch' is the Media Room's own section (titled so): one 'latest' cell, and all: {label:
+//          'See all', aria, to: {kind: 'path', path: '/puzzles/media'}} (the header's link). The Media Room is never the
+//          hero, a tile or a Favorite. cells:
+//            {kind: 'game', key (the id; 'fav:<id>' in Favorites), id, row, name, fin (a daily game finished today), st (where it stands: its label, the cold-start
+//             cache), note (the line shown under the name: Rivals' and Keepfall's signal only, Dec 2 2026), hot (a
+//             signal's: the note in gold), chip: {text, tone: 'neutral' | 'wait' | 'live', gold} | null, mark: 'TEST' | 'BETA'
 //             | 'NEW' | '', dot: 'live' | 'wait' | '', star (pinned, shown outside Favorites when there's no dot),
 //             pinned, bar: [{f, p}] | null, label (the whole tile, spoken), hint: 'dh-hint-pin' | 'dh-hint-move',
 //             art, gc, eager (one of the first rendered row's first four), to: {kind: 'hub', id}}
@@ -107,10 +107,10 @@ export const SIG = {
   upgrade: {w: 40, chip: 'BUILT', tone: 'neutral'},
   pack: {w: 30, chip: 'FREE PACK', tone: 'neutral'}
 };
-/** The rows, in the order they stand. */
+/** The rows, in the order they stand: the daily games, then the others (Dec 2 2026, Evan: "Sort on the Home Screen by
+ *  daily games and the others"; they were Still to play today, Keep playing, New and Played today). */
 export const ROWS = [
-  {id: 'still', title: 'Still to play today'}, {id: 'keep', title: 'Keep playing'}, {id: 'pins', title: 'Favorites'},
-  {id: 'new', title: 'New'}, {id: 'done', title: 'Played today'}, {id: 'watch', title: 'Media Room'}
+  {id: 'daily', title: 'Daily games'}, {id: 'anytime', title: 'Play anytime'}, {id: 'pins', title: 'Favorites'}, {id: 'watch', title: 'Media Room'}
 ];
 /** The Media Room's section: its card's words before anything to watch is in, and its header's link. */
 export const MEDIA = {pitch: 'Press conferences and Happy Meals', all: 'See all', allAria: 'Open the Media Room'};
@@ -118,14 +118,16 @@ export const MEDIA = {pitch: 'Press conferences and Happy Meals', all: 'See all'
 export const TIP = {text: 'Hold any game to pin it here', hide: 'Hide this tip'};
 // What a game says before it's been played or opened.
 const FIRST = {puzzles: 'Today’s puzzles', '17-0': 'One lineup a day', drill: 'One drive a day', kick: 'One round of kicks', return: 'One kickoff a day',
-  dynasty: 'Card battles', blitz: 'Jetpack runner', keep: 'Build a kingdom', media: 'Videos'};
+  blitz: 'One run a day', dynasty: 'Card battles', keep: 'Build a kingdom', media: 'Videos'};
 // A game never opened, as the hero.
-const PITCH = {blitz: 'Fly out of the locker room', media: 'Every press conference and Happy Meal'};
+const PITCH = {media: 'Every press conference and Happy Meal'};
 // A finished daily game's way back in.
-const SEE = {puzzles: 'See results', '17-0': 'See your season', drill: 'See the game', kick: 'See your kicks', return: 'See your return'};
+const SEE = {puzzles: 'See results', '17-0': 'See your season', drill: 'See the game', kick: 'See your kicks', return: 'See your return', blitz: 'See your run'};
 // The hero's second button opens the game's page: its leaderboard (a trophy), or what it's about (Rivals, Keepfall).
 const MORE = {puzzles: 'trophy', '17-0': 'trophy', drill: 'trophy', kick: 'trophy', return: 'trophy', blitz: 'trophy', dynasty: 'info', keep: 'info'};
 const HOUR = 3600e3, LADDER = 30;
+// The games whose tiles show a notification under the name.
+const NOTES = new Set(['dynasty', 'keep']);
 
 // ============================================================================ Words
 const nf = n => (Number(n) || 0).toLocaleString('en-US');
@@ -260,18 +262,13 @@ function ownWords(c, g) {
       const how = s.r === 'W' ? 'Won' : s.r === 'T' ? 'Tied' : 'Lost', score = s.us != null && s.them != null;
       st = score ? `${how} ${nf(s.us)}–${nf(s.them)}` : how; say = score ? `${how.toLowerCase()} ${nf(s.us)} to ${nf(s.them)}` : how.toLowerCase();
     } else if (g.id === 'kick') st = say = `${nf(s.made)} made`;
-    else if (g.id === 'return') { st = `${nf(s.yds)} yds`; say = plural(s.yds, 'yard'); }
+    else if (g.id === 'return' || g.id === 'blitz') { st = `${nf(s.yds)} yds`; say = plural(s.yds, 'yard'); }
     else st = say = 'Played';
     return {st: dot2(st, place), say: `Played today: ${say}${place ? `, ${place}` : ''}`, chip: s.chip || '', gold: !!s.gold};
   }
   if (g.id === 'dynasty') {
     const n = Number(f.ladder) || 0, st = !n ? first : n > LADDER ? 'Ladder complete' : `Ladder game ${nf(n)}`;
     return {st, say: st};
-  }
-  if (g.id === 'blitz') {
-    const p = placeOf(f.place);
-    if (Number(f.today) > 0) return {st: dot2(`Today ${nf(f.today)} yds`, p), say: `Today ${plural(f.today, 'yard')}${p ? `, ${p}` : ''}`};
-    return Number(f.best) > 0 ? {st: `Best ${nf(f.best)} yds`, say: `Best ${plural(f.best, 'yard')}`} : {st: first, say: first};
   }
   if (g.id === 'keep') {
     const up = Number(f.up) || 0;
@@ -309,7 +306,10 @@ function tileWords(c, g, row) {
   // (a signal's words stand in for the game's own, in its label as on the tile)
   const said = [`${g.name}${mark === 'BETA' ? ' (beta)' : mark === 'NEW' ? ' (new)' : ''}`, mark === 'TEST' ? 'Test play' : '', waiting || own.say,
     own.togo && !waiting ? `${spoken(c.left)} to go` : '', pinned && row !== 'pins' ? 'Pinned to Favorites' : ''];
-  return {name: g.name, st: sig ? sig.text : own.st, hot: !!sig, chip, mark, dot, star, pinned, bar: !sig && own.bar ? own.bar : null,
+  // (under the tile, only Rivals and Keepfall say anything, and only what's waiting: Dec 2 2026, Evan: "Remove the text under
+  // each game card. Only the Keepfall and Rivals game modes should have notifications underneath them")
+  const note = sig && NOTES.has(g.id) ? sig.text : '';
+  return {name: g.name, st: sig ? sig.text : own.st, note, hot: !!sig, chip, mark, dot, star, pinned, bar: !sig && own.bar ? own.bar : null,
     label: said.filter(Boolean).join('. ') + '.'};
 }
 
@@ -410,9 +410,6 @@ function pageOf(c, g) {
     } else if (g.id === 'keep') {
       const up = Number(f.up) || 0, built = (sig && sig.k === 'upgrade') || (up > 0 && up <= c.now);
       lines = [Number(f.castle) > 0 ? `Castle level ${nf(f.castle)}` : first, built ? 'An upgrade is finished' : up > c.now ? `Upgrade done in ${until(up - c.now)}` : ''];
-    } else if (g.id === 'blitz') {
-      lines = [[Number(f.lv) > 0 ? `Lv ${nf(f.lv)}` : '', f.title || '', Number(f.best) > 0 ? `best ${nf(f.best)} yds` : ''].filter(Boolean).join(' · ')];
-      if (!lines[0]) lines = [first]; else lines[0] = lines[0][0].toUpperCase() + lines[0].slice(1);
     } else lines = [own.st || first];
   }
   // (the foot's marks; NEW isn't said twice when the eyebrow says it)
@@ -497,7 +494,7 @@ function latestCell(c) {
 // ============================================================================ The rows (§4)
 function gameCell(c, g, row) {
   const w = tileWords(c, g, row);
-  return {kind: 'game', key: row === 'pins' ? 'fav:' + g.id : g.id, id: g.id, row, ...w, hint: row === 'pins' ? 'dh-hint-move' : 'dh-hint-pin',
+  return {kind: 'game', key: row === 'pins' ? 'fav:' + g.id : g.id, id: g.id, row, fin: g.kind === 'daily' && c.state(g.id).kind === 'done' && !(g.id === 'puzzles' && c.newDay), ...w, hint: row === 'pins' ? 'dh-hint-move' : 'dh-hint-pin',
     art: g.tile || '', gc: c.accent[g.id] || '', eager: false,
     to: g.kind === 'watch' ? {kind: 'path', path: `/puzzles/${g.id}`, id: g.id} : {kind: 'hub', id: g.id}};
 }
@@ -508,19 +505,22 @@ function rowsOf(c, heroId) {
   const rest = c.games.filter(g => g.id !== heroId);
   // a signal puts its game first in its row, the heavier before the lighter
   const lead = (a, b) => weight(b) - weight(a);
+  // Daily games: the ones still to play today first (started, the one opened last first; then the ones played most), then
+  // the ones played today. Play anytime: the games that go on, something waiting in one first, then opened (the latest
+  // first), then never opened (the just released first).
+  const togo = rest.filter(g => g.kind === 'daily' && kind(g.id) !== 'done')
+    .sort((a, b) => lead(a, b) || (kind(b.id) === 'started' ? 1 : 0) - (kind(a.id) === 'started' ? 1 : 0)
+      || (kind(a.id) === 'started' ? lastOf(b) - lastOf(a) : 0) || c.plays(b.id) - c.plays(a.id) || order(a, b));
+  const played = rest.filter(g => g.kind === 'daily' && kind(g.id) === 'done').sort((a, b) => lead(a, b) || order(a, b));
   const lists = {
-    still: rest.filter(g => g.kind === 'daily' && kind(g.id) !== 'done')
-      .sort((a, b) => lead(a, b) || (kind(b.id) === 'started' ? 1 : 0) - (kind(a.id) === 'started' ? 1 : 0)
-        || (kind(a.id) === 'started' ? lastOf(b) - lastOf(a) : 0) || c.plays(b.id) - c.plays(a.id) || order(a, b)),
-    // (a signal brings a game that goes on into Keep playing, opened or not)
-    keep: rest.filter(g => g.kind === 'anytime' && (c.opened(g.id) || weight(g) > 0)).sort((a, b) => lead(a, b) || lastOf(b) - lastOf(a) || order(a, b)),
+    daily: [...togo, ...played],
+    anytime: rest.filter(g => g.kind === 'anytime').sort((a, b) => lead(a, b) || (c.opened(b.id) ? 1 : 0) - (c.opened(a.id) ? 1 : 0)
+      || lastOf(b) - lastOf(a) || (c.fresh(b) ? 1 : 0) - (c.fresh(a) ? 1 : 0) || order(a, b)),
     pins: c.pins.map(id => c.game(id)),
-    new: rest.filter(g => g.kind === 'anytime' && !c.opened(g.id) && !weight(g)).sort((a, b) => (c.fresh(b) ? 1 : 0) - (c.fresh(a) ? 1 : 0) || order(a, b)),
-    done: rest.filter(g => g.kind === 'daily' && kind(g.id) === 'done').sort((a, b) => lead(a, b) || order(a, b)),
     watch: [] // (the Media Room's section: its own card, below)
   };
-  const still = lists.still.length, L = t => lineOf(t, c.left);
-  const metas = {still: still ? L(`${nf(still)} left · resets in {left}`) : null, done: L('New games in {left}')};
+  const L = t => lineOf(t, c.left);
+  const metas = {daily: togo.length ? L(`${nf(togo.length)} left · resets in {left}`) : L('New games in {left}')};
   const rows = [];
   ROWS.forEach(r => {
     let cells = lists[r.id].map(g => gameCell(c, g, r.id));
@@ -543,7 +543,7 @@ export function cellSig(x) {
   if (x.kind === 'tip') return 'tip|' + x.text;
   if (x.kind === 'latest') return ['lv', x.id, x.eyebrow, x.mark, x.dot, x.share ? x.share.toFixed(3) : 0, x.name, x.st, x.sub || '', x.go, x.label, x.poster, x.artPos].join('|');
   return [x.mark, x.dot, x.star ? 1 : 0, x.chip ? `${x.chip.text}/${x.chip.tone}/${x.chip.gold ? 1 : 0}` : '', x.bar ? x.bar.map(b => `${(Number(b.f) || 0).toFixed(3)}${b.p ? 'p' : ''}`).join(',') : '',
-    x.name, x.st, x.hot ? 1 : 0, x.label, x.art, x.hint].join('|');
+    x.name, x.st, x.note, x.hot ? 1 : 0, x.label, x.art, x.hint].join('|');
 }
 /** Home as it should stand now: {hero, rows, pages, cache, ids, shape} (the top of this file has every field). */
 export function arrange(input) {
@@ -562,7 +562,7 @@ export function arrange(input) {
     cache[g.id] = {kind: s.kind, st: w.st || '', chip: w.chip || '', gold: w.gold ? 1 : 0};
   });
   // the hero's game as a tile (it's in no row): what its tile says while this plan waits behind another (dashboard.js patchLoose)
-  const heroTile = hg ? gameCell(c, hg, hg.kind === 'watch' ? 'watch' : hg.kind === 'anytime' ? 'keep' : c.state(hg.id).kind === 'done' ? 'done' : 'still') : null;
+  const heroTile = hg ? gameCell(c, hg, hg.kind === 'watch' ? 'watch' : hg.kind === 'anytime' ? 'anytime' : 'daily') : null;
   const plan = {hero, rows, pages, cache, ids: c.ids.slice(), heroTile};
   plan.shape = shapeOf(plan);
   return plan;

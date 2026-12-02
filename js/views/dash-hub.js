@@ -7,9 +7,9 @@
 //   core/home-record.js; a refused write changes nothing and says so. Pinned: "In Favorites · 2 of 4", Move earlier,
 //   Move later.
 //   Its body, by game: Daily Puzzles (today's puzzles, the Leaderboard, Share once it's done, the countdown, the way
-//   to its own page); 17–0, the Two-Minute Drill, Kick It and Return Man (your result, the Leaderboard, the countdown);
-//   Gridiron Rivals, Keepfall and Blitz Breakout (where you are in it, Blitz's Leaderboard, and About: the printed
-//   back its case had).
+//   to its own page); 17–0, the Two-Minute Drill, Kick It, Return Man and Blitz Breakout (your result, Blitz's level and
+//   best, the Leaderboard, the countdown); Gridiron Rivals and Keepfall (where you are in it); and About: the printed
+//   back its case had.
 // The Leaderboard is the one the cases' backs had up close (views/games.js, till Dec 2 2026; the Drill's league board
 // is nowhere else): Today and the Season, the rows each game's core gives (daily.LB.raw / LB.players, the board as this
 // phone may see it: THE RULE, CLAUDE.md, never LB.all), Ale on the ranked games' Today, and, once you've played 17–0,
@@ -198,7 +198,6 @@ export function openHub(id, o = {}) {
       if (f.raids.length) sigs.keep = signal('raid', {n: f.raids.length, by: f.raids[0].by, at: f.raids[0].at});
       else if (f.built) sigs.keep = signal('upgrade');
     }
-    if (id === 'blitz' && f) facts.blitz = {best: f.best, lv: f.runs ? f.lv : 0, title: f.runs ? f.title : '', today: f.today, place: f.place};
     const plan = arrange({games: gamesFor(), states: {[id]: s}, sigs, facts, live: f && f.live, rec: safe(() => home.read(now), {}), newDay: newDay(), now, left: msToMidnight(), accent: ACCENT});
     return plan.pages[id] || {id, name: g.name, status: [], foot: {bar: null, marks: []}, play: {label: 'Play', aria: `Play ${g.name}`, disabled: false, to: {kind: 'play', id}}, art: g.tile, bg: g.bg, gc: ACCENT[id]};
   }
@@ -322,6 +321,11 @@ export function openHub(id, o = {}) {
     } else if (g.kind === 'daily') {
       if (s.kind === 'done') out.push({key: 'res', head: h3('Your result'), body: `<div class="dh-hub-res">${s.vis ? `<span class="dh-hub-res-v">${s.vis}</span>` : ''}`
         + `<div class="dh-hub-res-t"><p class="dh-hub-res-h${s.gold ? ' is-gold' : ''}">${esc(s.head || '')}</p>${(s.lines || []).map(l => `<p class="dh-hub-res-l">${esc(l)}</p>`).join('')}</div></div>`});
+      // (Blitz, a daily game since Dec 2 2026: where its challenges have got you, and your best)
+      if (id === 'blitz' && f && f.runs > 0) {
+        const body = say(`Lv ${nf(f.lv)} · ${f.title}`) + say(`Best ${nf(f.best)} yds`);
+        if (body) out.push({key: 'you', head: h3('Your runs'), body});
+      }
       out.push(boardSec(s));
       out.push({key: 'cd', head: '', body: cdHTML()});
     } else if (id === 'dynasty') {
@@ -341,11 +345,6 @@ export function openHub(id, o = {}) {
         if (f.raids.length) out.push({key: 'raids', head: h3(f.raids.length > 1 ? 'Raids waiting' : 'A raid waiting'), body: f.raids.slice(0, 8).map(r => line(esc(`${r.by} raided you ${ago(now - r.at)}`), 'is-hot')).join('')
           + (f.raids.length > 8 ? line(esc(`And ${nf(f.raids.length - 8)} more`)) : '')});
       }
-    } else if (id === 'blitz') {
-      const body = f && f.runs > 0 ? say(`Lv ${nf(f.lv)} · ${f.title}`) + say(`Best ${nf(f.best)} yds`)
-        + say(f.today ? `Today ${nf(f.today)} yds${f.place ? ` · ${ui.ordinal(f.place.rank)} of ${nf(f.place.of)}` : ''}` : '') : '';
-      if (body) out.push({key: 'you', head: h3('Your runs'), body});
-      out.push(boardSec(s));
     }
     const about = aboutSec();
     if (about) out.push(about);
