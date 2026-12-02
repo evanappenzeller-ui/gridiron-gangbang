@@ -16,6 +16,12 @@ import * as features from '../core/features.js';
 // Exports: GAMES, gameOpen(id), gamesFor(), gamePath(id), dailyKind(), progHTML() (and its fracOf, perfectOf, doneCount),
 // miniRows(rows), rowHTML(row, {sub, who, ale}), listHTML(), mountList(el, ctx) → {refresh(animate), tick(), destroy()},
 // testingAll(), testAll(on).
+// For Home's console dashboard (Dec 2 2026, Evan: "Console dashboard (PlayStation 5, Xbox, Netflix)"; views/dashboard.js
+// and dash-hub.js draw it, views/dash-model.js arranges it) this is also the games' catalogue and their states as plain
+// data: each GAMES entry's kind, tile and bg; ACCENT; stateOf(g) (below: what a state carries); loadCores(then),
+// coresSettled(); the boards' pieces (rowHTML, seasonRowsOf(id), SUB_TODAY, placeText(s), boardNote(...),
+// boardNoteText(...)), tileHTML, puzzleRingHTML(o), progBarHTML(). The shelf stays as it is till the dashboard has
+// taken Home over.
 // Owner: PUZZLES.
 import * as ui from '../core/ui.js';
 import * as data from '../core/data.js';
@@ -33,26 +39,30 @@ const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 // the disc in it (the owner's art too, cut out of his photos: the disc round, its clear middle see-through); badge: the
 // pixel scoreboard badge (tools/seventeen/badges.py); title: the game page's nav title; cd: the countdown's words once
 // it's played; beta: an optional tag for a game still being worked on; fresh: NEW on the case's band until that day
-// (YYYY-MM-DD, the phone's local date), for a game just released.
+// (YYYY-MM-DD, the phone's local date), for a game just released. For Home's dashboard: kind, what sort of thing it is
+// ('daily': one a day, finished and then waiting for tomorrow; 'anytime': goes on, never finished; 'watch': the Media
+// Room); tile, its 3:4 tile (456 x 608) and bg, the blurred backdrop behind it as the hero (400 x 225), both made from
+// its cover by tools/home/tiles.py (a changed one gets a new version there and here; quoted in full, since that tool
+// reads this list).
 export const GAMES = [
   // (Daily Puzzles leads the shelf and is the case it opens on: Nov 11 2026, Evan: "Make the daily puzzles the first
   // option when launching the app")
-  {id: 'puzzles', name: 'Daily Puzzles', title: 'Daily Puzzles', art: 'img/games/puzzles-cover-v2.webp', book: 'img/games/puzzles-book.webp', disc: 'img/games/puzzles-disc.webp', badge: 'img/puzzles.webp', cd: 'New puzzles in'},
+  {id: 'puzzles', name: 'Daily Puzzles', title: 'Daily Puzzles', kind: 'daily', tile: 'img/games/tiles/puzzles-v1.webp', bg: 'img/games/tiles/puzzles-bg-v1.webp', art: 'img/games/puzzles-cover-v2.webp', book: 'img/games/puzzles-book.webp', disc: 'img/games/puzzles-disc.webp', badge: 'img/puzzles.webp', cd: 'New puzzles in'},
   // (Gridiron Rivals, NEW on its band until December, released to everyone Nov 10 2026; it led the shelf until Nov 11)
-  {id: 'dynasty', name: 'Gridiron Rivals', title: 'Gridiron Rivals', art: 'img/games/dynasty-cover-v3.webp', book: 'img/games/dynasty-book-v4.webp', disc: 'img/games/dynasty-disc-v4.webp', fresh: '2026-12-01'},
-  {id: '17-0', name: '17–0', title: '17–0', art: 'img/games/seventeen-cover.webp', book: 'img/games/seventeen-book.webp', disc: 'img/games/seventeen-disc.webp', badge: 'img/seventeen.webp', cd: 'New board in'},
-  {id: 'drill', name: 'Two-Minute Drill', title: 'Two-Minute Drill', art: 'img/games/drill-cover-v2.webp', book: 'img/games/drill-book.webp', disc: 'img/games/drill-disc.webp', badge: 'img/drill.webp', cd: 'Next drill in'},
-  {id: 'kick', name: 'Kick It', title: 'Kick It', art: 'img/games/kick-cover-v3.webp', book: 'img/games/kick-book.webp', disc: 'img/games/kick-disc.webp', badge: 'img/kick.webp', cd: 'New kicks in'},
-  {id: 'return', name: 'Return Man', title: 'Return Man', art: 'img/games/return-man-cover.webp', book: 'img/games/return-book.webp', disc: 'img/games/return-disc.webp', badge: 'img/return.webp', cd: 'Next kickoff in'},
+  {id: 'dynasty', name: 'Gridiron Rivals', title: 'Gridiron Rivals', kind: 'anytime', tile: 'img/games/tiles/dynasty-v1.webp', bg: 'img/games/tiles/dynasty-bg-v1.webp', art: 'img/games/dynasty-cover-v3.webp', book: 'img/games/dynasty-book-v4.webp', disc: 'img/games/dynasty-disc-v4.webp', fresh: '2026-12-01'},
+  {id: '17-0', name: '17–0', title: '17–0', kind: 'daily', tile: 'img/games/tiles/seventeen-v1.webp', bg: 'img/games/tiles/seventeen-bg-v1.webp', art: 'img/games/seventeen-cover.webp', book: 'img/games/seventeen-book.webp', disc: 'img/games/seventeen-disc.webp', badge: 'img/seventeen.webp', cd: 'New board in'},
+  {id: 'drill', name: 'Two-Minute Drill', title: 'Two-Minute Drill', kind: 'daily', tile: 'img/games/tiles/drill-v1.webp', bg: 'img/games/tiles/drill-bg-v1.webp', art: 'img/games/drill-cover-v2.webp', book: 'img/games/drill-book.webp', disc: 'img/games/drill-disc.webp', badge: 'img/drill.webp', cd: 'Next drill in'},
+  {id: 'kick', name: 'Kick It', title: 'Kick It', kind: 'daily', tile: 'img/games/tiles/kick-v1.webp', bg: 'img/games/tiles/kick-bg-v1.webp', art: 'img/games/kick-cover-v3.webp', book: 'img/games/kick-book.webp', disc: 'img/games/kick-disc.webp', badge: 'img/kick.webp', cd: 'New kicks in'},
+  {id: 'return', name: 'Return Man', title: 'Return Man', kind: 'daily', tile: 'img/games/tiles/return-v1.webp', bg: 'img/games/tiles/return-bg-v1.webp', art: 'img/games/return-man-cover.webp', book: 'img/games/return-book.webp', disc: 'img/games/return-disc.webp', badge: 'img/return.webp', cd: 'Next kickoff in'},
   // (Blitz Breakout, Dec 1 2026, Evan: "Start designing a Jetpack joyride like game called blitz breakout": views/blitz.js,
   // the side-on flight game; BETA while it's being designed, no board yet. Its cover, printed back and disc are Evan's art
   // (Dec 1 2026, cut from his picture of the case by tools/blitz/case_crop.py); the booklet is our own (tools/blitz/booklet.cjs))
-  {id: 'blitz', name: 'Blitz Breakout', title: 'Blitz Breakout', art: 'img/games/blitz-cover-v2.webp', back: 'img/games/blitz-back-v1.webp', book: 'img/games/blitz-book-v3.webp', disc: 'img/games/blitz-disc-v2.webp', beta: true},
-  {id: 'keep', name: 'Keepfall', title: 'Keepfall', art: 'img/games/keepfall-cover-v2.webp', book: 'img/games/keepfall-book-v2.webp', disc: 'img/games/keepfall-disc-v2.webp'},
+  {id: 'blitz', name: 'Blitz Breakout', title: 'Blitz Breakout', kind: 'anytime', tile: 'img/games/tiles/blitz-v1.webp', bg: 'img/games/tiles/blitz-bg-v1.webp', art: 'img/games/blitz-cover-v2.webp', back: 'img/games/blitz-back-v1.webp', book: 'img/games/blitz-book-v3.webp', disc: 'img/games/blitz-disc-v2.webp', beta: true},
+  {id: 'keep', name: 'Keepfall', title: 'Keepfall', kind: 'anytime', tile: 'img/games/tiles/keep-v1.webp', bg: 'img/games/tiles/keep-bg-v1.webp', art: 'img/games/keepfall-cover-v2.webp', book: 'img/games/keepfall-book-v2.webp', disc: 'img/games/keepfall-disc-v2.webp'},
   // (the Media Room, Nov 24 2026, Evan: "Create a new disc on the Home Screen for the media room": every video in the app,
   // the press conferences and the Happy Meals, in views/media.js; it replaced League › Media. Last on the shelf, so a swipe
   // back from Daily Puzzles comes to it; NEW on its band for two weeks)
-  {id: 'media', name: 'Media Room', title: 'Media Room', art: 'img/games/media-cover-v4.webp', book: 'img/games/media-book-v1.webp', disc: 'img/games/media-disc-v1.webp', fresh: '2026-12-08', watch: true}
+  {id: 'media', name: 'Media Room', title: 'Media Room', kind: 'watch', tile: 'img/games/tiles/media-v1.webp', bg: 'img/games/tiles/media-bg-v1.webp', art: 'img/games/media-cover-v4.webp', book: 'img/games/media-book-v1.webp', disc: 'img/games/media-disc-v1.webp', fresh: '2026-12-08', watch: true}
 ];
 // The games that go on with no day's final, countdown or board (Keepfall, Gridiron Dynasty): a printed back on their
 // case, never IN PROGRESS.
@@ -95,12 +105,29 @@ export function fracOf(i) {
 }
 export const perfectOf = i => daily.STEPS[i].done() && daily.STEPS[i].pts() === daily.STEPS[i].max;
 export const doneCount = () => daily.STEPS.filter(s => s.done()).length;
+/** The bar alone: one segment per puzzle, filled as far as it's played (Home's hero: no words under it). */
+export const progBarHTML = () => `<div class="c-prog" aria-hidden="true">${daily.STEPS.map((_, i) => `<i class="c-prog-s"><b class="c-prog-f${perfectOf(i) ? ' is-perfect' : ''}" style="transform:scaleX(${fracOf(i)})"></b></i>`).join('')}</div>`;
 /** One segment per puzzle, filled as far as it's played, and "1 of 3 done". */
 export function progHTML() {
-  const S = daily.STEPS;
-  return `<div class="c-prog" aria-hidden="true">${S.map((_, i) => `<i class="c-prog-s"><b class="c-prog-f${perfectOf(i) ? ' is-perfect' : ''}" style="transform:scaleX(${fracOf(i)})"></b></i>`).join('')}</div>`
-    + `<p class="c-prog-t">${esc(`${doneCount()} of ${S.length} done`)}</p>`;
+  return progBarHTML() + `<p class="c-prog-t">${esc(`${doneCount()} of ${daily.STEPS.length} done`)}</p>`;
 }
+/** The bar as numbers, one a puzzle: [{f: the share played (0..1), p: every point of it won}] (a tile draws its own). */
+export const progParts = () => daily.STEPS.map((_, i) => ({f: fracOf(i), p: perfectOf(i)}));
+/** Today's ring as a finished day wears it, the total in its middle (the game page's result; o: size, stroke). */
+export function puzzleRingHTML({size = 88, stroke = 8} = {}) {
+  const total = daily.totalPts(), max = nf(maxPts());
+  return ringHTML(stepParts(), {size, stroke, center: `<span class="gm-ringn">${esc(nf(total))}</span>`,
+    label: `Today: ${nf(total)} of ${max} points`, cls: 'gm-ring'});
+}
+// Your place on a board's rows today, as numbers: {rank, of, up} (up: who's above you, best first, [{key, name}], for
+// Home to tell when someone passes you); null off the board, and in Test play (its result is never posted, so a row of
+// yours there is another day's doing).
+const placeOf = (rows, test) => {
+  const me = !test && (rows || []).find(r => r.me);
+  if (!me) return null;
+  const who = r => ({key: String(r.key || (r.managerId ? 'm_' + r.managerId : '') || r.id || r.name || ''), name: String(r.name || '')});
+  return {rank: me.rank, of: rows.length, up: rows.filter(r => r.rank < me.rank).map(who)};
+};
 function dailyBoard() {
   if (daily.status === 'error') return 'wait';
   if (daily.LB.off || daily.LB.err) return 'off';
@@ -121,18 +148,22 @@ function puzzlesState() {
   if (k === 'loading') return {kind: 'loading'};
   if (k === 'error') return {kind: 'error', meta: '<p class="gm-note">Puzzles need a connection the first time.</p>'};
   const rows = dailyBoard() === 'ready' ? safe(() => daily.boardRows('today')).map(r => ({...r, val: nf(r.pts)})) : [];
-  if (k === 'new') return {kind: 'new', test, meta: socialHTML(), ...unplayed(dailyBoard(), rows, false, 'New puzzles every day')};
-  if (k === 'started') return {kind: 'started', test, meta: `<div class="gm-prog">${progHTML()}</div>`, ...unplayed(dailyBoard(), rows, true, `${doneCount()} of ${daily.STEPS.length} done`)};
-  const base = {kind: 'done', test, board: dailyBoard(), rows};
+  // (the day as numbers, for Home's dashboard: how many puzzles, how many are left, the points so far and to be had,
+  // the puzzles' names, the bar, your place)
+  const of = daily.STEPS.length, info = {of, left: of - doneCount(), pts: daily.totalPts(), max: maxPts(), labels: daily.STEPS.map(s => s.label), bar: safe(progParts), place: placeOf(rows, test)};
+  if (k === 'new') return {kind: 'new', test, ...info, meta: socialHTML(), ...unplayed(dailyBoard(), rows, false, 'New puzzles every day')};
+  if (k === 'started') return {kind: 'started', test, ...info, meta: `<div class="gm-prog">${progHTML()}</div>`, ...unplayed(dailyBoard(), rows, true, `${doneCount()} of ${daily.STEPS.length} done`)};
+  const base = {kind: 'done', test, ...info, board: dailyBoard(), rows};
   if (k === 'played') {
-    const e = daily.playedElsewhere() || {};
-    return {...base, vis: tileHTML(nf(Number(e.p) || 0), 'points'), head: `${nf(Number(e.p) || 0)} points`, lines: ['Played on another phone'],
+    const e = daily.playedElsewhere() || {}, p = Number(e.p) || 0;
+    return {...base, pts: p, playedElsewhere: true, chip: `${nf(p)} PTS`, gold: false,
+      vis: tileHTML(nf(Number(e.p) || 0), 'points'), head: `${nf(Number(e.p) || 0)} points`, lines: ['Played on another phone'],
       actions: [{label: 'See the leaderboard', kind: 'secondary', attrs: {'data-gm-open': 'puzzles'}}]};
   }
   const total = daily.totalPts(), max = nf(maxPts()), grade = daily.gradeFor(total);
   const ring = ringHTML(stepParts(), {size: 88, stroke: 8, center: `<span class="gm-ringn">${esc(nf(total))}</span>`,
     label: `Today: ${nf(total)} of ${max} points`, cls: 'gm-ring'});
-  return {...base, vis: ring, head: grade, gold: gradeGold(grade), lines: [`${nf(total)} of ${max} points`],
+  return {...base, grade, chip: `${nf(total)} PTS`, vis: ring, head: grade, gold: gradeGold(grade), lines: [`${nf(total)} of ${max} points`],
     actions: [{label: 'See results', kind: 'primary', attrs: {'data-gm-results': ''}},
       {label: 'Share', kind: 'secondary', icon: 'share', attrs: {'data-share': ''}}]};
 }
@@ -149,15 +180,35 @@ const unplayed = (board = 'loading', rows = [], started = false, line = '') => (
 const C = {sv: null, dr: null, kk: null, rm: null};
 export const __dev = {cores: C}; // (the kit's checks build the shelf with a core in place)
 let coresAsked = false;
-function loadCores(then) {
-  if (coresAsked) return;
+// (Home's dashboard asks too: coresLeft counts the cores asked for and not yet in, or failed; coreLate holds who asked
+// while they were on their way, so a screen mounted after another asked still hears each one come in. Emptied once
+// they're all in: nothing more will come, and a closed screen's callback isn't kept.)
+let coresLeft = 0;
+const coreLate = new Set();
+/** Loads the four daily games' cores once (17-0's and the drill's with their day files); then() after each one that
+ *  comes in (its state is real from then on: no more `pending`). Asked again while they're on their way, then is told
+ *  of the rest too. */
+export function loadCores(then) {
+  if (coresAsked) { if (coresLeft > 0 && typeof then === 'function') coreLate.add(then); return; }
   coresAsked = true;
-  const got = (k, m) => { C[k] = m; if (TEST_ALL && !m.testing()) m.setTest(true); then(); }; // (one loaded in test mode joins it)
-  import('../core/seventeen.js').then(m => m.load().then(() => got('sv', m))).catch(() => {});
-  import('../core/drill.js').then(m => m.load().then(() => got('dr', m))).catch(() => {});
-  import('../core/kick.js').then(m => got('kk', m)).catch(() => {});
-  if (gameOpen('return')) import('../core/return.js').then(m => got('rm', m)).catch(() => {});
+  const got = (k, m) => { C[k] = m; if (TEST_ALL && !m.testing()) m.setTest(true); if (typeof then === 'function') then(); }; // (one loaded in test mode joins it)
+  const ask = (k, load) => {
+    coresLeft++;
+    let open = true; // (counted off once, in or failed)
+    const settle = () => { if (!open) return; open = false; if (--coresLeft <= 0) { coresLeft = 0; coreLate.clear(); } };
+    load().then(m => {
+      const late = [...coreLate];
+      settle();
+      try { got(k, m); } finally { late.forEach(fn => { try { fn(); } catch (e) { console.error(e); } }); }
+    }).catch(() => settle());
+  };
+  ask('sv', () => import('../core/seventeen.js').then(m => m.load().then(() => m)));
+  ask('dr', () => import('../core/drill.js').then(m => m.load().then(() => m)));
+  ask('kk', () => import('../core/kick.js'));
+  if (gameOpen('return')) ask('rm', () => import('../core/return.js'));
 }
+/** Whether every core asked for is in (or couldn't be loaded): nothing more to wait for before Home settles. */
+export const coresSettled = () => coresAsked && coresLeft === 0;
 
 // ============================================================================ The owner's test mode
 // One button for every game (the owner's ask, Oct 2026: at the top right of Daily Games, on his phones only): each
@@ -178,17 +229,18 @@ const boardOf = m => safe(() => [m.boardState()])[0] || 'loading';
 const SEASON = [[17, 'Perfect season'], [16, 'One from perfect'], [14, 'A juggernaut'], [11, 'Playoff team'], [8, 'On the bubble'], [5, 'Rebuilding year'], [0, 'Top-three pick']];
 function seventeenState() {
   const sv = C.sv;
-  if (!sv) return {kind: 'new', ...unplayed()};
+  if (!sv) return {kind: 'new', pending: true, ...unplayed()};
   const n = sv.todayNumber(), day = sv.dayState(n), test = sv.testing();
   const rows = boardOf(sv) === 'ready' ? safe(() => sv.boardRows('today', n)).map(r => ({...r, val: `${r.w}–${r.l}`})) : [];
   const mine = rows.find(r => r.me);
   const res = day.played || (!test && mine ? {w: mine.w, l: mine.l, ppg: mine.p} : null);
   if (!res) {
     const k = day.pick.filter(x => x != null).length;
-    return k ? {kind: 'started', test, meta: `<p class="gm-note">${esc(`${k} of 5 picked`)}</p>`, ...unplayed(boardOf(sv), rows, true, `${k} of 5 picked`)}
-      : {kind: 'new', test, ...unplayed(boardOf(sv), rows, false, 'One lineup a day, to 0:00')};
+    return k ? {kind: 'started', test, picked: k, of: 5, place: null, meta: `<p class="gm-note">${esc(`${k} of 5 picked`)}</p>`, ...unplayed(boardOf(sv), rows, true, `${k} of 5 picked`)}
+      : {kind: 'new', test, place: null, ...unplayed(boardOf(sv), rows, false, 'One lineup a day, to 0:00')};
   }
   return {kind: 'done', test, board: boardOf(sv), rows, gold: res.w === 17,
+    w: res.w, l: res.l, ppg: Number(res.ppg) || 0, chip: `${res.w}–${res.l}`, place: placeOf(rows, test),
     vis: tileHTML(`${res.w}–${res.l}`, 'record', res.w === 17 ? 'is-gold' : ''),
     head: SEASON.find(([w]) => res.w >= w)[1],
     lines: [`${(Number(res.ppg) || 0).toFixed(1)} points a game`],
@@ -196,7 +248,7 @@ function seventeenState() {
 }
 function drillState() {
   const dr = C.dr;
-  if (!dr) return {kind: 'new', ...unplayed()};
+  if (!dr) return {kind: 'new', pending: true, ...unplayed()};
   const n = dr.todayNumber(), day = dr.dayState(n), test = dr.testing();
   const rows = boardOf(dr) === 'ready' ? safe(() => dr.boardRows(n)).map(r => ({...r, val: `${r.r} ${r.u}–${r.h}`})) : [];
   const mine = rows.find(r => r.me);
@@ -204,8 +256,8 @@ function drillState() {
     // Today's leaderboard before your game's over too (the owner's ask, Oct 24 2026): the case turns round to it, as
     // Return Man's does, and View scoreboard under it; standing on its front, a tap plays.
     const back = unplayed(boardOf(dr), rows, !!day.acts);
-    return day.acts ? {kind: 'started', test, meta: '<p class="gm-note">Under way. Pick up where you left off.</p>', ...back}
-      : {kind: 'new', test, ...back};
+    return day.acts ? {kind: 'started', test, place: null, meta: '<p class="gm-note">Under way. Pick up where you left off.</p>', ...back}
+      : {kind: 'new', test, place: null, ...back};
   }
   const r = day.result || mine.r;
   let us = mine && mine.u, them = mine && mine.h, how = '', grade = mine ? mine.grade : null;
@@ -219,22 +271,24 @@ function drillState() {
   const head = r === 'W' ? 'You win' : r === 'T' ? 'Tied. Overtime' : 'You lose';
   const letter = grade == null ? '' : dr.gradeLetter(grade);
   return {kind: 'done', test, board: boardOf(dr), rows,
+    r, us: us != null ? us : null, them: them != null ? them : null, letter, chip: us != null ? `${r} ${us}–${them}` : String(r), gold: false, place: placeOf(rows, test),
     vis: tileHTML(r, us != null ? `${us}–${them}` : '', 'is-' + r),
     head, lines: [[letter && `Grade ${letter}`, how].filter(Boolean).join(' · ')].filter(Boolean),
     actions: [{label: 'See the game', kind: 'secondary', attrs: {'data-gm-open': 'drill'}}]};
 }
 function kickState() {
   const K = C.kk;
-  if (!K) return {kind: 'new', ...unplayed()};
+  if (!K) return {kind: 'new', pending: true, ...unplayed()};
   const n = K.todayNumber(), day = K.dayState(n), test = K.testing();
   const rows = boardOf(K) === 'ready' ? safe(() => K.boardRows(n)).map(r => ({...r, val: String(r.m)})) : [];
   const mine = rows.find(r => r.me);
   const off = day.official || (!test && mine ? {made: mine.m, longest: mine.l} : null);
   if (!off) {
-    return day.list.length ? {kind: 'started', test, meta: `<p class="gm-note">${esc(`${day.made} made, ${day.missed} missed so far`)}</p>`, ...unplayed(boardOf(K), rows, true, `${day.made} made, ${day.missed} missed so far`)}
-      : {kind: 'new', test, ...unplayed(boardOf(K), rows, false, 'One round of kicks a day')};
+    return day.list.length ? {kind: 'started', test, made: day.made, missed: day.missed, place: null, meta: `<p class="gm-note">${esc(`${day.made} made, ${day.missed} missed so far`)}</p>`, ...unplayed(boardOf(K), rows, true, `${day.made} made, ${day.missed} missed so far`)}
+      : {kind: 'new', test, place: null, ...unplayed(boardOf(K), rows, false, 'One round of kicks a day')};
   }
   return {kind: 'done', test, board: boardOf(K), rows,
+    made: off.made, longest: off.longest || 0, chip: `${off.made} MADE`, gold: false, place: placeOf(rows, test),
     vis: tileHTML(String(off.made), 'made'),
     head: plural(off.made, 'field goal'), lines: [off.longest ? `Longest ${off.longest} yds` : 'No makes today'],
     actions: [{label: 'See your kicks', kind: 'secondary', attrs: {'data-gm-open': 'kick'}}]};
@@ -246,20 +300,21 @@ function returnState() {
   // shows it), a finished day's, like Kick It's: your yards, the scoreboard, the next kickoff's countdown. Test play's
   // sandbox still runs it back as often as the owner likes.
   const RM = C.rm;
-  if (!RM) return {kind: 'new', ...unplayed('loading', [], false, 'One kickoff a day')};
+  if (!RM) return {kind: 'new', pending: true, ...unplayed('loading', [], false, 'One kickoff a day')};
   const n = RM.todayNumber(), day = RM.dayState(n), test = RM.testing(), board = boardOf(RM);
   const rows = board === 'ready' ? safe(() => RM.boardRows(n)).map(r => ({...r, val: nf(r.y)})) : [];
   const mine = rows.find(r => r.me), best = day.official ? day.official.yards : !test && mine ? mine.y : null;
   const back = {turns: true, board, rows, tag: 'TODAY',
     vis: best == null ? '' : tileHTML(nf(best), 'yds'),
     head: best == null ? 'No runs yet today' : 'Your return today', lines: best == null ? ['One kickoff a day'] : []};
-  if (RM.live(n)) return {kind: 'started', test, meta: '<p class="gm-note">A return under way.</p>', ...back};
-  if (best == null) return {kind: 'new', test, ...back};
+  if (RM.live(n)) return {kind: 'started', test, live: true, place: null, meta: '<p class="gm-note">A return under way.</p>', ...back};
+  if (best == null) return {kind: 'new', test, place: null, ...back};
   const place = mine && !test ? ` · ${ui.ordinal(mine.rank)} of ${rows.length} today` : '';
-  if (test) return {kind: 'new', test, again: true, played: true, meta: `<p class="gm-note">${esc(`Your best today: ${nf(best)} yards${place}`)}</p>`, ...back};
+  if (test) return {kind: 'new', test, again: true, played: true, yds: best, place: null, meta: `<p class="gm-note">${esc(`Your best today: ${nf(best)} yards${place}`)}</p>`, ...back};
   const tds = day.official ? day.official.tds : mine ? mine.td : 0;
   return {kind: 'done', test, board, rows,
     vis: tileHTML(nf(best), 'yds'),
+    yds: best, tds: tds || 0, chip: `${nf(best)} YDS`, gold: false, place: placeOf(rows, test),
     head: 'Your return today', lines: [[tds ? plural(tds, 'touchdown') : '', place.slice(3)].filter(Boolean).join(' · ')].filter(Boolean),
     actions: [{label: 'See your return', kind: 'secondary', attrs: {'data-gm-open': 'return'}}]};
 }
@@ -310,8 +365,9 @@ const STATE = {blitz: blitzState, media: mediaState, puzzles: puzzlesState, '17-
 // it; the case in the middle is the one you're on, its Play under it. Each case is a green case, the Gridiron Hub
 // band across its top and the game's cover under it (the owner's art). Played today, a case turns round:
 // its back is the leaderboard. Tap the back and it comes up close, Today's and the Season's to switch between.
-// ACCENT: each game's colour on its back (the tag, the switch), out of its cover.
-const ACCENT = {puzzles: '#B5452F', '17-0': '#A0721F', drill: '#D23B2F', kick: '#C9A227', return: '#A31F34', keep: '#AEB9BD', dynasty: '#3FA9F5', media: '#E3342F', blitz: '#2457D6'};
+// ACCENT: each game's colour on its back (the tag, the switch), out of its cover (Home's dashboard: behind its tile
+// while the picture loads, and its hero's and its page's tint).
+export const ACCENT = {puzzles: '#B5452F', '17-0': '#A0721F', drill: '#D23B2F', kick: '#C9A227', return: '#A31F34', keep: '#AEB9BD', dynasty: '#3FA9F5', media: '#E3342F', blitz: '#2457D6'};
 // The band: the name in the middle, a BETA tag at its left end for a game still being worked on, a tag or the close
 // button at its right.
 /** Whether a game is still just released (its fresh day not yet come). */
@@ -319,9 +375,10 @@ export const isFresh = (g, t = new Date()) => !!(g && g.fresh) && `${t.getFullYe
 /** The tag at the band's left end: BETA, or NEW for a game just released. */
 const markHTML = g => (g && g.beta ? '<span class="gm-beta">BETA</span>' : isFresh(g) ? '<span class="gm-beta gm-new">NEW</span>' : '');
 const bandHTML = (end = '', g = null) => `<span class="gm-band">${markHTML(g)}<span class="gm-band-t">GRIDIRON HUB</span>${end}</span>`;
-const tileHTML = (big, small, cls = '') => `<span class="gm-tile ${cls}"><b class="n2">${esc(big)}</b>${small ? `<small>${esc(small)}</small>` : ''}</span>`;
-// A line under each row: what it was today, or over the season.
-const SUB_TODAY = {
+/** A result as a big tile: the number or letter, a small word under it (cls: 'is-gold', the drill's 'is-W' / 'is-L' / 'is-T'). */
+export const tileHTML = (big, small, cls = '') => `<span class="gm-tile ${cls}"><b class="n2">${esc(big)}</b>${small ? `<small>${esc(small)}</small>` : ''}</span>`;
+/** A line under each of today's rows, by game: what it was today (the season's rows carry their own: seasonRowsOf). */
+export const SUB_TODAY = {
   puzzles: r => r.sub || '',
   '17-0': r => `${(Number(r.p) || 0).toFixed(1)} points a game`,
   drill: r => (r.grade != null ? `Call grade ${Math.round(r.grade)}` : ''), // (its letter is by the score)
@@ -329,7 +386,7 @@ const SUB_TODAY = {
   return: r => (r.td ? plural(r.td, 'touchdown') : '') // (one kickoff a day: its yards are the row's)
 };
 /** The season's board for a game (every day so far, the board as this phone may see it): rows with val and sub. */
-function seasonRowsOf(id) {
+export function seasonRowsOf(id) {
   if (id === 'puzzles') return dailyBoard() === 'ready' ? safe(() => daily.boardRows('season')).map(r => ({...r, val: nf(r.pts)})) : [];
   const M = {'17-0': C.sv, drill: C.dr, kick: C.kk, return: C.rm}[id];
   if (!M || boardOf(M) !== 'ready') return [];
@@ -382,13 +439,27 @@ export function miniRows(rows, n = 3) {
   const me = ord.find(r => r.me), top = ord.slice(0, n);
   return !me || top.includes(me) ? top : [...ord.slice(0, n - 1), ...(ord.indexOf(me) > n - 1 ? [null] : []), me];
 }
-function boardNote(board, rows, season) {
+/** What stands in a board's place when it has no rows to show ('' when it has): on a case's back in the case's capitals;
+ *  page: a game's page on Home's dashboard, in a sentence (boardNoteText) and its own class. board: a state's board
+ *  ('ready', 'loading', 'off', 'wait'); season: the Season's board. */
+export function boardNote(board, rows, season, page = false) {
+  if (page) { const t = boardNoteText(board, rows, season); return t ? `<p class="dh-note">${esc(t)}</p>` : ''; }
   if (board === 'loading') return `<p class="gm-scr-note">LOADING…</p>`;
   if (board !== 'ready') return `<p class="gm-scr-note">THE SCOREBOARD ISN’T CONNECTED RIGHT NOW</p>`;
   if (!rows.length) return `<p class="gm-scr-note">${season ? 'NO SEASON YET' : 'YOU’RE FIRST ON TODAY’S BOARD ONCE IT POSTS'}</p>`;
   return '';
 }
-function placeText(s) {
+/** The same in a sentence, as text: 'Loading…', 'The scoreboard isn’t connected right now', 'No season yet', and on
+ *  Today with no rows 'No one’s played today yet.'; '' when there are rows to show. */
+export function boardNoteText(board, rows, season) {
+  if (board === 'loading') return 'Loading…';
+  if (board !== 'ready') return 'The scoreboard isn’t connected right now';
+  if (!(rows || []).length) return season ? 'No season yet' : 'No one’s played today yet.';
+  return '';
+}
+/** Your place on a state's board today, in words: "2nd of 5 today" ('' off the board). A state's `place` has it as
+ *  numbers. */
+export function placeText(s) {
   const me = s.rows && s.rows.find(r => r.me);
   return me ? `${ui.ordinal(me.rank)} of ${s.rows.length} today` : '';
 }
@@ -501,20 +572,34 @@ function selHTML(g, s) {
     + (s.kind === 'error' && s.meta ? `<div class="gm-meta">${s.meta}</div>` : '')
     + (done ? (caseControls(g) ? '' : cdHTML(g) + flipHTML(s)) : caseControls(g) && !['loading', 'error'].includes(s.kind) ? '' : ctaHTML(s));
 }
-function stateOf(g) {
-  try {
-    const s = STATE[g.id]();
-    // Keep unplayed cases on their cover until the first scoreboard entry arrives.
-    if (caseControls(g) && !LASTING.includes(g.id) && s.kind !== 'done' && !s.rows?.length) return {...s, turns: false};
-    return s;
-  } catch (e) { console.error(e); return {kind: 'new'}; }
+/** A game as it stands now, the same on every phone (never throws; a core not in yet reads as new, with `pending`).
+ *  kind: 'loading' | 'error' (Daily Puzzles alone) | 'new' | 'started' | 'done'; test: in its Test play sandbox.
+ *  For a daily game: board ('ready' | 'loading' | 'off' | 'wait'), rows (today's, each with val), and done: vis (the
+ *  result's markup), head, lines, chip (the result in a few capitals: '740 PTS', '14–3', 'W 24–21', '7 MADE',
+ *  '412 YDS'), gold, place ({rank, of, up: [{key, name}] who's above you} on today's board; null off it or in Test
+ *  play). And as numbers:
+ *    Daily Puzzles  of (puzzles), left (not finished), pts (so far; the board's when played on another phone), max,
+ *                   labels (the puzzles' names), bar ([{f, p}] a puzzle), grade (done: 'ALL-PRO'), playedElsewhere
+ *    17-0           started: picked, of; done: w, l, ppg
+ *    the Drill      done: r ('W' | 'L' | 'T'), us, them (null when the score isn't known), letter (the call grade's)
+ *    Kick It        started: made, missed; done: made, longest
+ *    Return Man     started: live; done: yds, tds
+ *  The games that go on (Rivals, Blitz, Keepfall) and the Media Room say only new or started (this phone has opened it). */
+export function stateOf(g) {
+  try { return STATE[g.id](); } catch (e) { console.error(e); return {kind: 'new'}; }
+}
+// The shelf's own (Evan's case controls): an unplayed case stays on its cover until the first scoreboard entry arrives.
+function caseStateOf(g) {
+  const s = stateOf(g);
+  if (caseControls(g) && !LASTING.includes(g.id) && s.kind !== 'done' && !s.rows?.length) return {...s, turns: false};
+  return s;
 }
 /** The shelf as it stands now (the cores that haven't loaded yet show Play). It goes round in a circle (the owner's
  *  ask, Oct 2026): the games three times over, the real ones in the middle and a copy each side (data-gm-clone, hidden
  *  from screen readers), so past the last game comes the first again; mountList moves you back to the middle row
  *  whenever the shelf comes to rest out on a copy. */
 export function listHTML() {
-  const list = gamesFor(), states = list.map(stateOf);
+  const list = gamesFor(), states = list.map(caseStateOf);
   const row = clone => list.map((g, i) => caseHTML(g, states[i], i, list.length, clone)).join('');
   return `<div class="gm-list" data-key="games" data-enter data-ids="${list.map(g => g.id).join(' ')}">`
     + `<div class="gm-shelf" data-hscroll role="region" aria-roledescription="carousel" aria-label="Daily games: swipe across" tabindex="0">`
@@ -652,7 +737,7 @@ export function mountList(el, ctx, opts = {}) {
   function setCur(i, animate = true) {
     const g = list()[i];
     if (!g) return;
-    const html = selHTML(g, stateOf(g));
+    const html = selHTML(g, caseStateOf(g));
     if (sel.dataset.html === html) { syncFlip(); return; }
     const go = () => { sel.dataset.html = html; sel.innerHTML = html; ui.hydrate(sel); syncFlip(); };
     if (animate && ctx.visible && !ui.RM) ui.crossfade(sel, go, {duration: 140}); else go();
@@ -691,7 +776,7 @@ export function mountList(el, ctx, opts = {}) {
   let roomKey = '';
   function room(force = false) {
     if (st.dead || !shelf.clientWidth) return;
-    const htmls = list().map(g => selHTML(g, stateOf(g))), key = el.clientWidth + '|' + htmls.join('|');
+    const htmls = list().map(g => selHTML(g, caseStateOf(g))), key = el.clientWidth + '|' + htmls.join('|');
     if (!force && key === roomKey) return;
     roomKey = key;
     const m = document.createElement('div');
@@ -713,14 +798,14 @@ export function mountList(el, ctx, opts = {}) {
   // ---------------------------------------------------------------- the back, up close
   function rowsFor(g, mode) {
     if (mode === 'season') return {board: g.id === 'puzzles' ? dailyBoard() : boardOf({'17-0': C.sv, drill: C.dr, kick: C.kk, return: C.rm}[g.id] || {boardState: () => 'loading'}), rows: seasonRowsOf(g.id)};
-    const s = stateOf(g);
+    const s = caseStateOf(g);
     return {board: s.board, rows: (s.rows || []).map(r => ({...r, sub: SUB_TODAY[g.id](r)}))};
   }
   function zoomBody(g, mode) {
     const {board, rows} = rowsFor(g, mode), note = boardNote(board, rows, mode === 'season');
     const me = rows.find(r => r.me);
     // (17-0's teams, a tap on a name, and its best team only once you've played: before, they'd give today's away)
-    const teams = g.id === '17-0' && stateOf(g).kind === 'done';
+    const teams = g.id === '17-0' && caseStateOf(g).kind === 'done';
     return (me ? `<p class="gm-z-me">You: ${esc(ui.ordinal(me.rank))} of ${rows.length} · ${esc(me.val)}</p>` : '')
       + (note || `<div class="gm-scr-rows" role="list" aria-label="${mode === 'season' ? 'The season' : 'Today'}">${rows.map(r => rowHTML(r, {sub: true, who: teams, ale: mode === 'today' && RANKED.includes(g.id)})).join('')}</div>`)
       + (teams && mode === 'today' ? bestHTML() : '');
@@ -793,7 +878,7 @@ export function mountList(el, ctx, opts = {}) {
     syncOwner();
     const g = byId(id), cs = curCase(id);
     if (!g || !gameOpen(id) || st.zoom) return;
-    const s = stateOf(g), replay = board && !!s.turns && s.kind !== 'done', play = s.kind !== 'done' && !replay, keep = isKeepCase(g);
+    const s = caseStateOf(g), replay = board && !!s.turns && s.kind !== 'done', play = s.kind !== 'done' && !replay, keep = isKeepCase(g);
     const hints = keep ? {back: 'Drag or turn over to see the cover', front: 'Drag to turn · tap the cover to open', open: `Ready to ${g.watch ? 'watch' : 'play'} · drag or turn over to see the back`} : play ? {front: HINT.front, open: features.available() ? `Ready to ${g.watch ? 'watch' : 'play'}` : `Press ${goLabel(s)} to ${g.watch ? 'watch' : 'play'}`}
       : replay ? {...HINT, back: 'Drag to turn it · open it from the front to play', front: 'Tap the cover to play'}
       : id === '17-0' ? {...HINT, back: 'Tap a name for their team · drag to turn it'} : HINT;
@@ -1052,7 +1137,7 @@ export function mountList(el, ctx, opts = {}) {
     list().forEach((g, i) => {
       const css = [...el.querySelectorAll(`.gm-case[data-gm="${g.id}"]`)]; // the game and its copies
       if (!css.length) return;
-      const s = stateOf(g), key = sig(g, s) + '|' + caseControls(g);
+      const s = caseStateOf(g), key = sig(g, s) + '|' + caseControls(g);
       if (shown.get(g.id) === key) return;
       shown.set(g.id, key);
       css.forEach(cs => {
@@ -1081,7 +1166,7 @@ export function mountList(el, ctx, opts = {}) {
       if (body && body.dataset.html !== html) { body.dataset.html = html; body.innerHTML = html; ui.hydrate(body); fitBoard(body); }
     }
   };
-  list().forEach(g => shown.set(g.id, sig(g, stateOf(g))));
+  list().forEach(g => shown.set(g.id, sig(g, caseStateOf(g))));
   ui.whenIdle(() => loadCores(() => refresh(true)));
   const tick = () => {
     const t = ui.untilText(msToMidnight());

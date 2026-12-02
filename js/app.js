@@ -39,6 +39,7 @@ import {needsWelcome, showWelcome} from './views/welcome.js';
 import {available, dynastyOpen} from './core/features.js';
 import {showReleaseNotice} from './core/release.js';
 import {beginHomeTransition, syncHomeChrome} from './core/home-navigation.js';
+import * as home from './core/home-record.js'; // Home's own record: what each profile opened (visit, below) and pinned
 
 export const APP_VERSION = '3.0';
 
@@ -657,6 +658,9 @@ function syncVisibility() {
   allMounted().forEach(s => { if (s !== top) setVisible(s, false); });
   if (top) setVisible(top, true);
   syncHomeChrome(top && top.el);
+  // Every way into a game ends here (tiles, deep links, a game's own buttons, covers, Back), so this is where an open
+  // is counted for Home (core/home-record.js); Home and the other tabs only mark that the game was left.
+  try { home.visit(top && top.el.dataset.path); } catch (_) {}
 }
 
 // ============================================================================ Transitions (5.2)

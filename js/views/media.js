@@ -1,7 +1,8 @@
-// The Media Room (#/puzzles/media, pushed over Daily Games from its case on the Home shelf; Nov 24 2026, Evan: "Create a
-// new disc on the Home Screen for the media room. This should include all the videos in the app from the happy meal
-// challenge to the weekly press conferences. Make this look like a Netflix or HBO app. You can leave the press
-// conference videos in the matchup tab, but get rid of the media archive section since this will be replacing it").
+// The Media Room (#/puzzles/media, pushed over Daily Games from its tile on Home: its case on the shelf until Home
+// became a dashboard, Dec 2 2026; Nov 24 2026, Evan: "Create a new disc on the Home Screen for the media room. This
+// should include all the videos in the app from the happy meal challenge to the weekly press conferences. Make this look
+// like a Netflix or HBO app. You can leave the press conference videos in the matchup tab, but get rid of the media
+// archive section since this will be replacing it").
 // Everyone. A dark streaming app of the league's videos:
 //   a bar (Back, the MEDIA ROOM wordmark) over All · Press Conferences · Happy Meals (remembered: gg-media-filter);
 //   the billboard (the newest press conference, or the 1st pick's Happy Meal) with Play / Resume and Info;
@@ -13,6 +14,9 @@
 // time, full screen; YouTube's player for a presser that only has a YouTube link), the title, Play / Resume / Start over,
 // what happened, who's in it, the press's questions for a press conference, the times for a Happy Meal, and More
 // episodes (a tap plays it). Closing the sheet, leaving or hiding the screen stops the video and keeps its place.
+// Home's Watch row shows episodes of its own (views/dashboard.js) built with this file's pressItem, mealItem and
+// catalogueOf, so a video has one title and one line everywhere; an episode there opens #/puzzles/media?v=<item id>,
+// which lands on that title's page (follow, below).
 // Sources: core/press.js (the pressers, seed merged under Firestore; no-shows; questions) and core/media.js
 // (data/media.json). Owner: MEDIA.
 import * as ui from '../core/ui.js';
@@ -38,7 +42,12 @@ function gameLine(c) {
   return c.tie ? `tied ${nm(c.opp)} ${s}` : c.lost ? `lost ${s} to ${nm(c.opp)}` : `beat ${nm(c.opp)} ${s}`;
 }
 const cap1 = s => (s ? s[0].toUpperCase() + s.slice(1) : s);
-function pressItem(p) {
+/** A press conference as the Media Room lists it, from one of core/press.js's pressers (subscribePressers' list):
+ *  {id: 'press:<week key>', kind: 'press', key (the week key, '2026-w8'), who: [the manager], src (the presser), tall,
+ *  poster (press.thumbOf), file (video/press/….mp4; null when it's only a link), year, week, title ("Jayton Faces the
+ *  Media", or the one it was posted with), short (the manager's name), badge ("WK 8"), eyebrow, meta ("2026 · Week 8"),
+ *  line ("Lost 98.40–121.70 to Evan"; "Week 8" before the scores are in), about (a sentence)}. */
+export function pressItem(p) {
   const g = gameLine(p.ctx), who = nm(p.who);
   return {id: 'press:' + p.key, kind: 'press', key: p.key, who: [p.who], src: p, tall: !!p.tall, poster: press.thumbOf(p),
     file: press.FILE_RE.test(p.file || '') ? p.file : null, year: p.year, week: p.week,
@@ -47,7 +56,11 @@ function pressItem(p) {
     line: g ? cap1(g) : `Week ${p.week}`,
     about: g ? `${who} ${g} in the week ${p.week} Matchup of the Week, then faced the media.` : `${who} faces the media after week ${p.week}.`};
 }
-function mealItem(m, draft) {
+/** A Happy Meal, from one of core/media.js's meals and the draft order its times set (load()'s draft, or null): the same
+ *  fields under id 'meal:<key>', kind 'meal', with pick (the lowest of its managers' picks; 99 without a time), picks
+ *  (their rows of the draft order), pickLabel ("1"; "11 & 12" for the shared video), badge ("#1"), line ("1st pick ·
+ *  1:35"; '' without a time) and no year or week. */
+export function mealItem(m, draft) {
   const T = new Map((draft ? draft.times : []).map(t => [t.who, t]));
   const ts = m.who.map(id => T.get(id)).filter(Boolean);
   const pick = ts.length ? Math.min(...ts.map(t => t.pick)) : 99;
@@ -61,13 +74,18 @@ function mealItem(m, draft) {
     title: `${names(m.who)}'s Happy Meal`, short: names(m.who), badge: ts.length ? `#${ts.map(t => t.pick).sort((a, b) => a - b).join(' & ')}` : '',
     eyebrow: 'The Happy Meal Challenge', meta: [draft && draft.year ? String(draft.year) : '', line].filter(Boolean).join(' · '), line, about};
 }
-function catalogue(s) {
-  const pressers = (s.list || []).filter(p => p && p.key && press.playable(p)).map(pressItem);
-  const meals = (s.meals || []).map(m => mealItem(m, s.draft)).sort((a, b) => a.pick - b.pick || a.short.localeCompare(b.short));
-  const all = [...pressers, ...meals], byId = new Map(all.map(x => [x.id, x]));
-  const shows = s.list ? safe(() => press.noShows(new Set(s.list.map(p => p.key)))) : [];
-  return {pressers, meals, all, byId, shows};
+/** Every title there is to watch, from the pressers (core/press.js's list, newest week first; one that can't play is
+ *  left out), the Happy Meals and the draft order (core/media.js load()); any of them may be null while it loads.
+ *  {items (the pressers as listed, then the Happy Meals in draft order), byId (a Map: item id -> item), pressers, meals,
+ *  shows (the weeks whose loser never showed, press.noShows; [] without a list)}. */
+export function catalogueOf(list, meals, draft) {
+  const pressers = (list || []).filter(p => p && p.key && press.playable(p)).map(pressItem);
+  const hm = (meals || []).map(m => mealItem(m, draft)).sort((a, b) => a.pick - b.pick || a.short.localeCompare(b.short));
+  const items = [...pressers, ...hm], byId = new Map(items.map(x => [x.id, x]));
+  const shows = list ? safe(() => press.noShows(new Set(list.map(p => p && p.key)))) : [];
+  return {items, byId, pressers, meals: hm, shows};
 }
+const catalogue = s => catalogueOf(s.list, s.meals, s.draft);
 const safe = f => { try { return f() || []; } catch (e) { console.error(e); return []; } };
 
 // ============================================================================ Markup
@@ -145,7 +163,7 @@ function mainHTML(s) {
   const hero = f === 'meals' ? C.meals[0] : C.pressers[0] || C.meals[0];
   let out = heroHTML(hero);
   if (f === 'all') {
-    const cont = media.continuing(C.all.map(x => x.id)).map(id => C.byId.get(id)).filter(Boolean);
+    const cont = media.continuing(C.items.map(x => x.id)).map(id => C.byId.get(id)).filter(Boolean);
     if (cont.length) out += rowHTML('Continue Watching', cont.map(x => { const w = media.watched(x.id); return cardHTML(x, {sub: w ? `${Math.max(1, Math.round((w.d - w.t) / 60))} min left` : x.line}); }).join(''), {cls: 'is-cont'});
     const pr = C.pressers.map(x => ({x, k: x.year * 100 + x.week})).concat(C.shows.map(n => ({n, k: n.year * 100 + n.week}))).sort((a, b) => b.k - a.k);
     out += loadingP ? `<section class="mr-row"><h2 class="mr-row-h">Press Conferences</h2>${skRail(3, 'is-wide')}</section>`
@@ -165,7 +183,7 @@ function mainHTML(s) {
     out += loadingM ? `<div class="mr-eps">${'<span class="mr-sk is-ep"></span>'.repeat(4)}</div>`
       : `${draftHTML(s.draft)}<section class="mr-row"><h2 class="mr-row-h">Every Happy Meal<small>In draft order</small></h2><div class="mr-eps" role="list">${C.meals.map(x => epHTML(x, x.pickLabel || null)).join('')}</div></section>`;
   }
-  if (s.err && !C.all.length) out += `<p class="mr-none">The videos couldn't load. Check your connection and try again.</p>`;
+  if (s.err && !C.items.length) out += `<p class="mr-none">The videos couldn't load. Check your connection and try again.</p>`;
   return out;
 }
 
@@ -323,6 +341,7 @@ function paintMainBtn(s) {
 function openTitle(s, id, {play = false} = {}) {
   const x = catalogue(s).byId.get(id);
   if (!x || s.dead) return;
+  s.wanted = true; // (a title page is up: the link's own never opens over it, below)
   if (s.sheet) { swapTitle(s, x, play); return; }
   const sheet = ui.openSheet({detents: ['large'], cls: 'mr-sheet', chrome: false, label: x.title, body: detailHTML(s, x),
     onClose: () => { stopPlayer(s); if (s.sheet === rec) s.sheet = null; repaint(s); }});
@@ -363,17 +382,27 @@ function closeTitle(s) {
   s.sheet = null;
   if (rec && rec.close) rec.close();
 }
+// The link to one title (#/puzzles/media?v=<item id>, from an episode on Home): its page opens once, after the first
+// repaint that has it on a screen that shows (the pressers and the Happy Meals arrive on their own time, and a hidden
+// screen never opens a sheet over another). The page only: its tap on Home is long spent by then, so the video waits
+// for Play. An id that never turns up is ignored, and a title they open themselves first spends the link (openTitle).
+function follow(s) {
+  if (s.wanted || !s.want || !s.ctx.visible) return;
+  openTitle(s, s.want);
+}
 
 // ============================================================================ The screen
 function repaint(s) {
   if (s.dead || !s.main) return;
   const html = mainHTML(s);
-  if (s.main.dataset.sig === html) return;
-  // the rails keep where they were scrolled to
-  const pos = [...s.main.querySelectorAll('.mr-rail')].map(r => r.scrollLeft);
-  s.main.dataset.sig = html;
-  s.main.innerHTML = html;
-  [...s.main.querySelectorAll('.mr-rail')].forEach((r, i) => { if (pos[i]) r.scrollLeft = pos[i]; });
+  if (s.main.dataset.sig !== html) {
+    // the rails keep where they were scrolled to
+    const pos = [...s.main.querySelectorAll('.mr-rail')].map(r => r.scrollLeft);
+    s.main.dataset.sig = html;
+    s.main.innerHTML = html;
+    [...s.main.querySelectorAll('.mr-rail')].forEach((r, i) => { if (pos[i]) r.scrollLeft = pos[i]; });
+  }
+  follow(s);
 }
 function setFilter(s, f) {
   if (!FILTERS.some(x => x.id === f) || f === s.filter) return;
@@ -390,8 +419,10 @@ function onScroll(s) {
 }
 function newState(ctx, el) {
   const peek = safe(() => [press.peek()])[0];
+  const v = ctx.query && ctx.query.v; // (the title a link asks for: follow)
   return {ctx, el, main: null, bar: null, dead: false, filter: filterNow(), list: peek && peek.list && peek.list.length ? peek.list : null,
-    meals: null, draft: null, err: false, sheet: null, player: null, unsub: null, solid: false, scroll: null};
+    meals: null, draft: null, err: false, sheet: null, player: null, unsub: null, solid: false, scroll: null,
+    want: typeof v === 'string' && v ? v : null, wanted: false};
 }
 
 export default {
@@ -410,7 +441,7 @@ export default {
     s.main = el.querySelector('[data-mr-main]');
     s.bar = el.querySelector('[data-mr-bar]');
     document.documentElement.classList.add('is-media');
-    ui.lsSet('gg-media-seen', '1'); // (its case on the shelf: views/games.js)
+    ui.lsSet('gg-media-seen', '1'); // (its tile on Home)
     el.addEventListener('click', s.onClick = e => {
       const f = e.target.closest('[data-mr-filter]');
       if (f) { setFilter(s, f.dataset.mrFilter); return; }
