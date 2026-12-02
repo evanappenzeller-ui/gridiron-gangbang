@@ -4,7 +4,8 @@
 // Each profile's day bests ride on the phone's board doc (players/{uid}, core/daily.js) under its own profile key, so a
 // phone that changes who it is never posts one person's runs under another's name: bb1: {<profile key>: {<day>: {y
 // (yards), c (that run's coins), t (when), b (when that run was boosted: core/blitz.js BOOST, 1 a Head Start, 2 a Second
-// Wind; tagged on the rows)}}}. A profile posts a day when its best beats what its doc has (once the board
+// Wind; tagged on the rows) with bt (the t it belongs to: the board's write merges, so a later plain post leaves an old b
+// behind, and a b whose bt isn't the day's t is no tag)}}}. A profile posts a day when its best beats what its doc has (once the board
 // has loaded, after each run and when the app comes back), so a day posts a few times, not every run. An unselected
 // phone ('visitor') posts nothing. Across a person's phones, a day's best is the longest (the earliest on a tie).
 // The profile's challenge level (core/blitz-challenges.js) rides beside its days, from level 2: bb1.<profile key>.lv =
@@ -25,7 +26,7 @@ const docs = () => daily.LB.raw || daily.LB.players || [];
 export function entryOf(v) {
   if (!v || typeof v !== 'object' || !Number.isInteger(v.y) || v.y < 0 || v.y > MAX_YD) return null;
   const e = {y: v.y, c: Number.isInteger(v.c) && v.c >= 0 ? v.c : 0, t: Number(v.t) || 0};
-  if (Number.isInteger(v.b) && v.b > 0 && v.b <= 3) e.b = v.b;
+  if (Number.isInteger(v.b) && v.b > 0 && v.b <= 3 && v.bt != null && Number(v.bt) === e.t) e.b = v.b; // (this run's own tag only)
   return e;
 }
 // Every profile on the board: key -> {key, who, days: {n: the best entry across its docs}}. (A guest who renames moves
@@ -106,7 +107,7 @@ export async function autoPost() {
   const rec = B.load(key), top = B.dayNumber(), out = {};
   Object.keys(rec.days).map(Number).filter(n => n <= top && n > top - POST_BACK).forEach(n => {
     const d = rec.days[n], e = entryOf(posted[n]), had = sent.get(key + ':' + n);
-    if ((!e || d.y > e.y) && !(had != null && had >= d.y)) { out[n] = {y: d.y, c: d.c, t: d.t || Date.now()}; if (d.b) out[n].b = d.b; }
+    if ((!e || d.y > e.y) && !(had != null && had >= d.y)) { out[n] = {y: d.y, c: d.c, t: d.t || Date.now()}; if (d.b) Object.assign(out[n], {b: d.b, bt: out[n].t}); }
   });
   // the level, from 2, when it's higher than the doc's (and not sent already)
   const lv = rec.ch.lv, hadLv = posted.lv && Number.isInteger(posted.lv.l) ? posted.lv.l : 0, sentLv = sent.get(key + ':lv') || 0;
@@ -120,7 +121,7 @@ export async function autoPost() {
     if (typeof held[o] !== 'object') return;
     Object.keys(held[o]).forEach(n => {
       const e = entryOf(held[o][n]), p = entryOf(posted[n]), q = out[n];
-      if (e && (!p || e.y > p.y) && (!q || e.y > q.y)) out[n] = e;
+      if (e && (!p || e.y > p.y) && (!q || e.y > q.y)) out[n] = e.b ? {...e, bt: e.t} : e;
     });
   });
   const done = () => { if (olds.length) { const m = readMoved(); olds.forEach(o => delete m[o]); writeMoved(m); } };

@@ -353,8 +353,10 @@ html.rm .bb-up-b .bb-badge { animation: none; }
 /* ---------------------------------------------------------------- Boosted runs, tagged (a Head Start's rocket, a Second Wind's shield) */
 .bb-bst { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 1px; padding: 2px 4px; border-radius: 7px; background: rgba(127,227,255,.14); box-shadow: inset 0 0 0 1px rgba(127,227,255,.35); }
 .bb-bst svg { width: 15px; height: 15px; }
-.bb-bst-key { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
-.bb-bst-key .bb-bst { margin-left: 4px; }
-.bb-bst-key .bb-bst:first-child { margin-left: 0; }
+.bb-r-nm small .bb-bst { margin-left: 5px; padding: 1px 3px; vertical-align: -3px; }
+.bb-r-nm small .bb-bst svg { width: 13px; height: 13px; }
+.bb-rows { grid-template-columns: minmax(0, 1fr); } /* (a row never grows past the list) */
+.bb-bst-key { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.bb-bst-k { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; } /* (each mark stays with its words) */
 .bb-bst-note { display: flex; align-items: center; justify-content: center; gap: 6px; margin: -6px 0 10px; font-size: 12px; color: #7FE3FF; }
 @media (max-height: 600px) { .bb-bst-note { margin: -4px 0 6px; } }

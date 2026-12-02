@@ -200,8 +200,15 @@ function boardBody(tab) {
   const foot = B.profileKey() === 'visitor' ? note('Pick who you are (Who are you?) to put your runs on the board.') : '';
   if (!rows.length) return note(tab === 'season' ? 'No runs on the board yet.' : 'No runs on the board today. Be the first.') + foot;
   // (a key to the tags, when one shows)
-  const key = rows.some(r => r.b) ? `<p class="bb-note is-small bb-bst-key">${boostTag(B.BOOST.head)} Head Start ${boostTag(B.BOOST.wind)} Second Wind: a boosted run</p>` : '';
+  const key = rows.some(r => r.b) ? `<p class="bb-note is-small bb-bst-key"><span class="bb-bst-k">${boostTag(B.BOOST.head)} Head Start,</span> <span class="bb-bst-k">${boostTag(B.BOOST.wind)} Second Wind:</span> <span>boosted runs</span></p>` : '';
   return `<ol class="bb-rows">${rows.map(r => rowHTML(r, tab)).join('')}</ol>${key}${foot}`;
+}
+// The run's card on a boosted run: tagged on the leaderboard when it's the day's best this profile posts; else only boosted
+function boostNoteHTML(run, res) {
+  const b = B.boostOf(run);
+  if (!b || (res && res.saved === false)) return '';
+  const posts = !!(res && res.dayBest) && (s => s !== 'visitor')(B.profileKey());
+  return `<p class="bb-bst-note">${boostTag(b)}<span>Boosted<span class="sr-only"> by ${esc(boostWords(b))}</span>${posts ? ': tagged on the leaderboard' : ''}</span></p>`;
 }
 // a boosted run's tag: the marks of what boosted it, and its words
 const boostWords = b => [b & B.BOOST.head ? 'a Head Start' : '', b & B.BOOST.wind ? 'a Second Wind' : ''].filter(Boolean).join(' and ');
@@ -212,8 +219,7 @@ function rowHTML(r, tab) {
   return `<li class="bb-r${r.me ? ' is-me' : ''}" aria-label="${esc(label)}">`
     + `<span class="bb-r-rk${r.rank <= 3 ? ' is-r' + r.rank : ''}" aria-hidden="true">${r.rank}</span>`
     + `<span class="bb-r-av" aria-hidden="true">${ui.nickAvatar(r.name, {size: 30, managerId: r.managerId || null, you: r.me})}</span>`
-    + `<span class="bb-r-nm" aria-hidden="true"><b>${esc(r.name)}${r.me ? ' <i>YOU</i>' : r.guest ? ' <i class="is-g">GUEST</i>' : ''}</b><small>${esc(sub)}</small></span>`
-    + (r.b ? boostTag(r.b) : '')
+    + `<span class="bb-r-nm" aria-hidden="true"><b>${esc(r.name)}${r.me ? ' <i>YOU</i>' : r.guest ? ' <i class="is-g">GUEST</i>' : ''}</b><small>${esc(sub)}${r.b ? boostTag(r.b) : ''}</small></span>`
     + `<span class="bb-r-v" aria-hidden="true"><b>${nf(r.y)}</b><small>YDS</small></span></li>`;
 }
 function cardOver(s) {
@@ -224,7 +230,7 @@ function cardOver(s) {
     + `<p class="bb-kick">${esc(why)}</p>`
     + `<p class="bb-yd"><b>${nf(yd)}</b><small>YARDS</small></p>`
     + (res.newBest ? `<p class="bb-best is-new">NEW BEST</p>` : `<p class="bb-best">Best ${nf(res.rec.best)} yds</p>`)
-    + (B.boostOf(run) ? `<p class="bb-bst-note">${boostTag(B.boostOf(run))}<span>Boosted<span class="sr-only"> by ${esc(boostWords(B.boostOf(run)))}</span>: tagged on the leaderboard</span></p>` : '')
+    + boostNoteHTML(run, res)
     + goalsBlockHTML(s)
     + `<div class="bb-stats"><span><b>${nf(run.coins)}</b><small>Coins this run</small></span><span><b>${nf(now.coins)}</b><small>Coins banked</small></span><span><b>${nf(run.vehicles)}</b><small>Rides</small></span></div>`
     + linksHTML(now)

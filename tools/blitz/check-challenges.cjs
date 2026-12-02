@@ -947,9 +947,11 @@ const BANNED = /mission|joyride|barry|\bstars?\b/i;
   });
   await t('boost', 'the board: a posted tag is read (1-3 only), a person\'s day best carries its own run\'s tag, and a profile posts it with its day best', async () => {
     if (!BD) throw new Error('core/blitz-board.js did not import in node');
-    assert.deepEqual([BD.entryOf({y: 5, c: 1, t: 2, b: 1}), BD.entryOf({y: 5, b: 4}), BD.entryOf({y: 5, b: 0}), BD.entryOf({y: 5, b: '2'})], [{y: 5, c: 1, t: 2, b: 1}, {y: 5, c: 0, t: 0}, {y: 5, c: 0, t: 0}, {y: 5, c: 0, t: 0}]);
-    const list = [{id: 'a', bb1: {'u_ryan-dow': {3: {y: 300, c: 1, t: 5, b: 1}}}}, {id: 'b', bb1: {'u_ryan-dow': {3: {y: 200, c: 1, t: 4}}}},
-      {id: 'c', bb1: {'u_ryan-stewart': {3: {y: 250, c: 1, t: 5}}}}, {id: 'd', bb1: {'u_ryan-stewart': {3: {y: 260, c: 1, t: 6, b: 2}}, 'u_ryan-younggreen': {3: {y: 10, c: 0, t: 1}}}}];
+    // (a tag is its run's only: bt, the time it was posted with, must be the day's t)
+    assert.deepEqual([BD.entryOf({y: 5, c: 1, t: 2, b: 1, bt: 2}), BD.entryOf({y: 5, c: 1, t: 2, b: 1}), BD.entryOf({y: 5, c: 1, t: 3, b: 1, bt: 2}), BD.entryOf({y: 5, b: 4, bt: 0}), BD.entryOf({y: 5, b: 0, bt: 0}), BD.entryOf({y: 5, b: '2', bt: 0})],
+      [{y: 5, c: 1, t: 2, b: 1}, {y: 5, c: 1, t: 2}, {y: 5, c: 1, t: 3}, {y: 5, c: 0, t: 0}, {y: 5, c: 0, t: 0}, {y: 5, c: 0, t: 0}]);
+    const list = [{id: 'a', bb1: {'u_ryan-dow': {3: {y: 300, c: 1, t: 5, b: 1, bt: 5}}}}, {id: 'b', bb1: {'u_ryan-dow': {3: {y: 200, c: 1, t: 4}}}},
+      {id: 'c', bb1: {'u_ryan-stewart': {3: {y: 250, c: 1, t: 5}}}}, {id: 'd', bb1: {'u_ryan-stewart': {3: {y: 260, c: 1, t: 6, b: 2, bt: 6}}, 'u_ryan-younggreen': {3: {y: 10, c: 0, t: 1}}}}];
     const rows = Object.fromEntries(BD.boardRows(3, list).map(r => [r.key, [r.y, r.b || 0]]));
     assert.deepEqual(rows, {'u_ryan-dow': [300, 1], 'u_ryan-stewart': [260, 2], 'u_ryan-younggreen': [10, 0]});
     assert.deepEqual(BD.seasonRows(list, 3).map(r => r.b || 0), [1, 2, 0], 'the season\'s best carries its tag');
@@ -962,7 +964,22 @@ const BANNED = /mission|joyride|barry|\bstars?\b/i;
     posts.length = 0;
     assert.equal(await BD.autoPost(), true);
     const p = posts[0].bb1['u_ryan-dow'];
-    assert.deepEqual([p[n], p[n - 1]], [{y: 400, c: 3, t: 9, b: 3}, {y: 120, c: 1, t: 8}], 'tagged and untagged days post as they are');
+    assert.deepEqual([p[n], p[n - 1]], [{y: 400, c: 3, t: 9, b: 3, bt: 9}, {y: 120, c: 1, t: 8}], 'tagged and untagged days post as they are');
+    // the board's write merges (Firestore's set with merge keeps fields a later write leaves out): a longer plain run, and an
+    // older build's plain post, over a tagged day leave the old b behind, and the row is plain all the same
+    const deep = (a, b) => { for (const k of Object.keys(b)) { if (b[k] && typeof b[k] === 'object') deep(a[k] = a[k] && typeof a[k] === 'object' ? a[k] : {}, b[k]); else a[k] = b[k]; } };
+    LB.merge = async body => { posts.push(JSON.parse(JSON.stringify(body))); deep(doc, body); };
+    doc.bb1 = {}; posts.length = 0;
+    put('u_ryan-dow', {main: MAIN({best: 450, runs: 1, days: {[n]: {y: 450, c: 3, t: 9, r: 1, b: 1}}})}); // (450: 400 was sent above)
+    await BD.autoPost();
+    assert.equal(BD.boardRows(n, [doc])[0].b, 1, 'the boosted day: tagged');
+    put('u_ryan-dow', {main: MAIN({best: 700, runs: 2, days: {[n]: {y: 700, c: 4, t: 20, r: 2}}})});
+    await BD.autoPost();
+    assert.deepEqual(doc.bb1['u_ryan-dow'][n], {y: 700, c: 4, t: 20, b: 1, bt: 9}, 'the doc keeps the old b');
+    assert.deepEqual([BD.boardRows(n, [doc])[0].b, BD.seasonRows([doc], n)[0].b], [undefined, undefined], 'a longer plain run: untagged, Today and Season');
+    doc.bb1['u_ryan-dow'][n] = {y: 900, c: 1, t: 400, b: 2, bt: 400};
+    deep(doc, {bb1: {'u_ryan-dow': {[n]: {y: 950, c: 2, t: 500}}}}); // (an older build's post: {y, c, t})
+    assert.equal(BD.boardRows(n, [doc])[0].b, undefined, 'an older build\'s plain post over a tag: untagged');
     DATA.setGuest(null); await tick();
   });
 

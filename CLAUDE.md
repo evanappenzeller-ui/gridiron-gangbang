@@ -6,16 +6,25 @@ Evan: "Tag boosted runs on the leaderboard." Everyone. A run is boosted when it 
 it (`core/blitz.js` `BOOST` {head: 1, wind: 2}, `boostOf(run)`: the bits; a Second Wind held but never used is no boost,
 nor is the Coin Magnet, which only pulls coins). The day's best on the phone keeps its run's `b` (`bank`; `cleanDays` keeps
 1-3, drops anything else; a longer plain run that beats it takes the day without one), and it posts with the day:
-`bb1.<profile key>.<day>.b` (`core/blitz-board.js` `entryOf` reads 1-3; older builds ignore it). Ranking is unchanged: a
+`bb1.<profile key>.<day>.b` with `bt`, the day's `t` it belongs to (`core/blitz-board.js`; older builds ignore both). The
+board's write merges (Firestore's set with merge keeps fields a later write leaves out), so a longer plain run, or an older
+build's plain post, leaves the old `b` on the doc: `entryOf` takes `b` (1-3) only when `bt` is the entry's own `t`. Ranking is unchanged: a
 boosted run counts like any other; it's only tagged. A person's day best across their phones carries its own run's tag, and
-the Season row its best day's. The rows (`views/blitz.js` `rowHTML`) show the boost's marks by the yards (the shop's rocket
-for a Head Start, shield for a Second Wind, in a small cyan pill), the row's words add "boosted with a Head Start" (or "a
-Second Wind", or both), and a key under the list explains them whenever one shows. The run's card says "Boosted: tagged on
-the leaderboard" (with the marks; read out with which boost). Runs posted before the tags (Dec 1-2 2026, the shop's first
+the Season row its best day's. The rows (`views/blitz.js` `rowHTML`) show the boost's marks on the row's second line, after its
+coins (the shop's rocket for a Head Start, shield for a Second Wind, in a small cyan pill: by the yards they squeezed names
+to two letters at 320), the row's words add "boosted with a Head Start" (or "a Second Wind", or both), and a key under the
+list explains them whenever one shows (each mark kept with its words). The run's card (`boostNoteHTML`) says "Boosted:
+tagged on the leaderboard" only when the run is the day's best a profile posts (saved, the day's best, not an unselected
+phone), else "Boosted" (with the marks; read out with which boost). A review (each finding checked by a second agent) fixed
+the merge's stale tag, the squeezed names (and rows growing past the list: `.bb-rows` is `minmax(0, 1fr)`), the card's
+promise for a run that wouldn't post, and the key's marks wrapping away from their words. Runs posted before the tags (Dec 1-2 2026, the shop's first
 day) carry none: the phone never kept what boosted them. Verify `node tools/blitz/check-challenges.cjs` (boost: the bits, a
 day's best keeping, losing and replacing its tag, garbage dropped, entryOf, a person's best across docs and the season, the
-post) and `node tools/blitz/check-blitz.cjs` (a Head Start and Second Wind run: the card's note, the post's b 3, the row's
-two marks and words, the key, an untagged plain row; a plain run: no tag, no note, no key).
+post, a merging board left with an old b by a longer plain run and by an older build) and `node tools/blitz/check-blitz.cjs`
+(a Head Start and Second Wind run: the card's note, the post's b 3, the row's two marks and words, the key, an untagged plain
+row; a longer plain run after it: untagged though the doc keeps the old b; a boosted run that isn't the day's best: no
+promise; a plain run: no tag, no note, no key; on a turned phone a doubly tagged 12,345-yard row keeps its name and the
+list's width).
 
 ## Blitz Breakout: challenges to level up (December 1, 2026)
 

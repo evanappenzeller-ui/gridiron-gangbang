@@ -488,16 +488,19 @@ const real = e => !/ERR_FAILED|net::/.test(e); // (off-site requests are blocked
       await q.waitForSelector('.v-blitz .bb-title-card', {timeout: 20000});
       assert.ok(await q.evaluate(() => document.documentElement.classList.contains('is-rot')), `${w} x ${h}: the app is turned`);
       await lbOff(q);
-      await standIn(q, 'doc-turned', 14);
+      await standIn(q, 'doc-turned', 14, [{id: 'doc-tag', bb1: {'u_ryan-younggreen': {'@N': {y: 12345, c: 1234, t: 5, b: 3, bt: 5}}}}]); // (a long, doubly boosted run)
       await q.click('[data-bb-board]');
       await q.waitForSelector('.bb-board-card .bb-r');
       await q.waitForTimeout(400);
       const box = await q.evaluate(() => {
         const r = e => document.querySelector(e).getBoundingClientRect();
         return {card: [r('.bb-board-card').top, r('.bb-board-card').bottom], back: [r('[data-bb-board-done]').top, r('[data-bb-board-done]').bottom], list: r('[data-bb-rows]').height,
-          rows: document.querySelectorAll('.bb-board-card .bb-r').length, note: (document.querySelector('.bb-board-card .bb-note') || {}).textContent || '', layout: [innerWidth, innerHeight]};
+          rows: document.querySelectorAll('.bb-board-card .bb-r').length, note: (document.querySelector('.bb-board-card .bb-note:last-of-type') || {}).textContent || '', layout: [innerWidth, innerHeight],
+          wide: [...document.querySelectorAll('.bb-board-card .bb-r')].filter(r => r.offsetWidth > r.parentElement.clientWidth + 1).length,
+          tagged: (() => { const r = [...document.querySelectorAll('.bb-board-card .bb-r')].find(x => x.querySelector('.bb-bst')); return r ? [r.querySelector('.bb-r-nm b').clientWidth, r.querySelectorAll('.bb-bst svg').length] : null; })()};
       });
-      assert.ok(box.back[1] <= box.card[1] + 1 && box.list >= 180 && box.rows === 17, `${w} x ${h} turned: Back in the card, the list has room (${JSON.stringify(box)})`);
+      assert.ok(box.back[1] <= box.card[1] + 1 && box.list >= 180 && box.rows === 18, `${w} x ${h} turned: Back in the card, the list has room (${JSON.stringify(box)})`);
+      assert.ok(!box.wide && box.tagged && box.tagged[0] >= 60 && box.tagged[1] === 2, `${w} x ${h} turned: a doubly tagged row keeps its name and the list's width (${JSON.stringify(box)})`);
       if (!me) assert.match(box.note, /Pick who you are/, 'a visitor is told how to post');
       await shot(q, `22-turned-${w}x${h}-board`);
       assert.deepEqual(errs.filter(real), [], `${w} x ${h} turned: no errors`);
@@ -712,9 +715,32 @@ const real = e => !/ERR_FAILED|net::/.test(e); // (off-site requests are blocked
       const brows = await p.$$eval('.bb-board-card .bb-r', els => els.map(e => [e.querySelector('.bb-r-nm b').textContent, e.querySelectorAll('.bb-bst svg').length, e.getAttribute('aria-label')]));
       const bm = brows.find(r => /^Mason/.test(r[0])), be = brows.find(r => /^Evan/.test(r[0]));
       assert.ok(bm && bm[1] === 2 && /yards, boosted with a Head Start and a Second Wind\./.test(bm[2]) && be && be[1] === 0 && !/boosted/.test(be[2]), `the rows tag the boosted run (${JSON.stringify(brows)})`);
-      assert.match(await p.$eval('.bb-board-card .bb-bst-key', e => e.textContent), /Head Start\s+Second Wind: a boosted run/, 'a key to the tags');
+      assert.match(await p.$eval('.bb-board-card .bb-bst-key', e => e.textContent), /^\s*Head Start,\s+Second Wind:\s+boosted runs$/, 'a key to the tags');
       await shot(p, '35-boosted-row');
       await p.click('[data-bb-board-done]'); await p.waitForSelector('.bb-over-card');
+      // a longer plain run later the same day takes the day: the board's merge keeps the old tag on the doc, but it's not
+      // this run's (its time isn't), so the row is plain
+      await p.evaluate(async () => { const B = await import('/js/core/blitz.js'), r = B.load('m_mason'); B.save({...r, shop: {...r.shop, useHead: false}}, 'm_mason'); });
+      await p.click('[data-bb-play]');
+      await until(p, "s.run && s.run.phase === 'run'", 6000);
+      await st(p, s => { s.run.p.inv = 1e9; s.run.dist = 2000 * 12; });
+      await p.keyboard.press('Escape'); await p.click('[data-bb-quit]');
+      await p.waitForSelector('.bb-over-card, .bb-up');
+      if (await p.$('.bb-up')) await p.click('[data-bb-lvdone]');
+      await p.waitForSelector('.bb-over-card');
+      await p.waitForFunction(() => window.__posts.some(b => b.bb1 && b.bb1.m_mason && Object.values(b.bb1.m_mason).some(d => d && d.y === 2000)), null, {timeout: 4000});
+      const plainRow = await p.evaluate(async () => { const BB = await import('/js/core/blitz-board.js'), r = BB.boardRows().find(x => x.key === 'm_mason'), doc = (await import('/js/core/daily.js')).LB.raw.find(d => d.id === 'doc-mason-shop');
+        return {y: r.y, b: r.b || 0, stale: Object.values(doc.bb1.m_mason).find(d => d && d.y === 2000)}; });
+      assert.ok(plainRow.y === 2000 && plainRow.b === 0 && plainRow.stale.b === 3, `a longer plain run: untagged, though the doc keeps the old b (${JSON.stringify(plainRow)})`);
+      // a boosted run that isn't the day's best: boosted, no leaderboard promise
+      await p.evaluate(async () => { const B = await import('/js/core/blitz.js'), r = B.load('m_mason'); B.save({...r, shop: {...r.shop, useHead: true, head: Math.max(1, r.shop.head)}}, 'm_mason'); });
+      await p.click('[data-bb-play]');
+      await until(p, "s.run && s.run.phase === 'run' && s.run.headYd > 0", 6000);
+      await p.keyboard.press('Escape'); await p.click('[data-bb-quit]');
+      await p.waitForSelector('.bb-over-card, .bb-up');
+      if (await p.$('.bb-up')) await p.click('[data-bb-lvdone]');
+      await p.waitForSelector('.bb-over-card');
+      assert.equal(await p.$eval('.bb-over-card .bb-bst-note', e => e.textContent), 'Boosted by a Head Start', 'a boosted run that isn\'t the day\'s best makes no leaderboard promise');
       assert.equal(await p.evaluate(() => localStorage.getItem('gg-blitz:m_evan:v1')), null, "nothing on Evan's record");
       // the shop from the run's card (a Head Start bought), and Escape back: the card's banked coins are what's left
       await p.click('.bb-over-card [data-bb-shop]');
