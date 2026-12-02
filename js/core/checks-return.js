@@ -15,7 +15,8 @@ import * as R from './return.js';
 import * as daily from './daily.js';
 import * as data from './data.js';
 import {gameFor} from '../views/puzzles.js';
-import {gamesFor, listHTML, GAMES, __dev as shelfDev} from '../views/games.js';
+import {gamesFor, GAMES, ACCENT, stateOf, rowHTML, SUB_TODAY, __dev as shelfDev} from '../views/games.js';
+import {arrange} from '../views/dash-model.js';
 
 /** Names for crafted board docs: self, the profile this phone is on (the boards take this phone's own doc as that
  *  profile's, whatever name it carries, so "his" other docs must carry the same; Evan with no profile picked), and
@@ -411,7 +412,7 @@ export async function returnChecks(check) {
     const kept = typeof R.keepLive === 'function' && typeof R.settle === 'function' && typeof R.live === 'function' && typeof R.setTest === 'function';
     return {pass: gone && kept, detail: `restart gone ${gone}; a left return counts ${kept}`};
   });
-  check('Return Man: one return a day (the owner\'s ask, Oct 26 2026: "Change to one attempt a day"): core keeps no second run of a day (RUNS, runsLeft; Test play\'s sandbox has no limit); the page kicks off no run once today\'s is run here or on another of the person\'s phones, and says so; on the shelf a run day is a finished one', async () => {
+  check('Return Man: one return a day (the owner\'s ask, Oct 26 2026: "Change to one attempt a day"): core keeps no second run of a day (RUNS, runsLeft; Test play\'s sandbox has no limit); the page kicks off no run once today\'s is run here or on another of the person\'s phones, and says so; on Home a run day is a finished one', async () => {
     const get = f => fetch(new URL(f, import.meta.url)).then(r => r.text()).catch(() => '');
     const [view, games] = await Promise.all([get('../views/return.js'), get('../views/games.js')]);
     const core = R.RUNS === 1 && R.runsLeft(0, false) === 1 && R.runsLeft(1, false) === 0 && R.runsLeft(4, false) === 0 && R.runsLeft(4, true) === Infinity
@@ -419,8 +420,9 @@ export async function returnChecks(check) {
     const page = /const doneToday = st => !R\.testing\(\) && \(st\.day\.done \|\| R\.ranElsewhere\(st\.n\)\);/.test(view)
       && /function go\(st\) \{\s*\n[^\n]*\n\s*if \(doneToday\(st\)\) \{/.test(view) && /const autoGoes = st => [^\n]*&& !doneToday\(st\);/.test(view)
       && view.includes('That’s today’s return');
-    const shelf = /if \(test\) return \{kind: 'new', test, again: true/.test(games) && /return \{kind: 'done', test, board, rows,\s*\n\s*vis: tileHTML\(nf\(best\), 'yds'\)/.test(games);
-    return {pass: core && page && shelf, detail: `core: one a day, none left after it, Test play unlimited ${core}; the page holds the kickoff ${page}; the shelf finishes the day ${shelf}`};
+    // (its state on Home, views/games.js returnState: Test play's sandbox stays new, a run day is done with its yards)
+    const shelf = /if \(best == null \|\| test\) return \{kind: 'new', test, place: null, \.\.\.back\};/.test(games) && /return \{kind: 'done', test, board, rows,\s*\n\s*vis: tileHTML\(nf\(best\), 'yds'\)/.test(games);
+    return {pass: core && page && shelf, detail: `core: one a day, none left after it, Test play unlimited ${core}; the page holds the kickoff ${page}; Home finishes the day ${shelf}`};
   });
   // ------------------------------------------------------------------------------------------- the scoreboard
   const doc = (id, nick, rm, extra = {}) => Object.assign({id, nick, total: 0, last: 1, rm2: rm}, extra);
@@ -486,54 +488,53 @@ export async function returnChecks(check) {
     const pass = out.shown && out.owner && /Zed/.test(out.rows) && /Zed/.test(out.week) && out.ryan && /Mason/.test(out.rows) && !out.nobody && !/Setup/.test(out.rows) && !reads.length;
     return {pass, detail: `rows ${out.rows}; week ${out.week}; guest shown ${out.shown} (on the owner's phone ${out.owner}); no one's row shown ${out.nobody}; ${reads.length ? 'reads LB.all: ' + reads.join() : 'no LB.all reads'}`};
   });
-  check('Return Man is open to everyone: on every phone\'s list and /puzzles/return opens its page; its supplied Return Man cover has no BETA tag', () => {
+  // Home's dashboard, arranged from states alone (views/dash-model.js arrange: pure, so nothing is read or written here)
+  const homePlan = (states = {}) => arrange({games: gamesFor(), states, sigs: {}, live: null, rec: {pins: [], last: {}, n: {}, k: {}, tip: 0}, facts: {}, newDay: false,
+    now: Date.now(), left: 5 * 36e5, episodes: [], accent: ACCENT});
+  const cellOf = (plan, id) => plan.rows.filter(r => r.id !== 'pins').flatMap(r => r.cells.map(c => ({...c, row: r.id}))).find(c => c.kind === 'game' && c.id === id) || null;
+  check('Return Man is open to everyone: on every phone\'s list and /puzzles/return opens its page; on Home its tile is its own, cut from the supplied Return Man cover, with no BETA tag', () => {
     const who = ['evan', 'mitch', null];
     const open = who.every(w => gameFor('return', w) === 'return');
     const lists = who.map(w => gamesFor(w).map(g => g.id).join());
     const all = lists.every(l => l.split(',').filter(g => !['keep', 'dynasty', 'media', 'blitz'].includes(g)).join() === 'puzzles,17-0,drill,kick,return'); // (the lasting games aside)
-    const host = document.createElement('div');
-    host.innerHTML = listHTML();
+    const plan = homePlan(), cells = plan.rows.flatMap(r => r.cells).filter(c => c.kind === 'game');
     // (Blitz Breakout wears BETA while it's designed, Dec 1 2026; Return Man never does)
-    const tagged = [...host.querySelectorAll('.gm-slot:not([data-gm-clone])')].filter(sl => sl.querySelector('.gm-front .gm-beta:not(.gm-new)') && sl.dataset.gmSlot !== 'blitz').map(sl => sl.dataset.gmSlot).join();
-    const game = GAMES.find(g => g.id === 'return');
-    const beta = !tagged && !game.beta && !host.querySelector('[data-gm="return"] .gm-beta');
-    const art = game.art === 'img/games/return-man-cover.webp' && [...host.querySelectorAll('[data-gm="return"] .gm-front img')].every(img => img.getAttribute('src') === game.art);
-    return {pass: open && all && beta && art, detail: `opens on every phone ${open}; lists ${lists.join(' | ')}; BETA on ${tagged || 'none'}; supplied cover ${art}`};
+    const tagged = [...new Set(cells.filter(c => c.mark === 'BETA' && c.id !== 'blitz').map(c => c.id))].join();
+    const game = GAMES.find(g => g.id === 'return'), cell = cellOf(plan, 'return');
+    const beta = !tagged && !game.beta && !!cell && cell.mark !== 'BETA';
+    const art = game.art === 'img/games/return-man-cover.webp' && game.tile === 'img/games/tiles/return-v1.webp' && !!cell && cell.art === game.tile;
+    return {pass: open && all && beta && art, detail: `opens on every phone ${open}; lists ${lists.join(' | ')}; BETA on ${tagged || 'none'}; its own tile from the supplied cover ${art}`};
   });
-  check('Return Man\'s case turns before it\'s played (the owner\'s ask, Oct 22 2026, for everyone: "the game is repeatable"): on the shelf it stands on its front to play, today\'s leaderboard on its back (TODAY, not FINAL), its edges grab to turn it like a finished game\'s; every case but Keepfall\'s has its scoreboard at any point (the owner, Oct 26 2026: "All game cases, except Keepfall, should have a scoreboard that can be toggled at any point")', async () => {
-    const LB = daily.LB, saved = {raw: LB.raw, all: LB.all, players: LB.players, ready: LB.ready, off: LB.off, err: LB.err}, was = shelfDev.cores.rm;
-    const n = R.todayNumber(), mason = doc('rt-m', 'Mason', {[n]: e(300, 150, 1, 1)});
-    let back = null, cls = '', others = '', board = '';
+  check('Return Man on Home (the console dashboard, Dec 2 2026; it replaced the case that turned to its scoreboard): before its kickoff it\'s in Still to play today ("One kickoff a day"); a return under way is IN PROGRESS; once it\'s run it\'s in Played today with its yards and place; its page\'s Today lists the board (Mason) at any point, played or not; the same on every phone', async () => {
+    const was = shelfDev.cores.rm, game = GAMES.find(g => g.id === 'return'), n = R.todayNumber();
+    const mason = {rank: 1, name: 'Mason', managerId: 'mason', key: 'm_mason', y: 412, l: 200, td: 1};
+    const mine = {rank: 2, name: 'You', me: true, key: 'me', y: 300, l: 150, td: 1};
+    // (a stand-in core: the day as staged, the board's rows as given; nothing of this phone's day is read or changed)
+    const stand = over => ({todayNumber: () => n, testing: () => false, boardState: () => 'ready', boardRows: () => [mason], live: () => false, dayState: () => ({official: null}), ...over});
+    const at = over => { shelfDev.cores.rm = stand(over); const s = stateOf(game); return {s, cell: cellOf(homePlan({return: s}), 'return')}; };
+    let before, live, after, test;
     try {
-      LB.raw = LB.all = LB.players = [mason]; LB.ready = true; LB.off = false; LB.err = undefined;
-      shelfDev.cores.rm = R;
-      board = R.boardState();
-      const host = document.createElement('div');
-      host.innerHTML = listHTML();
-      const cs = host.querySelector('.gm-slot:not([data-gm-clone]) .gm-case[data-gm="return"]');
-      cls = cs ? cs.className : '';
-      back = cs && cs.querySelector('.gm-back');
-      // (a case with no board to turn to: neither finished nor turning, the lasting games (Keepfall, Gridiron Dynasty: their
-      // printed backs) and a loading or failed Daily Puzzles aside)
-      others = [...host.querySelectorAll('.gm-slot:not([data-gm-clone]) .gm-case:not(.is-turns):not(.is-done)')]
-        .filter(c => !['keep', 'dynasty', 'media', 'blitz'].includes(c.dataset.gm) && c.dataset.kind !== 'loading' && c.dataset.kind !== 'error').map(c => c.dataset.gm).join();
-    } finally { Object.assign(LB, saved); shelfDev.cores.rm = was; }
-    const txt = back ? back.textContent : '';
-    const shows = /Today’s leaderboard/.test(txt) && /TODAY/.test(txt) && !/FINAL/.test(txt) && (board === 'ready' ? /Mason/.test(txt) : !!back.querySelector('.gm-scr-note'));
-    const [turner, css] = await Promise.all(['../views/game-case.js', '../../css/views/puzzles.css'].map(f => fetch(new URL(f, import.meta.url)).then(r => r.text()).catch(() => '')));
-    const turns = /is-turns'\) \? \[FRONT, BACK\]/.test(turner) && /closest\('\.gm-case\.is-done, \.gm-case\.is-turns'\)/.test(turner) && /\.gm-case:not\(\.is-done\):not\(\.is-turns\) \.gm-grip \{ display: none; \}/.test(css);
-    const pass = /\bis-turns\b/.test(cls) && !/\bis-done\b/.test(cls) && shows && !others && turns;
-    return {pass, detail: `the case ${cls}; its back ${shows ? 'today\'s leaderboard' : 'WRONG: ' + txt.slice(0, 80)} (board ${board}); cases with no scoreboard: ${others || 'none'}; grabbed and turned like a finished one ${turns}`};
-  });
-  check('Every case but Keepfall\'s has a flip button under it (the owner\'s ask, Oct 22 2026: "Add a view scoreboard or flip case button"; every game\'s, Oct 26 2026): View scoreboard turns the case in the middle round to its leaderboard, Flip to the cover turns it back, finished or not; not before anyone\'s played today (Oct 31 2026: "If no one has yet played, the scoreboard icon should not be visible")', async () => {
-    const [view, turner] = await Promise.all(['../views/games.js', '../views/game-case.js'].map(f => fetch(new URL(f, import.meta.url)).then(r => r.text()).catch(() => '')));
-    const gated = /if \(!\(s\.turns \|\| s\.kind === 'done'\) \|\| !features\.available\(\)\) return '';/.test(view)
-      && /if \(!on && !\(s\.rows \|\| \[\]\)\.length\) return '';/.test(view) && /\n  return flipHTML\(s\);\n\}/.test(view)
-      && /\(done \? cdHTML\(g\) \+ flipHTML\(s\) : ctaHTML\(s\)\)/.test(view);
-    const wired = /if \(e\.target\.closest\('\[data-gm-flip\]'\)\) \{/.test(view) && /turner\.flip\(c\) != null/.test(view) && /shelfTurner\(shelf, \{rest: \(\) => syncFlip\(\)\}\)/.test(view)
-      && /on \? 'Flip to the cover' : 'View scoreboard'/.test(view);
-    const flips = /flip\(cs\) \{\s*\n\s*if \(!cs \|\| !cs\.matches\('\.gm-case\.is-done, \.gm-case\.is-turns'\)/.test(turner) && /S\.goal = target\(S\) === BACK \? FRONT : BACK;/.test(turner) && /rest\(S\.cs\);/.test(turner);
-    return {pass: gated && wired && flips, detail: `under every case with a board ${gated}; wired to the case in the middle ${wired}; the turner turns it ${flips}`};
+      before = at({});
+      live = at({live: () => true});
+      after = at({dayState: () => ({official: {yards: 300, tds: 1}}), boardRows: () => [mason, mine]});
+      test = at({testing: () => true, dayState: () => ({official: {yards: 300, tds: 1}})}); // (Test play's sandbox runs it back: never a finished day)
+    } finally { shelfDev.cores.rm = was; }
+    const ok1 = before.s.kind === 'new' && !!before.cell && before.cell.row === 'still' && before.cell.st === 'One kickoff a day' && !before.cell.chip;
+    const ok2 = live.s.kind === 'started' && !!live.cell && live.cell.row === 'still' && !!live.cell.chip && live.cell.chip.text === 'IN PROGRESS' && live.cell.st === 'Under way';
+    const ok3 = after.s.kind === 'done' && !!after.cell && after.cell.row === 'done' && /300 yds/.test(after.cell.st) && /2nd of 2/.test(after.cell.st) && after.s.chip === '300 YDS';
+    const ok4 = test.s.kind === 'new' && test.s.test === true && !!test.cell && test.cell.row === 'still';
+    // its page's Today (views/dash-hub.js: the state's rows through rowHTML), before a run and after
+    const today = s => (s.rows || []).map(r => rowHTML({...r, sub: SUB_TODAY.return(r)}, {sub: true})).join('');
+    const host = document.createElement('div');
+    host.innerHTML = today(before.s);
+    const b4 = /Mason/.test(host.textContent) && /412/.test(host.textContent);
+    host.innerHTML = today(after.s);
+    const aft = host.querySelectorAll('.gm-r').length === 2 && !!host.querySelector('.gm-r.is-me') && /Mason/.test(host.textContent);
+    // everyone's the same: the model and the dashboard never ask who the phone is
+    const srcs = await Promise.all(['../views/dash-model.js', '../views/dashboard.js', '../views/dash-hub.js'].map(f => fetch(new URL(f, import.meta.url)).then(r => r.text()).catch(() => '')));
+    const same = srcs.every(t => t && !/isOwner\(/.test(t));
+    const pass = ok1 && ok2 && ok3 && ok4 && b4 && aft && same;
+    return {pass, detail: `before: ${before.cell ? `${before.cell.row} "${before.cell.st}"` : 'no tile'}; under way: ${live.cell ? `${live.cell.row} ${live.cell.chip ? live.cell.chip.text : 'no chip'} "${live.cell.st}"` : 'no tile'}; run: ${after.cell ? `${after.cell.row} "${after.cell.st}"` : 'no tile'}; Test play stays to play ${ok4}; its page's Today before ${b4}, after ${aft}; no owner rule ${same}`};
   });
   // ------------------------------------------------------------------------------------------- the hard course
   check('Return Man: the hard course (the owner\'s ask, Oct 2026: a run of 90 seconds to 3 minutes, his profile only for now): a course of its own (the regular one as it was); quicker from the start and never done speeding up (past 30 yards a second by 3,000 yards; the regular course tops out at 19); the beats keep closing in; potholes, none in the first 40 yards; no tackling sleds (the owner\'s ask, Oct 22 2026: "Remove the obstacle with the two pillars"), their lanes left open where they were drawn (sl: only with the road open all the way across, never in every lane)', () => {

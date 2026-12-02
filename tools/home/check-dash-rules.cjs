@@ -129,18 +129,18 @@ async function t(area, name, fn) {
     });
     assert.deepEqual(GAMES.filter(g => g.cd).map(g => g.id), DAILY, 'the daily games keep their countdown words');
   });
-  await t('catalogue', 'games.js exports what the dashboard builds on, and keeps the shelf', () => {
+  await t('catalogue', 'games.js exports what the dashboard builds on, and the shelf is gone', () => {
     ['ACCENT', 'GAMES', 'SUB_TODAY', 'tileHTML', 'progBarHTML', 'progParts', 'coresSettled'].forEach(n => assert.match(GSRC, new RegExp(`export const ${n}\\b`), n));
-    ['stateOf', 'seasonRowsOf', 'loadCores', 'placeText', 'boardNote', 'boardNoteText', 'puzzleRingHTML', 'rowHTML', 'listHTML', 'mountList', 'miniRows', 'progHTML', 'dailyKind', 'testAll']
+    ['stateOf', 'seasonRowsOf', 'loadCores', 'placeText', 'boardNoteText', 'puzzleRingHTML', 'rowHTML', 'progHTML', 'dailyKind', 'testAll']
       .forEach(n => assert.match(GSRC, new RegExp(`export function ${n}\\(`), n));
-    // the exported state is everyone's: Evan's cover-first rule for his case controls stays with the shelf
-    const body = /export function stateOf\(g\) \{([\s\S]*?)\n\}/.exec(GSRC)[1];
-    assert.doesNotMatch(body, /caseControls|isOwner/, 'stateOf has no owner rule');
-    assert.match(GSRC, /function caseStateOf\(g\) \{\s*\n\s*const s = stateOf\(g\);\s*\n\s*if \(caseControls\(g\)/, 'the shelf keeps it in its own');
-    const shelf = GSRC.slice(GSRC.indexOf('export function listHTML('));
-    assert(shelf.length > 1000 && !/(?<![A-Za-z])stateOf\(/.test(shelf) && (shelf.match(/caseStateOf/g) || []).length >= 8, 'the shelf calls only its own');
+    // a game's state is everyone's: no owner rule, and nothing of the retired cases (their module, the shelf, the flip pills)
+    assert.doesNotMatch(GSRC, /isOwner|caseControls|caseStateOf|game-case|game-launch|listHTML|mountList|miniRows|gg-shelf/, 'games.js keeps nothing of the shelf');
+    ['js/views/game-case.js', 'js/views/game-launch.js', 'css/views/game-case-owner.css', 'css/views/game-case-controls.css', 'css/views/game-launch.css']
+      .forEach(f => assert(!has(f), `${f} is retired`));
+    // the fields only the cases read are gone from the states (a tile's words are dash-model's)
+    assert.doesNotMatch(GSRC, /\bactions: \[|\bmeta: |\bturns: |\bagain: |\bsticker: /, 'no case-only state fields');
     // and no board read of every doc, comments aside (THE RULE)
-    [['js/views/games.js', GSRC], ['js/views/dash-model.js', MSRC]].forEach(([f, s]) =>
+    [['js/views/games.js', GSRC], ['js/views/dash-model.js', MSRC], ...['js/views/dashboard.js', 'js/views/dash-hub.js', 'js/core/home-record.js'].filter(has).map(f => [f, src(f)])].forEach(([f, s]) =>
       assert(!s.split('\n').some(l => /LB\.all\b/.test(l.replace(/\/\/.*$/, '').replace(/\/\*.*?\*\//g, ''))), `${f} never reads every board doc`));
   });
 

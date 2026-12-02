@@ -62,7 +62,16 @@ pill). Three designs (the player, the code, the screens) were judged into one sp
   `tools/home/dash/*` and `tools/home/hub/*`: a fresh day for five profiles and seven sizes, the geometry tables, flows,
   pins, the refresh policy, signals, skins, edge cases, every game's page), and the checks that used to look for the shelf:
   `tools/blitz/check-blitz.cjs`, `tools/media/check-media-room.cjs`, `tools/dynasty/check-launch-reset.cjs`,
-  `tools/puzzles/check-home-browser.cjs`, `check-home-transition.cjs`. `tools/puzzles/check-case-flip.cjs` is retired.
+  `node --experimental-vm-modules tools/dynasty/check-preview.cjs` (Rivals' tile, NEW only while new or unopened),
+  `tools/puzzles/check-home-browser.cjs`, `check-home-transition.cjs`; the kit's "Home dashboard: …" and "Return Man on
+  Home …" replace its shelf checks. `tools/puzzles/check-case-flip.cjs` and `tools/games/check-launch.cjs` are retired.
+- **The shelf's code is gone**: `views/games.js` is the catalogue, each game's state and the boards' rows only (no
+  `listHTML`/`mountList`/`miniRows`, no case-only state fields: `meta`, `actions`, `turns`, `again`, `sticker`);
+  `views/game-case.js`, `views/game-launch.js` and `css/views/game-case-owner.css`, `game-case-controls.css`,
+  `game-launch.css` are deleted. The covers, booklets, discs and backs stay on disk and on `GAMES` (`art`, `book`,
+  `disc`, `back`) as the record and for phones still on an older build; the worker no longer precaches them.
+- **Dragging a Favorite on an iPhone**: the touchmove that holds the rail still is registered once, at mount
+  (`onTouchMove`, not passive); an iPhone ignores one added after the finger is down.
 The sections below that describe the shelf, the cases, "Daily Puzzles leads the shelf", the case scoreboard controls and
 the Home screen's app grid are history where they differ from this one.
 

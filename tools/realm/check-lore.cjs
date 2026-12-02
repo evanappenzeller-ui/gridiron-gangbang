@@ -40,9 +40,10 @@ const seed=p=>p.evaluate(async()=>{const F=await import('/js/core/realm.js'),s=F
  try{
   {const {c,p,errors,failed}=await env();
    try{
-    await p.waitForFunction(()=>document.querySelector('.gm-list')?.dataset.ids.includes('keep'));
-    const kase=p.locator('.gm-slot:not([data-gm-clone]) .gm-case[data-gm="keep"]');
-    assert((await kase.getAttribute('aria-label')).includes('Keepfall'));
+    // (Home's dashboard, Dec 2 2026: Keepfall's tile, or the hero when it leads)
+    await p.waitForFunction(()=>!!document.querySelector('.dh .dh-tile[data-dh-game="keep"], .dh .dh-hero[data-dh-hero="keep"]'));
+    const kase=p.locator('.dh .dh-tile[data-dh-game="keep"]').first();
+    if(await kase.count())assert((await kase.getAttribute('aria-label')).includes('Keepfall'));
     await nav(p,'/realm');await lore(p);
     assert.equal(await marker(p),null);
     await p.waitForTimeout(500);const before=await snap(p);

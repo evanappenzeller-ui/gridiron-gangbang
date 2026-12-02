@@ -733,7 +733,6 @@ export function mountDash(el, ctx, opts = {}) {
     const d = h.drag;
     if (d) {
       cancelAnimationFrame(d.raf);
-      d.rail.removeEventListener('touchmove', d.block);
       try { h.tile.releasePointerCapture(h.pid); } catch (_) {}
     }
     return h;
@@ -753,15 +752,12 @@ export function mountDash(el, ctx, opts = {}) {
     ui.haptic('medium');
     clearSelection();
     // In Favorites, with another beside it, it can be dragged along: every cell's middle is measured once, here, and
-    // the rail's own sideways scroll is held off while the finger has it (a touchmove that isn't passive: the only
-    // thing an iPhone listens to).
+    // the rail's own sideways scroll (and the page's) is held off while the finger has it (onTouchMove, below).
     const rail = h.li.parentElement, cells = h.row === 'pins' ? [...rail.children].filter(c => /^fav:/.test(c.dataset.key || '')) : [];
     if (cells.length < 2) return;
     const rs = cells.map(c => c.getBoundingClientRect()), rr = rail.getBoundingClientRect(), i0 = cells.indexOf(h.li);
     h.drag = {rail, cells, i0, at: i0, cx: rs.map(r => r.left + r.width / 2), step: rs[1].left - rs[0].left, left: rr.left, right: rr.right, x: h.x, sc: 0, raf: 0, on: false,
-      max: Math.max(0, rail.scrollWidth - rail.clientWidth), // (as far as the rail goes: the dragged tile, carried past its end, would stretch it)
-      block: e => { if (e.cancelable) e.preventDefault(); }};
-    rail.addEventListener('touchmove', h.drag.block, {passive: false});
+      max: Math.max(0, rail.scrollWidth - rail.clientWidth)}; // (as far as the rail goes: the dragged tile, carried past its end, would stretch it)
     try { h.tile.setPointerCapture(h.pid); } catch (_) {}
   }
   function dragTo() {
@@ -853,6 +849,13 @@ export function mountDash(el, ctx, opts = {}) {
     // it opens anyway, a moment later.)
     if (home.read().pins.includes(h.id)) { clearTimeout(st.afterT); st.after = () => menu(h.tile); st.afterT = setTimeout(runAfter, 350); }
     else pinGame(h.id);
+  }
+  // While a lifted Favorite is in hand, nothing scrolls under it. A touchmove that isn't passive is the only thing an
+  // iPhone listens to, and only from a listener that was already there when the finger came down (one added once the
+  // tile lifts is too late for that touch): so it's always on, and does nothing the rest of the time.
+  function onTouchMove(e) {
+    const h = st.hold;
+    if (h && h.drag && e.cancelable) e.preventDefault();
   }
   function runAfter() {
     clearTimeout(st.afterT);
@@ -981,6 +984,7 @@ export function mountDash(el, ctx, opts = {}) {
   on(window, 'pointermove', onMove, {passive: true}); // (a mouse's hold may wander off the tile, and off Home)
   on(window, 'pointerup', onUp, {passive: true});
   on(window, 'pointercancel', onUp, {passive: true});
+  on(el, 'touchmove', onTouchMove, {passive: false});
   on(el, 'contextmenu', onContext);
   on(el, 'keydown', onKey);
   on(el, 'focusin', onFocus);

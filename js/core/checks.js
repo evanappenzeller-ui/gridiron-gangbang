@@ -15,7 +15,7 @@ import * as ui from './ui.js';
 import college from '../views/college.js';
 import silhouette from '../views/silhouette.js';
 import plays from '../views/plays.js';
-import {GAMES, gamesFor, gamePath, listHTML, miniRows, rowHTML} from '../views/games.js';
+import {GAMES, gamesFor, gamePath, rowHTML} from '../views/games.js';
 import * as realmPay from './realm-pay.js';
 
 // ---------------------------------------------------------------------------
@@ -1581,39 +1581,38 @@ export async function runChecks() {
     return {pass: !bad.length && out.length === 6, detail: bad.length ? bad.join('; ') : out.join('; ')};
   });
 
-  // The Daily Games list (Oct 2026): a shelf of game cases, each with its own cover (the owner's art), opening the game's
-  // own page; a game played today is its scoreboard, read from the board as this phone may see it (THE RULE, CLAUDE.md).
-  check('Daily Games: a shelf of game cases (Daily Puzzles, 17-0, the Two-Minute Drill, Kick It, Return Man), each a green case with the Gridiron Hub band, its own cover and its own page; swiped along in a circle (its own sideways scroll, not the tabs\'); a game played today shows its case\'s back: today\'s board with you among them, and a Season board behind it, read from the board as this phone sees it', async () => {
+  // Home's console dashboard (Dec 2 2026, Evan: "Console dashboard (PlayStation 5, Xbox, Netflix)"; it replaced the shelf
+  // of game cases): one hero, rows of tiles, each game in the hero or exactly one status row; its boards read the board
+  // as this phone may see it (THE RULE, CLAUDE.md).
+  check('Home dashboard: a hero ("Up next") with one Play, and rows of tiles (each row its own sideways scroll, not the tabs\'); every game this phone has is the hero or in exactly one status row, each tile its own art (GAMES\' tile) and its own page; the record knows the same games; the season boards are there for every board game; nothing in it reads every board doc or asks who the owner is', async () => {
+    const [{dashHTML}, home] = await Promise.all([import('../views/dashboard.js'), import('./home-record.js')]);
     const host = document.createElement('div');
-    host.innerHTML = listHTML();
-    const want = 'puzzles,17-0,drill,kick,return' + (data.isOwner() ? ',keep' : '') + (gamesFor().some(g => g.id === 'dynasty') ? ',dynasty' : ''); // (Gridiron Dynasty: Evan's and Ryan Stewart's, Oct 28 2026)
-    const visibleGames = gamesFor();
-    const cases = [...host.querySelectorAll('.gm-slot:not([data-gm-clone]) .gm-case')];
-    const order = cases.map(c => c.dataset.gm).join();
-    // in a circle: a copy of the row each side (past the last game, the first again), hidden from screen readers
-    const ring = [...host.querySelectorAll('.gm-slot')].map(s => s.dataset.gmSlot).join() === [want, want, want].join()
-      && [...host.querySelectorAll('.gm-slot[data-gm-clone]')].every(s => s.getAttribute('aria-hidden') === 'true' && s.querySelector('.gm-case').tabIndex === -1);
-    const covers = cases.map(c => (c.querySelector('.gm-front .gm-art img') || {}).getAttribute?.('src'));
-    const art = cases.every((c, i) => covers[i] === (GAMES.find(g => g.id === c.dataset.gm) || {}).art
-      && (c.querySelector('.gm-front .gm-band-t') || {}).textContent === 'GRIDIRON HUB');
-    const own = new Set(GAMES.map(g => g.art)).size === GAMES.length && GAMES.every(g => /^img\/games\/[a-z0-9-]+-cover\.webp$/.test(g.art));
-    const loads = await Promise.all(visibleGames.map(g => fetch(new URL('../../' + g.art, import.meta.url)).then(r => r.ok && /image/.test(r.headers.get('content-type') || '')).catch(() => false)));
+    host.innerHTML = dashHTML();
+    const visibleGames = gamesFor(), want = visibleGames.map(g => g.id);
+    const hero = host.querySelectorAll('.dh-hero[data-dh-hero]'), heroId = hero.length === 1 ? hero[0].dataset.dhHero : '';
+    const onePlay = host.querySelectorAll('.dh-hero [data-dh-play]').length === 1 && host.querySelectorAll('[data-dh-play]').length === 1;
+    const rows = [...host.querySelectorAll('.dh-row[data-row]')];
+    const rails = [...host.querySelectorAll('.dh-rail')], swipe = rails.length > 0 && rails.every(r => r.hasAttribute('data-hscroll'));
+    // each game once outside Favorites (pins repeat a game there), or it's the hero
+    const tiles = [...host.querySelectorAll('.dh-tile[data-dh-game]')].filter(t => !t.closest('.dh-row[data-row="pins"]'));
+    const ids = tiles.map(t => t.dataset.dhGame);
+    const once = new Set(ids).size === ids.length && want.every(id => ids.includes(id) || id === heroId) && ids.every(id => want.includes(id));
+    const art = tiles.every(t => (t.querySelector('.dh-art img') || {}).getAttribute?.('src') === (GAMES.find(g => g.id === t.dataset.dhGame) || {}).tile);
+    const own = new Set(GAMES.map(g => g.tile)).size === GAMES.length && GAMES.every(g => /^img\/games\/tiles\/[a-z0-9]+-v\d+\.webp$/.test(g.tile) && /^img\/games\/tiles\/[a-z0-9]+-bg-v\d+\.webp$/.test(g.bg));
+    const loads = await Promise.all(visibleGames.flatMap(g => [g.tile, g.bg]).map(f => fetch(new URL('../../' + f, import.meta.url)).then(r => r.ok && /image/.test(r.headers.get('content-type') || '')).catch(() => false)));
     const pages = visibleGames.map(g => gamePath(g.id)).join();
-    const swipe = !!host.querySelector('.gm-shelf[data-hscroll]') && !!host.querySelector('[data-gm-sel]');
-    // the rows on a case's back: you first among the people you're tied with; further down, the top ones, a gap, you
-    const R = (rank, me) => ({rank, me: !!me, name: me ? 'You' : 'P' + rank});
-    const names = list => list.map(r => (r ? r.name : '…')).join(' ');
-    const tie = names(miniRows([R(1), R(1), R(1), R(1, true)])), low = names(miniRows([R(1), R(2), R(3), R(4), R(5, true)]));
-    const mid = names(miniRows([R(1), R(2, true), R(3), R(4)])), none = names(miniRows([R(1), R(2), R(3), R(4)])), five = names(miniRows([R(1), R(2), R(3), R(4), R(5), R(6), R(7, true)], 5));
-    const rows = tie === 'You P1 P1' && low === 'P1 P2 … You' && mid === 'P1 You P3' && none === 'P1 P2 P3' && five === 'P1 P2 P3 P4 … You';
-    // and the code never reads every doc (LB.all), comments aside; the season boards are there for every game
-    const src = await fetch(new URL('../views/games.js', import.meta.url)).then(r => r.text()).catch(() => '');
-    const all = !src || src.split('\n').some(l => /LB\.all\b/.test(l.replace(/\/\/.*$/, '').replace(/\/\*.*?\*\//g, '')));
+    const wantPages = visibleGames.map(g => (g.id === 'puzzles' ? '/puzzles/daily' : '/puzzles/' + g.id)).join();
+    const record = home.IDS.join() === GAMES.map(g => g.id).join();
+    // the code never reads every doc (LB.all) nor asks who the owner is, comments aside; the season boards are there
+    const files = ['../views/games.js', '../views/dashboard.js', '../views/dash-model.js', '../views/dash-hub.js', './home-record.js'];
+    const srcs = await Promise.all(files.map(f => fetch(new URL(f, import.meta.url)).then(r => r.text()).catch(() => '')));
+    const code = t => t.split('\n').map(l => l.replace(/\/\/.*$/, '').replace(/\/\*.*?\*\//g, ''));
+    const all = srcs.some(t => !t || code(t).some(l => /LB\.all\b/.test(l))), owner = srcs.some(t => code(t).some(l => /isOwner\(/.test(l)));
     const [dr, kk, rm] = await Promise.all(['./drill.js', './kick.js', './return.js'].map(f => import(f)));
-    const season = /daily\.boardRows\('season'\)/.test(src) && /boardRows\('all'\)/.test(src) && [dr, kk, rm].every(m => typeof m.seasonRows === 'function');
-    const pass = order === want && ring && art && own && loads.every(Boolean) && swipe
-      && pages === '/puzzles/daily,/puzzles/17-0,/puzzles/drill,/puzzles/kick,/puzzles/return' + (data.isOwner() ? ',/puzzles/keep' : '') && rows && !all && season;
-    return {pass, detail: `cases ${order}${ring ? ', round in a circle' : ' (not in a circle)'}; covers and bands ${art}; covers ${loads.filter(Boolean).length}/${visibleGames.length} load${own ? '' : ' (not each its own)'}; swiped ${swipe}; pages ${pages}; rows: tie "${tie}", 5th "${low}", 2nd "${mid}", top five "${five}"; season boards ${season}; ${all ? 'reads LB.all' : 'no LB.all reads'}`};
+    const season = /daily\.boardRows\('season'\)/.test(srcs[0]) && /boardRows\('all'\)/.test(srcs[0]) && [dr, kk, rm].every(m => typeof m.seasonRows === 'function');
+    const pass = hero.length === 1 && want.includes(heroId) && onePlay && rows.length > 0 && swipe && once && art && own && loads.every(Boolean)
+      && pages === wantPages && record && !all && !owner && season;
+    return {pass, detail: `hero ${heroId || 'none'}${onePlay ? ', one Play' : ' (Play buttons wrong)'}; ${rails.length} rows${swipe ? '' : ' (not their own scroll)'}; tiles ${ids.join()}${once ? '' : ' (not each game once)'}; tile art ${art}${own ? '' : ' (not each its own)'}, ${loads.filter(Boolean).length}/${loads.length} load; pages ${pages}; record ids ${record}; season boards ${season}; ${all ? 'reads LB.all' : 'no LB.all reads'}; ${owner ? 'asks isOwner' : 'no owner rule'}`};
   });
 
   check('The Lay live tracking reads the league\'s kinds of legs and scores them against a game (never another K. Williams\'s)', () => {

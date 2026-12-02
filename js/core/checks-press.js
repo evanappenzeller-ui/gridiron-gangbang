@@ -295,8 +295,8 @@ export async function pressChecks(check) {
   });
 
   // 8b. The Media Room (League › Media until Nov 24 2026): data/media.json's Happy Meals, every entry a manager's (or
-  // two) Drive file, keys unique; the Media Room's case on the shelf and its route, League's old Media link sent there.
-  check('Media Room: data/media.json lists every Happy Meal as a valid Drive file of known managers, keys unique, and the draft order their times set; its case opens #/puzzles/media and League has no Media segment', async () => {
+  // two) Drive file, keys unique; the Media Room's tile on Home (its catalogue entry) and its route, League's old Media link sent there.
+  check('Media Room: data/media.json lists every Happy Meal as a valid Drive file of known managers, keys unique, and the draft order their times set; its tile on Home opens #/puzzles/media and League has no Media segment', async () => {
     const [res, mod, lg, gm, mv] = await Promise.all([
       fetch(new URL('../../data/media.json', import.meta.url).href, {cache: 'no-cache'}),
       import('./media.js'),
@@ -315,7 +315,7 @@ export async function pressChecks(check) {
     const files = raw.every(m => typeof m.file === 'string' && kept.some(k => k.key === m.key && k.file === m.file))
       && mod.mealsOf({happyMeals: [{key: 'z', who: ['ben'], drive: '1RxzyQ7M2mTpNHELvjReHhDBUvIIsZzIp', file: '../x.mp4'}]})[0].file === null;
     const seg = lg.segPath('media') === '/league/standings' && gm.gamePath('media') === '/puzzles/media'
-      && gm.GAMES.some(g => g.id === 'media' && g.art && g.book && g.disc) && gm.gamesFor(null).some(g => g.id === 'media');
+      && gm.GAMES.some(g => g.id === 'media' && g.kind === 'watch' && g.tile && g.bg && g.art && g.book && g.disc) && gm.gamesFor(null).some(g => g.id === 'media');
     // every Happy Meal in the Media Room, in draft order (the shared video by its first pick)
     const cat = mv.__dev.catalogue({list: [], meals: kept, draft: mod.draftOf(j)});
     const room = cat.meals.length === kept.length && cat.meals.every((x, i) => !i || x.pick >= cat.meals[i - 1].pick) && cat.meals[0].pick === 1;

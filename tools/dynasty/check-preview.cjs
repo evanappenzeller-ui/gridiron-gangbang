@@ -1,4 +1,5 @@
-// Rivals permissions (everyone's since Nov 10 2026), rendered cases and direct routes; no browser or live writes.
+// Rivals permissions (everyone's since Nov 10 2026), its tile on Home's dashboard and direct routes; no browser or live writes.
+// Run: node --experimental-vm-modules tools/dynasty/check-preview.cjs
 const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
 const assert = require('node:assert/strict');
 const root = path.resolve(__dirname, '../..');
@@ -21,10 +22,8 @@ const read = file => fs.readFileSync(path.join(root, file), 'utf8');
   }, {context:ctx, identifier:id});
   const stubs = {
     'data.js':stub(data,'data'), 'ui.js':stub(ui,'ui'), 'daily.js':stub(daily,'daily'),
-    'board.js':stub(named('ringHTML stepParts maxPts gradeGold msToMidnight countdownHTML itemCount shortSub'),'board'),
-    'game-case.js':stub({...named('turnable shelfTurner'), shellHTML:noop},'case'),
-    'realm-pay.js':stub({RANKED:[],aleFor:noop},'pay'),
-    'realm-active.js':stub({profileKey:() => member ? 'm_' + member : user ? 'u_' + user.id : ''},'profile')
+    'board.js':stub(named('ringHTML stepParts maxPts gradeGold itemCount shortSub'),'board'),
+    'realm-pay.js':stub({aleFor:noop},'pay')
   };
   const featureSource = read('js/core/features.js'), gameSource = read('js/views/games.js');
   const F = new vm.SourceTextModule(featureSource,{context:ctx,identifier:'features'});
@@ -36,7 +35,13 @@ const read = file => fs.readFileSync(path.join(root, file), 'utf8');
   const routing = appSource.slice(appSource.indexOf('export const APP_VERSION'), appSource.indexOf('// ============================================================================ State'));
   const routes = new vm.SourceTextModule("import {available, dynastyOpen} from './core/features.js';\n" + routing,{context:ctx,identifier:'routes'});
   await routes.link(link); await routes.evaluate();
-  const f=F.namespace, g=games.namespace, r=routes.namespace;
+  // Home's dashboard arranges the games' tiles (views/dash-model.js, pure: it imports nothing)
+  const model = new vm.SourceTextModule(read('js/views/dash-model.js'),{context:ctx,identifier:'dash-model'});
+  await model.link(() => { throw new Error('dash-model.js imports nothing'); }); await model.evaluate();
+  const f=F.namespace, g=games.namespace, r=routes.namespace, M=model.namespace;
+  // (the tiles as Home has them at `now`; opened: Rivals was opened before, so only a just-released game wears NEW)
+  const tilesAt = (now, opened = true) => M.arrange({games:g.gamesFor(), states:{}, sigs:{}, live:null, rec:{pins:[], last:opened ? {dynasty:1} : {}, n:{}, k:{}, tip:0}, facts:{},
+    newDay:false, now:+now, left:5 * 36e5, episodes:[], accent:g.ACCENT}).rows.filter(row => row.id !== 'pins').flatMap(row => row.cells).filter(c => c.kind === 'game');
   const cases = [
     ...data.ids.map(id => ({member:id,user:null,play:true})),
     ...USERS.map(u => ({member:null,user:u,guestName:u.name,play:true})),
@@ -56,18 +61,23 @@ const read = file => fs.readFileSync(path.join(root, file), 'utf8');
     assert.equal(g.gamesFor().some(x => x.id === 'dynasty'),c.visible,label + ' visible case');
     const key=member ? 'm_' + member : user ? 'u_' + user.id : guest?.trim() ? 'g_guest' : '';
     assert.equal(f.dynastyKey(key),c.play,label + ' save/opponent key');
-    assert.equal(g.gamesFor()[0].id,'puzzles',label + ' Daily Puzzles leads the shelf');
+    assert.equal(g.gamesFor()[0].id,'puzzles',label + ' Daily Puzzles is first');
     if (c.visible) assert.equal(g.gamesFor()[1].id,'dynasty',label + ' Rivals follows it');
-    const html=g.listHTML();
-    const cards=[...html.matchAll(/<button[^>]*data-gm="dynasty"[^>]*>/g)].map(m => m[0]);
-    assert.equal(cards.length,c.visible ? 3 : 0,label + ' carousel copies');
+    // its tile on Home: there for everyone who plays, never for anyone else; NEW (and "(new)" spoken) only while it's
+    // just released (to Dec 1 2026) or this profile has never opened it
+    const nov=tilesAt(new Date(2026,10,30)).filter(t => t.id === 'dynasty'), dec=tilesAt(new Date(2026,11,2)).filter(t => t.id === 'dynasty');
+    const never=tilesAt(new Date(2026,11,2),false).filter(t => t.id === 'dynasty');
+    assert.equal(nov.length,c.visible ? 1 : 0,label + ' one Rivals tile');
+    assert.equal(dec.length,c.visible ? 1 : 0,label + ' one Rivals tile in December');
     if (c.visible) {
-      assert.equal(html.includes('COMING SOON'),false,label + ' no Coming Soon sticker');
-      assert.match(html,/<span class="gm-beta gm-new">NEW<\/span>/,label + ' NEW tag on the band');
-      for (const card of cards) {
-        assert.equal(card.includes('aria-disabled="true"'),false,label + ' accessible availability');
-        assert.match(card,/Gridiron Rivals \(new\)/,label + ' accessible label says new');
-      }
+      assert.equal(nov[0].mark,'NEW',label + ' NEW in November');
+      assert.match(nov[0].label,/^Gridiron Rivals \(new\)\./,label + ' its label says new');
+      assert.equal(dec[0].mark,'',label + ' no NEW from December once opened');
+      assert.match(dec[0].label,/^Gridiron Rivals\./,label + ' its label is plain');
+      assert.equal(never[0].mark,'NEW',label + ' NEW until first opened');
+      assert.deepEqual(JSON.parse(JSON.stringify(dec[0].to)),{kind:'hub',id:'dynasty'},label + ' its tile opens its page');
+      assert.equal(dec[0].art,'img/games/tiles/dynasty-v1.webp',label + ' its own tile');
+      assert.equal(JSON.stringify(dec).includes('COMING SOON'),false,label + ' no Coming Soon');
     }
     assert.equal(r.parseRoute('/puzzles/dynasty').view === 'dynasty',c.play,label + ' direct hub URL');
     assert.equal(r.parseRoute('/puzzles/dynasty/battle/b1234abcd').view === 'dynasty-battle',c.play,label + ' direct battle URL');
@@ -79,12 +89,13 @@ const read = file => fs.readFileSync(path.join(root, file), 'utf8');
   assert.equal(g.isFresh(g.GAMES.find(x => x.id === 'dynasty'),new Date(2026,10,30)),true,'NEW through November');
   assert.equal(g.isFresh(g.GAMES.find(x => x.id === 'dynasty'),new Date(2026,11,1)),false,'NEW retires on December 1');
   assert.deepEqual(errors,[],'Rendering has no caught errors');
-  // Review the async handoff and profile invalidation at their call sites.
-  assert.match(gameSource,/if \(!g \|\| !gameOpen\(id\) \|\| st.zoom\) return/);
-  assert.match(gameSource,/type === 'me'[\s\S]*?closeZoom\(true\); refresh\(false\)/);
-  assert.match(gameSource,/if \(!gameOpen\(id\)\) \{ closeZoom\(true\); return; \}/);
-  assert.equal((gameSource.match(/!gameOpen\(id\) \|\| !z.isConnected/g)||[]).length,2,'Async launch rechecks');
+  // Review the async handoff and profile invalidation at their call sites (views/dashboard.js).
+  const dashSource = read('js/views/dashboard.js');
+  assert.match(dashSource,/function go\(id, \{from = '', to = null\} = \{\}\) \{\s*\n\s*if \(st\.dead \|\| !gameOpen\(id\) \|\| ctx\.visible === false\) return false;/,'go() checks the game is open');
+  assert.match(dashSource,/if \(st\.dead \|\| gen !== st\.gen \|\| ctx\.visible === false \|\| !gameOpen\(id\)\) return;/,'an async open rechecks who the phone is');
+  assert.match(dashSource,/if \(st\.dead \|\| gen !== st\.gen \|\| ctx\.visible === false \|\| !gameOpen\(id\) \|\| hubOpen\(\)\) return;/,'a game page opening late rechecks too');
+  assert.match(dashSource,/if \(type !== 'me' \|\| st\.dead\) return;[\s\S]{0,200}?st\.gen\+\+;[\s\S]{0,200}?st\.hub\.close\(\)[\s\S]{0,200}?refresh\('me'\);/,'a profile change closes the page and redraws');
   for (const file of ['js/core/checks-dynasty.js','sw.js']) new vm.SourceTextModule(read(file),{context:ctx});
-  console.log('PASS: ' + cases.length + ' profile cases; every member, app user and named guest plays, Daily Puzzles first, Rivals next with NEW, direct hub/battle routes, save/opponent keys and unchanged privileges.');
-  console.log('PASS: profile-switch cancellation and both asynchronous launch guards; modified JavaScript parses.');
+  console.log('PASS: ' + cases.length + ' profile cases; every member, app user and named guest plays, Daily Puzzles first, Rivals next, its tile on Home (NEW only while new or unopened), direct hub/battle routes, save/opponent keys and unchanged privileges.');
+  console.log('PASS: the dashboard\'s open guards and profile-change handling; modified JavaScript parses.');
 })().catch(e => { console.error(e); process.exitCode=1; });
