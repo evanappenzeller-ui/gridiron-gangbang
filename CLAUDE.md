@@ -8,7 +8,7 @@ Rivals and Keepfall (`dash-model.js` `NOTES`) goes a signal's words in gold (a c
 upgrade, the free pack) and nothing otherwise. Each cell's `note` is that line (`.dh-st`, hidden while empty). Its `st`
 (where it stands: "2 of 4 left", "7 made · 2nd of 5", "Raided by Mason") still makes the tile's spoken label and the
 cold-start cache, and the dashboard keeps it on the cell as `li._st` for the checks. The chips, dots, marks and Daily
-Puzzles' bar on the art, the hero's status and the Media Room's episodes' lines (videos, not game tiles) are unchanged.
+Puzzles' bar on the art, the hero's status and the Media Room's card (a video, not a game tile) are unchanged.
 Verify `node tools/home/check-dash-rules.cjs` (every tile's `note`) and `node tools/home/check-dashboard.cjs` (fresh: no
 words under any game tile; signals: Rivals' challenge and Keepfall's raid under theirs, nothing under the rest).
 The tile's "status line" in the sections below is now that note.
@@ -36,7 +36,7 @@ games. Sort on the Home Screen by daily games and the others." Everyone.
   another phone"; `dash-model.js`): the rows are now **Daily games** (the ones still to play today first, in the old Still
   to play order, then the ones finished today, a PASSED one first, then the catalogue's order; the meta "N left · resets in"
   or "New games in"), **Play anytime** (Rivals and Keepfall only: something waiting first, then opened, the latest first,
-  then never opened), **Favorites** and **Watch**. Still to play today, Keep playing, New and Played today are gone, and the
+  then never opened), **Favorites** and the **Media Room** (its own section since the same day, below). Still to play today, Keep playing, New and Played today are gone, and the
   facts' `blitz` too (its tile's words come from its state like any daily game). A game finishing slides to the end of
   Daily games and glows (`dashboard.js`; said "X finished: moved to the end of Daily games."). Its page (`dash-hub.js`) has
   Your result, Your runs (level, title, best), the Leaderboard, the countdown and About. NEW games never opened are no
@@ -47,6 +47,40 @@ countdown, Space refused, midnight, a run left behind across a reload, leaving m
 rows), `tools/blitz/check-challenges.cjs`, `node tools/home/check-dash-rules.cjs` (Daily games' order and `fin`, Play
 anytime's order, Blitz's words), `node tools/home/check-dashboard.cjs` (every script now reads the new rows),
 `tools/home/check-home-record.cjs` and the other checks listed under Home below.
+
+## Home: the Media Room is its own section, the newest video only (December 2, 2026)
+
+Evan: "Make the media room its own section on the home page and only preview the latest video upload. The rest can be
+removed." Everyone. The last row, Watch, is now a section titled Media Room (`dash-model.js` `ROWS` 'watch'), holding one
+card the page's width (`latestCell`, kind 'latest', key 'latest'; `dashboard.js` `latestHTML`, `.dh-lv` in
+`css/views/dashboard.css`, dark on every skin): the newest video's poster (`latestOf`: the press conference of the latest
+week of the newest season; with none, the first video), LATEST VIDEO (NEW VIDEO and a gold dot while the press-conference
+signal is on that video), its title, "Week 13" (with "12 min left" or "Watched"), its game line and Watch (Resume when part
+watched); the card opens its title page (`/puzzles/media?v=<id>`), and See all at the header's right opens the Media Room.
+Until the videos are in, the same card is the Media Room itself (Open), so a video arriving is a patch, not a reshape.
+Gone: the Media Room's tile, the up-to-five episodes after it (`episodesOf`, `EPISODES_MAX`), the Media Room as the hero (a
+new press conference and NEW no longer lead: `heroOf` skips 'watch' games) and as a Favorite (`core/home-record.js`
+`pinnable`: a stored Media Room pin is let go on read, `PIN_MAX` 8). Verify `node tools/home/check-dash-rules.cjs`,
+`node tools/home/check-home-record.cjs`, `node tools/home/check-dashboard.cjs` and `node tools/media/check-media-room.cjs`.
+This supersedes the dashboard section's Watch row, the Media Room in the hero's rule 4 and 6, and its tile below.
+
+## Keepfall: suggested upgrades (December 2, 2026)
+
+Evan: "Add a suggested upgrade section to the Keepfall game". Everyone. Build opens with **Suggested upgrades** above the
+shop (`views/realm.js` `suggestedHTML`, in `shopHTML`; styles `.rl-sug*` at the end of `css/views/realm.css`): up to four
+rows, each a building with its level now and next, why (gold), what the level gives (`upgradeBenefit`), its cost and time,
+and a state pill: Ready (green edge), Builder busy, Training under way, "650 more Ale", or "Needs more Gold storage". A row
+goes to the building's card and spends nothing; the card's Upgrade is where it's paid, as ever. While the builder is on a
+job the heading says when he's free and nothing is Ready. `core/realm.js` `suggestedUpgrades(s, now, max = 4)` (pure)
+picks them: only buildings that are up, the lowest of each kind, never one that needs a higher Castle, is at its top, is
+under way or is a hut; what can start now first, then by what it's for: the Castle till raids open (level 3), storage
+that's in the way (the Castle's or another's next level costs more than the realm holds: the reason names it) or 90% full,
+mines and breweries, a barracks whose next level opens a soldier, the war camp, the hatchery, the weakest defense, other
+storage, the Castle (second once everything else is as high as this Castle allows, sooner from 70%), walls. The "Next
+step" button over the lot is unchanged. Verify `node tools/realm/check-suggested.cjs` (optional `--shots=<dir>`: the rule
+on staged realms, Evan and Mason; the section above the shop, a row to its card spending nothing, the card's Upgrade, the
+builder busy, 320 px, Enter). `tools/realm/check-ui.cjs` stops at its two Keepfall kit checks that already fail as Evan,
+the same with and without this change.
 
 ## Home: a console dashboard (December 2, 2026)
 

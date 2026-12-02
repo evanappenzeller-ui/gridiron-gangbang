@@ -63,6 +63,7 @@ async function t(area, name, fn) {
   const RA = await import(url('js/core/realm-active.js'));
   const SR = await import(url('js/core/score-release.js'));
   const H = await import(url('js/core/home-record.js'));
+  const PINNABLE = H.IDS.filter(id => id !== 'media'); // (the Media Room is Home's own section, never a Favorite)
   const HSRC = src('js/core/home-record.js');
 
   // Dec 2 2026, noon (local): every call is given its clock
@@ -93,7 +94,7 @@ async function t(area, name, fn) {
     const ids = [...block.matchAll(/^\s*\{\s*id:\s*'([^']+)'/gm)].map(m => m[1]);
     assert.ok(ids.length >= 9, `GAMES read (${ids})`);
     assert.deepEqual(H.IDS, ids);
-    assert.equal(H.PIN_MAX, H.IDS.length, 'Favorites can hold every game');
+    assert.equal(H.PIN_MAX, H.IDS.length - 1, 'Favorites can hold every game but the Media Room (its own section)');
     const imports = [...HSRC.matchAll(/^import .* from '([^']+)';/gm)].map(m => m[1]).sort();
     assert.deepEqual(imports, ['./data.js', './realm-active.js', './ui.js']);
     assert.equal(/\bimport\(/.test(HSRC), false, 'no lazy imports either');
@@ -125,7 +126,7 @@ async function t(area, name, fn) {
     assert.deepEqual(plain(H.clean({last: inherited, n: inherited}, NOW)), EMPTY, 'own keys only');
     assert.deepEqual(Object.keys(H.clean({n: {media: 1, puzzles: 2, kick: 3}}, NOW).n), ['puzzles', 'kick', 'media'], 'in IDS order whatever was stored');
   });
-  await t('shape', 'clean: pins unique and 9 at most; n whole and capped; a future last, yesterday\'s pl and k, bad places and long strings go', () => {
+  await t('shape', 'clean: pins unique, 8 at most, never the Media Room; n whole and capped; a future last, yesterday\'s pl and k, bad places and long strings go', () => {
     const c = H.clean({pins: [...H.IDS, ...H.IDS, 'kick'], tip: 1,
       last: {kick: NOW + DAY, drill: NOW + DAY + 1, keep: 1, blitz: 0, media: -4, return: '5', puzzles: NaN, dynasty: Infinity},
       n: {kick: 1e9, drill: 0, keep: 2.9, blitz: -3, media: '4', return: 99999, puzzles: 100000},
@@ -134,7 +135,7 @@ async function t(area, name, fn) {
       pk: '2026-w12', pkAt: NOW - 5,
       k: {kick: {d: YESTERDAY, kind: 'done', st: 'old'}, drill: {d: TODAY, kind: 'done', st: 's'.repeat(90), chip: 'c'.repeat(61), gold: 1},
         keep: {d: TODAY, kind: ''}, blitz: {d: TODAY, kind: 5}, media: {d: TODAY, kind: 'started', st: 9, gold: 'yes'}, return: {d: TODAY}}}, NOW);
-    assert.deepEqual(c.pins, H.IDS); assert.equal(c.pins.length, 9); assert.equal(c.tip, 1);
+    assert.deepEqual(c.pins, PINNABLE); assert.equal(c.pins.length, 8); assert.equal(c.tip, 1);
     assert.deepEqual(plain(c.last), {kick: NOW + DAY, keep: 1}, 'up to a day ahead, no further; 1 is the seed\'s "when isn\'t known"');
     assert.deepEqual(plain(c.n), {return: 99999, puzzles: 99999, kick: 99999, keep: 2});
     assert.deepEqual(Object.keys(c.pl), ['puzzles', 'return']);
@@ -144,7 +145,7 @@ async function t(area, name, fn) {
     assert.equal(c.pk, '2026-w12'); assert.equal(c.pkAt, NOW - 5);
     // tomorrow, the same record: today's pl and k have become yesterday's
     const next = H.clean(c, NOW + DAY);
-    assert.deepEqual(plain(next.pl), {}); assert.deepEqual(plain(next.k), {}); assert.deepEqual(next.pins, H.IDS); assert.equal(next.pk, '2026-w12');
+    assert.deepEqual(plain(next.pl), {}); assert.deepEqual(plain(next.k), {}); assert.deepEqual(next.pins, PINNABLE); assert.equal(next.pk, '2026-w12');
   });
   await t('shape', 'clean: the press conference key at most 40 characters, its time never negative nor from the future; tip 0 or 1; garbage is an empty record; nothing is shared with what went in', () => {
     assert.deepEqual([H.clean({pk: 'x'.repeat(41), pkAt: 5}, NOW).pk, H.clean({pk: 'x'.repeat(41), pkAt: 5}, NOW).pkAt], ['', 0]);
@@ -298,7 +299,7 @@ async function t(area, name, fn) {
   });
 
   // =================================================================== 5. Favorites
-  await t('pins', 'pin, unpin, move and setPins: the order kept, 9 at most, unknown ids refused, each written and told once', () => {
+  await t('pins', 'pin, unpin, move and setPins: the order kept, 8 at most (never the Media Room), unknown ids refused, each written and told once', () => {
     who('evan'); H.read(NOW); LS.sets = 0;
     const h = heard();
     assert.equal(H.pin('kick', NOW), true); assert.equal(H.pin('keep', NOW), true); assert.equal(H.pin('blitz', NOW), true);
@@ -316,14 +317,15 @@ async function t(area, name, fn) {
     assert.equal(H.setPins(['keep', 'nope', 'keep', 'constructor', 'kick', 'blitz'], NOW), true); assert.deepEqual(H.read(NOW).pins, ['keep', 'kick', 'blitz']);
     assert.equal(H.setPins(['keep', 'kick', 'blitz'], NOW), true); assert.equal(LS.sets, 7, 'the same pins again are not written');
     assert.equal(H.setPins('kick', NOW), false); assert.equal(H.setPins(null, NOW), false); assert.deepEqual(H.read(NOW).pins, ['keep', 'kick', 'blitz']);
-    assert.equal(H.setPins([...H.IDS].reverse(), NOW), true); assert.equal(H.read(NOW).pins.length, 9);
+    assert.equal(H.setPins([...H.IDS].reverse(), NOW), true); assert.equal(H.read(NOW).pins.length, 8);
+    assert.ok(!H.read(NOW).pins.includes('media'), 'never the Media Room');
     assert.equal(H.setPins([], NOW), true, 'Undo back to none'); assert.deepEqual(stored(K.evan).pins, []);
-    for (const id of H.IDS) assert.equal(H.pin(id, NOW), true);
-    assert.deepEqual(H.read(NOW).pins, H.IDS);
+    for (const id of H.IDS) assert.equal(H.pin(id, NOW), id !== 'media', id);
+    assert.deepEqual(H.read(NOW).pins, PINNABLE);
     assert.equal(h.got.every(w => w === 'pins'), true); h.off();
     // Favorites are a profile's: Mason has none
     become('mason'); assert.deepEqual(H.read(NOW).pins, []); assert.equal(H.pin('drill', NOW), true);
-    become('evan'); assert.deepEqual(H.read(NOW).pins, H.IDS); assert.deepEqual(stored(K.mason).pins, ['drill']);
+    become('evan'); assert.deepEqual(H.read(NOW).pins, PINNABLE); assert.deepEqual(stored(K.mason).pins, ['drill']);
   });
   await t('pins', 'a phone that refuses the write: pin, unpin, move and setPins return false, nothing changes (memory, storage, nobody told), and they work again once it takes writes', () => {
     who('evan'); H.setPins(['kick', 'keep'], NOW);

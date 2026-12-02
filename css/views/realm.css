@@ -802,3 +802,18 @@ html.is-realm-playing #tabbar { visibility: hidden; pointer-events: none; }
 .rl-layout-key span { display: inline-flex; align-items: center; gap: 5px; }
 .rl-layout-key span::before { content: ''; width: 10px; height: 10px; border-radius: 3px; }
 .rl-layout-key .is-wall::before { border: 1px solid rgba(247,238,221,.4); }
+
+/* Suggested upgrades (Dec 2 2026): the top of the Build sheet. A row is a building's row with why, what it gives, its
+   cost and whether it can start now. */
+.sh-rl .rl-sug { margin-bottom: 4px; }
+.sh-rl .rl-sug-row { align-items: flex-start; padding: 10px 12px; }
+.sh-rl .rl-sug-row b { font: 700 15px/1.15 var(--rl-face); letter-spacing: .02em; overflow-wrap: anywhere; }
+.sh-rl .rl-sug-lv { font: 600 12px/1 var(--font-text); font-style: normal; letter-spacing: 0; color: rgba(247,238,221,.7); white-space: nowrap; }
+.sh-rl .rl-sug-row small { font: 500 12px/1.3 var(--font-text); opacity: 1; color: rgba(247,238,221,.62); }
+.sh-rl .rl-sug-row .rl-sug-why { color: var(--rl-gilt); }
+.sh-rl .rl-sug-end { display: grid; justify-items: end; gap: 4px; flex: none; max-width: 42%; text-align: right; font: 800 14px/1 var(--font-text); }
+.sh-rl .rl-sug-st { padding: 3px 7px; border-radius: 999px; background: #ffffff14; font: 700 11px/1.2 var(--font-text); font-style: normal; color: rgba(247,238,221,.86); }
+.sh-rl .rl-sug-row.is-ready { border-color: rgba(120,200,120,.55); }
+.sh-rl .rl-sug-row.is-ready .rl-sug-st { background: #2E7D4F; color: #fff; }
+.sh-rl .rl-sug-row.is-room .rl-sug-st { background: rgba(217,120,60,.28); color: #FFD9BF; }
+.sh-rl .rl-sug-none { margin: 0 0 4px; }

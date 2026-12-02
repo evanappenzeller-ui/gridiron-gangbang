@@ -139,7 +139,8 @@ const {serve, phone, boot, settle, dash, SHOTS} = require('./common.cjs');
       console.log('     tab order:', seen.join(' → '));
       const i = seen.indexOf('PLAY');
       assert.ok(i >= 1, 'the title’s buttons come first');
-      assert.deepEqual(seen.slice(i, i + 8), ['PLAY', 'MORE', '17-0', 'dynasty', 'fav:kick', 'media', 'DOCK:pickem', 'DOCK:lay']);
+      // (the Media Room's section: its See all, then its one card)
+      assert.deepEqual(seen.slice(i, i + 9), ['PLAY', 'MORE', '17-0', 'dynasty', 'fav:kick', 'dh-all', 'latest', 'DOCK:pickem', 'DOCK:lay']);
     });
     await ok('arrows, Home and End along a row; up and down between rows', async () => {
       await q.focus('.dh-cell[data-key="17-0"] .dh-tile');
@@ -182,7 +183,7 @@ const {serve, phone, boot, settle, dash, SHOTS} = require('./common.cjs');
       assert.equal(await focus(), '17-0');
     });
     await ok('the arrows a mouse gets: a page at a time, off at the ends', async () => {
-      const row = '.dh-row[data-row="watch"]';
+      const row = '.dh-row[data-row="daily"]';
       const st = () => q.evaluate(row => { const r = document.querySelector(row); return {over: r.classList.contains('has-over'), dis: [...r.querySelectorAll('.dh-arr')].map(b => b.disabled).join(), left: r.querySelector('.dh-rail').scrollLeft, shown: getComputedStyle(r.querySelector('.dh-arrs')).display}; }, row);
       let o = await st();
       assert.deepEqual([o.over, o.dis, o.shown], [true, 'true,false', 'flex']);
@@ -196,6 +197,8 @@ const {serve, phone, boot, settle, dash, SHOTS} = require('./common.cjs');
       assert.deepEqual([o.left, o.dis], [0, 'true,false']);
       // a row that fits has none
       assert.equal(await q.evaluate(() => getComputedStyle(document.querySelector('.dh-row[data-row="pins"] .dh-arrs')).display), 'none');
+      // and the Media Room's section, one card, has See all in their place
+      assert.deepEqual(await q.evaluate(() => [!!document.querySelector('.dh-row[data-row="watch"] .dh-arrs'), !!document.querySelector('.dh-row[data-row="watch"] [data-dh-all]')]), [false, true]);
       await q.screenshot({path: path.join(SHOTS, 'pins-7-desktop.png')});
     });
     console.log('errors:', JSON.stringify(K.errors));

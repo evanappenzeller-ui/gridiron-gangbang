@@ -61,28 +61,30 @@ const {serve, phone, boot, settle, dash, SHOTS} = require('./common.cjs');
         await p.reload(); await p.waitForFunction(() => window.__ggBooted);
         await p.waitForSelector('.dh-hero');
         const first = await p.evaluate(() => window.__first);
-        assert.deepEqual(first, {shape: shape0.replace(/,ep:.*$/, ''), kick: '2 made'}, 'the first paint (the episodes come in after it)');
+        assert.deepEqual(first, {shape: shape0, kick: '2 made'}, 'the first paint (the Media Room\'s card is the same card before its video is in)');
         await settle(p);
         assert.equal((await dash(p)).shape, shape0);
         assert.deepEqual(errors, []);
       });
-      await ok('an episode opens its title page in the Media Room; the Media Room’s tile goes straight in; Back comes home', async () => {
+      await ok('the Media Room’s card opens its newest video’s title page; See all goes straight in; Back comes home', async () => {
         await p.waitForTimeout(1500);
         await p.evaluate(() => document.querySelector('.dh-row[data-row="watch"]').scrollIntoView({block: 'center'})); await p.waitForTimeout(300);
-        await p.click(tile('ep:press:2026-w8'));
-        await p.waitForFunction(() => /^#\/puzzles\/media\?v=/.test(location.hash), null, {timeout: 5000});
+        assert.match(await p.getAttribute(tile('latest'), 'data-dh-ep'), /^press:/, 'the newest press conference');
+        await p.click(tile('latest'));
+        await p.waitForFunction(() => /^#\/puzzles\/media\?v=press/.test(location.hash), null, {timeout: 5000});
         await p.waitForTimeout(1500);
         assert.equal(await p.evaluate(() => document.querySelectorAll('.mr-sheet, .sheet').length > 0), true, 'the title page');
         await p.keyboard.press('Escape'); await p.waitForTimeout(600);
         await p.evaluate(() => history.back()); await p.waitForTimeout(1000);
         assert.equal(await p.evaluate(() => location.hash), '#/puzzles');
-        await p.click(tile('media'));
+        await p.click('.dh-row[data-row="watch"] [data-dh-all]');
         await p.waitForFunction(() => location.hash === '#/puzzles/media', null, {timeout: 5000});
         await p.waitForTimeout(900);
         assert.equal(await p.evaluate(() => document.querySelectorAll('.sheet').length), 0);
         await p.evaluate(() => history.back()); await p.waitForTimeout(1000);
         const d = await dash(p);
-        assert.equal(d.rows.find(x => x.id === 'watch').cells[0].st, 'Videos'); assert.doesNotMatch(d.rows.find(x => x.id === 'watch').cells[0].label, /\(new\)\. New/);
+        const w = d.rows.find(x => x.id === 'watch');
+        assert.deepEqual(w.cells.map(x => x.key), ['latest']); assert.match(w.cells[0].label, /^Latest video: /);
         assert.deepEqual(errors, []);
       });
       await ok('the hero’s cover opens the page too; the tip’s cross puts the tip away for good', async () => {
@@ -100,7 +102,7 @@ const {serve, phone, boot, settle, dash, SHOTS} = require('./common.cjs');
       await c.close();
     }
     {
-      const {c, p, errors} = await phone(b, 'mason', {w: 320, h: 568, init: () => { localStorage.setItem('gg-home:m_mason:v1', JSON.stringify({v: 1, pins: ['kick', 'drill', 'blitz', 'keep', 'media', '17-0']})); }});
+      const {c, p, errors} = await phone(b, 'mason', {w: 320, h: 568, init: () => { localStorage.setItem('gg-home:m_mason:v1', JSON.stringify({v: 1, pins: ['kick', 'drill', 'blitz', 'keep', 'return', '17-0']})); }});
       const cdp = await c.newCDPSession(p);
       const touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', {type, touchPoints: pts.map(q => ({x: q.x, y: q.y, id: 1}))});
       await boot(p, url); await settle(p);
@@ -117,7 +119,7 @@ const {serve, phone, boot, settle, dash, SHOTS} = require('./common.cjs');
         await touch('touchEnd', []); await p.waitForTimeout(800);
         const pins = await p.evaluate(() => JSON.parse(localStorage.getItem('gg-home:m_mason:v1')).pins.join());
         console.log('     pins:', pins);
-        assert.match(pins, /^drill,blitz,keep,(media,)?(17-0,)?kick/);
+        assert.match(pins, /^drill,blitz,keep,(return,)?(17-0,)?kick/);
         assert.equal(await p.evaluate(() => [...document.querySelectorAll('.dh-row[data-row="pins"] .dh-cell')].map(c => c.dataset.key.slice(4)).join()), pins);
         assert.deepEqual(errors, []);
       });

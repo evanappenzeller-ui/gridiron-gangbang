@@ -913,6 +913,53 @@ export function upgrade(s, id, now = Date.now()) {
   else b.l = chk.to;
   return true;
 }
+/** Suggested upgrades (the owner, Dec 2 2026: "Add a suggested upgrade section"): what's worth raising next among the
+ *  buildings that are up, the lowest of each kind, best first; at most `max`. Pure: reads s, changes nothing. Each is
+ *  {id, t, to, cost, pay, time, ok, state, short, why, reason}: state 'ready' (it can start now), 'busy' (the builder's on
+ *  a job), 'training' (a barracks with soldiers queued), 'save' (short more of its currency) or 'room' (it costs more
+ *  than the realm can hold: storage first, which is then suggested too). Never one that needs a higher Castle, is at
+ *  its top or is under way. What can start now comes first; within a state by what it's for: the Castle till raids open,
+ *  storage that's in the way or nearly full, what makes Gold and Ale, the barracks when a new soldier opens, the war
+ *  camp, the hatchery, defenses, storage, the Castle (sooner the more of the rest is at its top for this Castle), walls. */
+export function suggestedUpgrades(s, now = Date.now(), max = 4) {
+  if (!s || !Array.isArray(s.b)) return [];
+  const th = keepOf(s), cap = capOf(s), free = builders(s, now).free > 0, out = [];
+  const open = b => b.l >= 1 && !(b.u > now) && b.t !== 'hut' && b.l < Math.min(maxLevel(b.t), topLevel(b.t, th));
+  const lowest = k => s.b.filter(b => b.t === k && open(b)).sort((a, b) => a.l - b.l || a.i - b.i)[0] || null;
+  const add = (b, rank, reason) => {
+    if (!b || out.some(x => x.id === b.i)) return;
+    const K = KINDS[b.t], chk = canUpgrade(s, b.i, now), short = testing(s) ? 0 : Math.max(0, chk.cost - s.r[K.pay]);
+    const state = chk.ok ? 'ready' : chk.cost > cap[K.pay] && short > 0 ? 'room' : short > 0 ? 'save'
+      : b.t === 'barracks' && s.q.length ? 'training' : !free && chk.time > 0 ? 'busy' : 'save';
+    out.push({id: b.i, t: b.t, to: chk.to, cost: chk.cost, pay: K.pay, time: chk.time, ok: chk.ok, state, short, why: chk.why || '', reason, rank});
+  };
+  const keep = s.b.find(b => b.t === 'keep'), keepOpen = keep && open(keep) ? keep : null;
+  const storeOf = c => (c === 'gold' ? 'treasury' : 'granary');
+  // (how much of the rest is as high as this Castle lets it go: walls and huts aside)
+  const rest = s.b.filter(b => b.l >= 1 && !['keep', 'hut', 'wall'].includes(b.t));
+  const topped = rest.length ? rest.filter(b => b.l >= Math.min(maxLevel(b.t), topLevel(b.t, th))).length / rest.length : 1;
+  if (keepOpen && th < ATTACK_AT) add(keepOpen, 0, `Raids open at Castle level ${ATTACK_AT}`);
+  // storage in the way: the Castle's next level (then anything else wanted) costs more than the realm can hold
+  const wanted = [keepOpen, ...ORDER.filter(k => !['keep', 'hut', 'wall'].includes(k)).map(lowest)].filter(Boolean);
+  CUR.forEach(c => {
+    const blocked = wanted.find(b => KINDS[b.t].pay === c && KINDS[b.t].role !== 'store' && KINDS[b.t].cost[b.l] > cap[c]);
+    if (blocked) add(lowest(storeOf(c)), 1, `${KINDS[blocked.t].name} level ${blocked.l + 1} costs more ${CUR_NAME[c]} than you can hold`);
+  });
+  CUR.forEach(c => { if (s.r[c] >= cap[c] * .9) add(lowest(storeOf(c)), 2, `Your ${CUR_NAME[c]} is nearly full`); });
+  ['mine', 'farm'].forEach(k => add(lowest(k), 3, `More ${CUR_NAME[KINDS[k].makes]} every hour`));
+  const bk = lowest('barracks'), opens = bk ? TROOP_ORDER.filter(t => TROOPS[t].at === bk.l + 1).map(t => TROOPS[t].name) : [];
+  if (bk && opens.length && bk.l === barracksLevel(s)) add(bk, 4, 'A new kind of soldier');
+  add(lowest('camp'), 5, 'A bigger army to march');
+  add(lowest('hatchery'), 6, 'A stronger dragon');
+  ['cannon', 'ballista', 'tower', 'trebuchet', 'cauldron'].map(lowest).filter(Boolean).sort((a, b) => a.l - b.l)
+    .forEach((b, i) => add(b, 6.5 + i * .01, 'Your weakest defense'));
+  if (bk) add(bk, 7, 'Trains your army alongside the others');
+  CUR.forEach(c => add(lowest(storeOf(c)), 7.5, 'Room for bigger upgrades'));
+  if (keepOpen) add(keepOpen, topped >= 1 ? 1.5 : topped >= .7 ? 3.5 : 8, topped >= 1 ? `Everything else is as high as Castle level ${th} allows` : 'More of everything, and higher levels');
+  add(lowest('wall'), 9, 'Stronger walls');
+  const ST = {ready: 0, busy: 1, training: 1, save: 2, room: 3};
+  return out.sort((a, b) => ST[a.state] - ST[b.state] || a.rank - b.rank).slice(0, Math.max(0, max)).map(({rank, ...x}) => x);
+}
 export function move(s, id, x, y) {
   const b = s.b.find(q => q.i === id);
   if (!b || !fits(s, KINDS[b.t].size, x, y, id)) return false;

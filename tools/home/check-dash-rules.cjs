@@ -2,11 +2,11 @@
 // pure module that picks the hero, fills the rows and words every tile, run on hand-made states against the real
 // catalogue (GAMES read out of js/views/games.js, as tools/home/tiles.py reads it). Covers the catalogue's new fields,
 // the model's own copies of the app's words (the countdown, ordinals, lists, grades, "just released"), the 17 arrange
-// scenarios of the build spec, every tile's status by game and state, a game as the hero and its Play, the Watch
-// row's episodes, the plan's shape and signatures, the partition (every game but the hero's in exactly one status row)
-// over random inputs, and that the model is pure and never asks who the phone is. Since Dec 2 2026 Blitz Breakout is a
-// daily game (one run a day) and the rows are Daily games, Play anytime, Favorites and Watch (Evan: "Sort on the Home
-// Screen by daily games and the others").
+// scenarios of the build spec, every tile's status by game and state, a game as the hero and its Play, the Media
+// Room's section (its newest video alone), the plan's shape and signatures, the partition (every game but the hero's in
+// exactly one status row) over random inputs, and that the model is pure and never asks who the phone is. Since Dec 2
+// 2026 Blitz Breakout is a daily game (one run a day) and the rows are Daily games, Play anytime, Favorites and the Media
+// Room (Evan: "Sort on the Home Screen by daily games and the others").
 // Usage: node tools/home/check-dash-rules.cjs [--verbose] [--runs=3000]
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -102,17 +102,28 @@ async function t(area, name, fn) {
   const cell = (p, id, key) => (row(p, id) ? row(p, id).cells.find(x => x.key === key) : null) || null;
   const texts = h => h.status.map(l => l.text);
   const STATUS_ROWS = ['daily', 'anytime', 'watch'];
-  /** Every game but the hero's is in exactly one status row, and in the right one for its kind. */
+  /** Every game but the hero's is in exactly one status row, and in the right one for its kind; the Media Room in none
+   *  (its own section's one card). */
   function partition(p, games) {
     const where = new Map();
     p.rows.filter(r => STATUS_ROWS.includes(r.id)).forEach(r => r.cells.filter(x => x.kind === 'game').forEach(x => { where.set(x.id, [...(where.get(x.id) || []), r.id]); }));
     games.forEach(g => {
       const rows = where.get(g.id) || [];
+      if (g.kind === 'watch') {
+        // the Media Room: never the hero, never a tile; its section is its one card
+        assert.notEqual(p.hero.id, g.id, 'the Media Room never leads');
+        assert.deepEqual(rows, [], 'the Media Room is no tile');
+        const w = p.rows.find(r => r.id === 'watch');
+        assert.ok(w && w.cells.length === 1 && w.cells[0].kind === 'latest', 'its section is its one card');
+        return;
+      }
       if (g.id === p.hero.id) return assert.deepEqual(rows, [], `the hero's game (${g.id}) is in no status row`);
       assert.equal(rows.length, 1, `${g.id} is in exactly one status row: ${rows.join() || 'none'}`);
-      const want = g.kind === 'daily' ? ['daily'] : g.kind === 'watch' ? ['watch'] : ['anytime'];
+      const want = g.kind === 'daily' ? ['daily'] : ['anytime'];
       assert(want.includes(rows[0]), `${g.id} (${g.kind}) is in ${rows[0]}`);
     });
+    if (!games.some(g => g.kind === 'watch')) assert.equal(p.rows.find(r => r.id === 'watch'), undefined, 'no Media Room: no section');
+    assert.ok(!p.rows.some(r => r.cells.some(x => x.kind === 'game' && x.id === 'media')), 'the Media Room is never a Favorite');
     assert.deepEqual([...where.keys()].filter(id => !games.some(g => g.id === id)), [], 'no game that this phone has not got');
   }
   const frozen = v => { if (v && typeof v === 'object' && !Object.isFrozen(v)) { Object.freeze(v); Object.values(v).forEach(frozen); } return v; };
@@ -157,9 +168,8 @@ async function t(area, name, fn) {
     assert.doesNotMatch(code, /Date\.now\(|new Date\(\)|Math\.random\(/, 'no clock or dice of its own');
     assert.doesNotMatch(code, /\bdata\.(me|user|guest|OWNER)\b|profileKey/, 'no profile');
     assert.equal(M.HERO_PUZZLES_ALL_DAY, false, 'Daily Puzzles leads only until it is finished');
-    assert.equal(M.EPISODES_MAX, 5);
     assert.deepEqual(M.ROWS.map(r => r.id), ['daily', 'anytime', 'pins', 'watch'], 'the rows, in order');
-    assert.deepEqual(M.ROWS.map(r => r.title), ['Daily games', 'Play anytime', 'Favorites', 'Watch']);
+    assert.deepEqual(M.ROWS.map(r => r.title), ['Daily games', 'Play anytime', 'Favorites', 'Media Room']);
     assert.deepEqual(Object.entries(M.SIG).map(([k, v]) => `${k} ${v.w} ${v.chip} ${v.tone}`),
       ['live 100 CHALLENGE live', 'raid 80 RAIDED wait', 'passed 60 PASSED wait', 'presser 50 NEW VIDEO wait', 'upgrade 40 BUILT neutral', 'pack 30 FREE PACK neutral'], 'the signals');
   });
@@ -217,9 +227,9 @@ async function t(area, name, fn) {
       assert.deepEqual(keys(p, 'daily'), ['17-0', 'drill', 'kick', 'return', 'blitz']);
       assert.equal(row(p, 'daily').meta.text, '5 left · resets in 5h 12m');
       assert.deepEqual(keys(p, 'anytime'), ['dynasty', 'keep']);
-      assert.deepEqual(keys(p, 'watch'), ['media']);
+      assert.deepEqual(keys(p, 'watch'), ['latest']);
       assert.deepEqual(p.rows.map(r => r.id), ['daily', 'anytime', 'pins', 'watch'], 'the rows, in their order');
-      assert.deepEqual(p.rows.map(r => r.title), ['Daily games', 'Play anytime', 'Favorites', 'Watch']);
+      assert.deepEqual(p.rows.map(r => r.title), ['Daily games', 'Play anytime', 'Favorites', 'Media Room']);
       partition(p, gamesFor());
     }],
     [2, 'Daily Puzzles loading, or failed: it leads all the same', () => {
@@ -315,7 +325,7 @@ async function t(area, name, fn) {
       assert.equal(q.hero.id, 'drill', 'and a game still to play leads before it would');
       assert.deepEqual(keys(q, 'daily'), ['kick', 'puzzles', '17-0', 'return', 'blitz'], 'ahead of Daily Puzzles too');
     }],
-    [10, 'Blitz passed: it doesn\'t lead (one run a day since Dec 2 2026: it can\'t be run again); a raid leads, and a new press conference', () => {
+    [10, 'Blitz passed: it doesn\'t lead (one run a day since Dec 2 2026: it can\'t be run again); a raid leads; a new press conference doesn\'t', () => {
       const passed = M.signal('passed', {by: 'Ryan S'}), raid = M.signal('raid', {n: 1, by: 'Mason'}), presser = M.signal('presser', {item: PRESS});
       const p = plan({kinds: {...ALL_DONE, drill: 'new'}, rec: {last: OLD}, sigs: {blitz: passed}});
       assert.equal(p.hero.id, 'drill'); assert.equal(p.hero.tier, 5);
@@ -325,21 +335,15 @@ async function t(area, name, fn) {
       assert.deepEqual([...texts(p.pages.blitz), p.pages.blitz.play.label], ['Ryan S passed you · now 3rd of 6 today', 'Next run in 5h 12m', 'See your run']);
       assert.equal(plan({kinds: ALL_DONE, rec: {last: OLD}, sigs: {blitz: passed}}).hero.tier, 8, 'with nothing else, done for today');
       assert.equal(plan({kinds: ALL_DONE, rec: {last: OLD}, sigs: {blitz: passed, media: presser, keep: raid}}).hero.id, 'keep', 'a raid first');
+      // a new press conference never leads (Dec 2 2026: the Media Room is its own section): its card says NEW VIDEO
       const m = plan({kinds: ALL_DONE, rec: {last: OLD}, sigs: {media: presser}, episodes: [PRESS]});
-      assert.equal(m.hero.id, 'media'); assert.equal(m.hero.tier, 4);
-      assert.equal(m.hero.eyebrow, 'NEW PRESS CONFERENCE');
-      assert.equal(m.hero.name, 'Jayton Faces the Media');
-      assert.deepEqual(texts(m.hero), ['Lost 98.40–121.70 to Evan']);
-      assert.deepEqual(m.hero.play, {label: 'Watch', aria: 'Watch Jayton Faces the Media', disabled: false, to: {kind: 'path', path: '/puzzles/media?v=press:2026-w12', id: 'media'}});
-      assert.deepEqual([m.hero.art, m.hero.artPos, m.hero.bg, m.hero.more], [PRESS.poster, '50% 30%', GAMES.find(g => g.id === 'media').bg, null]);
-      assert.equal(row(m, 'watch'), null, 'the Media Room leads and its video isn\'t shown twice');
+      assert.notEqual(m.hero.id, 'media'); assert.equal(m.hero.tier, 8);
+      const card = cell(m, 'watch', 'latest');
+      assert.deepEqual([card.id, card.eyebrow, card.dot, card.name], ['press:2026-w12', 'NEW VIDEO', 'wait', 'Jayton Faces the Media']);
     }],
-    [11, 'every daily game done, the Media Room never opened: it leads as NEW (rule 6); Blitz not run today leads as a daily game (rule 5)', () => {
+    [11, 'every daily game done, the Media Room never opened: it never leads (Dec 2 2026); Blitz not run today leads as a daily game (rule 5)', () => {
       const m = plan({kinds: ALL_DONE, rec: {last: {dynasty: OLD.dynasty, keep: OLD.keep}}});
-      assert.equal(m.hero.id, 'media'); assert.equal(m.hero.tier, 6);
-      assert.deepEqual([m.hero.eyebrow, texts(m.hero)[0], m.hero.play.label, m.hero.more], ['NEW', 'Every press conference and Happy Meal', 'Watch', null]);
-      assert.deepEqual(m.hero.play.to, {kind: 'play', id: 'media'});
-      assert.equal(plan({kinds: ALL_DONE, rec: {last: {dynasty: OLD.dynasty, keep: OLD.keep}}, now: new Date(2026, 11, 9, 12).getTime()}).hero.tier, 8, 'from Dec 8 the Media Room isn\'t new');
+      assert.notEqual(m.hero.id, 'media', 'the Media Room, new and never opened, never leads'); assert.equal(m.hero.tier, 8);
       assert.equal(plan({kinds: ALL_DONE, rec: {last: {media: NOW - 40 * DAY}}}).hero.tier, 8, 'Rivals and Keepfall, neither just released nor beta, never lead as NEW');
       const b = plan({kinds: {...ALL_DONE, blitz: 'new'}, rec: {last: OLD}});
       assert.equal(b.hero.id, 'blitz'); assert.equal(b.hero.tier, 5);
@@ -347,7 +351,7 @@ async function t(area, name, fn) {
       assert.deepEqual(texts(b.hero), ['One run a day · 5h 12m to go']);
       assert.deepEqual(b.hero.play, {label: 'Play', aria: 'Play Blitz Breakout', disabled: false, to: {kind: 'play', id: 'blitz'}});
       assert.deepEqual(b.hero.foot.marks, ['BETA']);
-      assert.equal(plan({kinds: {...ALL_DONE, blitz: 'new'}, rec: {last: OLD}, sigs: {media: M.signal('presser', {item: PRESS})}}).hero.id, 'media', 'a new press conference before it (rule 4)');
+      assert.equal(plan({kinds: {...ALL_DONE, blitz: 'new'}, rec: {last: OLD}, sigs: {media: M.signal('presser', {item: PRESS})}}).hero.id, 'blitz', 'a new press conference doesn\'t lead before it');
     }],
     [12, 'every daily game done, Keepfall opened two days ago: Keepfall leads, Jump back in (rule 7); something ready before the more recent', () => {
       const last = {...OLD, keep: NOW - 2 * DAY};
@@ -394,8 +398,7 @@ async function t(area, name, fn) {
       assert.deepEqual(keys(plan({rec: {pins: ['keep', 'kick']}}), 'pins'), ['fav:keep', 'fav:kick'], 'your order, not the games\'');
       const h = plan({rec: {pins: ['puzzles', 'media']}});
       assert.equal(h.hero.id, 'puzzles');
-      assert.deepEqual(keys(h, 'pins'), ['fav:puzzles', 'fav:media'], 'the hero\'s game is still a Favorite');
-      assert.deepEqual(cell(h, 'pins', 'fav:media').to, {kind: 'path', path: '/puzzles/media', id: 'media'}, 'the Media Room has no page');
+      assert.deepEqual(keys(h, 'pins'), ['fav:puzzles'], 'the hero\'s game is still a Favorite; a pinned Media Room from before isn\'t one');
       assert.deepEqual(cell(h, 'pins', 'fav:puzzles').to, {kind: 'hub', id: 'puzzles'});
       const tip = plan();
       assert.deepEqual(row(tip, 'pins').cells, [{kind: 'tip', key: 'tip', row: 'pins', text: 'Hold any game to pin it here', hide: {aria: 'Hide this tip'}}]);
@@ -520,7 +523,7 @@ async function t(area, name, fn) {
       // and the tile in the plan is the same tile
       const p = M.arrange(inp), x = p.rows.flatMap(r => r.cells).find(c => c.kind === 'game' && c.key === id);
       if (x) ['st', 'note', 'hot', 'chip', 'mark', 'dot', 'bar', 'label'].forEach(k => assert.deepEqual(x[k], got[k], `${tag}: the plan's ${k}`));
-      else assert.equal(p.hero.id, id, tag + ': not in a row only as the hero');
+      else assert.ok(p.hero.id === id || id === 'media', tag + ': not in a row only as the hero (the Media Room: never a tile)');
     });
     // every game and every state of the table is there
     const seen = new Set(WORDS.map(w => `${w[0]} ${w[1]}`));
@@ -667,8 +670,8 @@ async function t(area, name, fn) {
     assert.deepEqual(p.rows.flatMap(r => r.cells).filter(x => x.eager).map(x => x.key), ['17-0', 'drill', 'kick', 'return'], 'Daily games\' four');
     const q = plan({kinds: ALL_DONE, rec: {last: {keep: NOW - 10 * DAY}}});
     assert.deepEqual(q.rows[0].id, 'daily');
-    assert.equal(q.hero.id, 'media', '(the Media Room leads, NEW)');
-    assert.deepEqual(q.rows.flatMap(r => r.cells).filter(x => x.eager).map(x => x.key), ['puzzles', '17-0', 'drill', 'kick'], 'only the first row that has tiles');
+    assert.equal(q.hero.id, 'puzzles', '(Daily Puzzles leads, done for today: the Media Room never does)');
+    assert.deepEqual(q.rows.flatMap(r => r.cells).filter(x => x.eager).map(x => x.key), ['17-0', 'drill', 'kick', 'return'], 'only the first row that has tiles');
     const only = M.arrange({...world({rec: {last: {keep: NOW - 10 * DAY}}}), games: GAMES.filter(g => g.kind !== 'daily' || g.id === 'puzzles')});
     assert.deepEqual(only.rows.flatMap(r => r.cells).filter(x => x.eager).map(x => x.key), ['keep', 'dynasty'], 'no daily row: Play anytime\'s');
     assert.deepEqual(plan({rec: {pins: ['kick']}, kinds: ALL_DONE}).rows.flatMap(r => r.cells).filter(x => x.eager).map(x => x.key).length <= 4, true);
@@ -678,18 +681,19 @@ async function t(area, name, fn) {
     const x = cell(p, 'daily', 'kick'), f = cell(p, 'pins', 'fav:kick'), kick = GAMES.find(g => g.id === 'kick');
     assert.deepEqual([x.kind, x.id, x.row, x.art, x.gc, x.to, x.pinned], ['game', 'kick', 'daily', kick.tile, ACCENT.kick, {kind: 'hub', id: 'kick'}, true]);
     assert.deepEqual([f.kind, f.id, f.row, f.art, f.to, f.pinned, f.star], ['game', 'kick', 'pins', kick.tile, {kind: 'hub', id: 'kick'}, true, false]);
-    assert.deepEqual(cell(p, 'watch', 'media').to, {kind: 'path', path: '/puzzles/media', id: 'media'});
+    assert.deepEqual(cell(p, 'watch', 'latest').to, {kind: 'path', path: '/puzzles/media'});
+    assert.deepEqual(row(p, 'watch').all, {label: 'See all', aria: 'Open the Media Room', to: {kind: 'path', path: '/puzzles/media'}});
     assert.equal(M.arrange({...world(), accent: undefined}).hero.gc, '', 'no accents given: none carried');
     const all = p.rows.flatMap(r => r.cells).map(c => c.key);
     assert.equal(new Set(all).size, all.length, 'every key once');
   });
   await t('rows', 'shapeOf: the hero, and each row\'s cells in order; cellSig: what a tile shows', () => {
     const a = plan({kinds: {kick: 'started'}}), b = plan({kinds: {kick: 'started'}, left: LEFT - MIN}), c = plan({kinds: {kick: 'done'}});
-    assert.equal(a.shape, 'puzzles@1|daily:kick,17-0,drill,return,blitz|anytime:dynasty,keep|pins:tip|watch:media');
+    assert.equal(a.shape, 'puzzles@1|daily:kick,17-0,drill,return,blitz|anytime:dynasty,keep|pins:tip|watch:latest');
     assert.equal(M.shapeOf(a), a.shape);
     assert.equal(b.shape, a.shape, 'a minute on: the same shape');
     assert.notEqual(c.shape, a.shape, 'a game finished: another (it moves after the ones to play)');
-    assert.equal(c.shape, 'puzzles@1|daily:17-0,drill,return,blitz,kick|anytime:dynasty,keep|pins:tip|watch:media');
+    assert.equal(c.shape, 'puzzles@1|daily:17-0,drill,return,blitz,kick|anytime:dynasty,keep|pins:tip|watch:latest');
     assert.notEqual(M.cellSig(cell(b, 'daily', 'kick')), M.cellSig(cell(a, 'daily', 'kick')), 'its label has the time to go');
     assert.equal(M.cellSig(cell(b, 'anytime', 'keep')), M.cellSig(cell(a, 'anytime', 'keep')), 'a tile that says the same has the same signature');
     assert.notEqual(M.cellSig(cell(plan({rec: {pins: ['keep']}}), 'anytime', 'keep')), M.cellSig(cell(a, 'anytime', 'keep')), 'a star is a change');
@@ -697,35 +701,36 @@ async function t(area, name, fn) {
     assert.equal(M.cellSig(null), '');
   });
 
-  // =================================================================== 7. The Watch row's episodes
-  await t('watch', 'the Media Room, then at most five: what\'s part-watched (the latest first), then press conferences not watched (the newest week first)', () => {
+  // =================================================================== 7. The Media Room's section
+  await t('watch', 'the Media Room is its own section: one card, the newest video (the latest week\'s press conference), and See all', () => {
     const ep = (id, kind, week, w, year = 2026) => ({id, kind, title: `T ${id}`, line: `L ${id}`, badge: kind === 'press' ? `WK ${week}` : '#1', poster: `p/${id}.jpg`, week, year, w});
     const part = (t, d, at) => ({t, d, at, done: false});
-    const list = [ep('press:2026-w12', 'press', 12, null), ep('press:2026-w11', 'press', 11, part(300, 900, NOW - 3 * HOUR)), ep('press:2026-w10', 'press', 10, {t: 0, d: 800, at: NOW - DAY, done: true}),
-      ep('press:2026-w9', 'press', 9, null), ep('press:2026-w8', 'press', 8, part(2, 700, NOW - MIN)), ep('press:2026-w7', 'press', 7, null), ep('press:2026-w6', 'press', 6, null), ep('press:2026-w5', 'press', 5, null),
-      ep('press:2025-w14', 'press', 14, null, 2025), ep('meal:evan', 'meal', undefined, part(60, 95, NOW - HOUR)), ep('meal:mason', 'meal', undefined, null), ep('meal:ben', 'meal', undefined, part(90, 95, NOW - MIN))];
-    assert.deepEqual(M.episodesOf(list).map(e => e.id), ['meal:evan', 'press:2026-w11', 'press:2026-w12', 'press:2026-w9', 'press:2026-w7']);
-    assert.deepEqual(M.episodesOf(list, 99).map(e => e.id), ['meal:evan', 'press:2026-w11', 'press:2026-w12', 'press:2026-w9', 'press:2026-w7', 'press:2026-w6', 'press:2026-w5', 'press:2025-w14'],
-      'never a finished one, a peek (under 5 s) or one within 10 s of its end; a Happy Meal only part-watched');
-    assert.deepEqual(M.episodesOf(null), []); assert.deepEqual(M.episodesOf([null, {}, {id: 5}]), []);
+    const list = [ep('press:2026-w11', 'press', 11, null), ep('press:2026-w12', 'press', 12, null), ep('press:2025-w14', 'press', 14, null, 2025),
+      ep('meal:evan', 'meal', undefined, part(60, 95, NOW - HOUR))];
+    assert.equal(M.latestOf(list).id, 'press:2026-w12', 'the latest week of the newest season');
+    assert.equal(M.latestOf([list[3], ep('meal:mason', 'meal')]).id, 'meal:evan', 'no press conference: the first there is');
+    assert.equal(M.latestOf(null), null); assert.equal(M.latestOf([null, {}, {id: 5}]), null);
     const p = plan({episodes: list});
-    assert.deepEqual(keys(p, 'watch'), ['media', 'ep:meal:evan', 'ep:press:2026-w11', 'ep:press:2026-w12', 'ep:press:2026-w9', 'ep:press:2026-w7']);
-    assert.deepEqual(cell(p, 'watch', 'ep:press:2026-w12'), {kind: 'episode', key: 'ep:press:2026-w12', id: 'press:2026-w12', row: 'watch', name: 'T press:2026-w12', st: 'Week 12 · new', note: 'Week 12 · new', mark: 'WK 12',
-      share: 0, poster: 'p/press:2026-w12.jpg', artPos: '50% 30%', label: 'T press:2026-w12. Week 12, new.', eager: false, to: {kind: 'path', path: '/puzzles/media?v=press:2026-w12'}});
-    const on = cell(p, 'watch', 'ep:press:2026-w11'), meal = cell(p, 'watch', 'ep:meal:evan');
-    assert.deepEqual([on.st, on.label, on.share.toFixed(3)], ['10 min left', 'T press:2026-w11. 10 minutes left.', '0.333']);
-    assert.deepEqual([meal.st, meal.label, meal.mark], ['1 min left', 'T meal:evan. 1 minute left.', '#1']);
-    assert.equal(M.statusOf(world({episodes: list}), 'media').st, 'Continue watching');
-    // before the videos are in, the row is the Media Room alone; a phone without the Media Room has no row
-    assert.deepEqual(keys(plan(), 'watch'), ['media']);
+    assert.deepEqual(keys(p, 'watch'), ['latest'], 'only the newest video: the rest are gone');
+    assert.equal(row(p, 'watch').title, 'Media Room');
+    assert.deepEqual(cell(p, 'watch', 'latest'), {kind: 'latest', key: 'latest', row: 'watch', eager: false, gc: ACCENT.media || '', id: 'press:2026-w12', eyebrow: 'LATEST VIDEO',
+      name: 'T press:2026-w12', st: 'Week 12', sub: 'L press:2026-w12', mark: 'WK 12', dot: '', share: 0, go: 'Watch', poster: 'p/press:2026-w12.jpg', artPos: '50% 30%',
+      label: 'Latest video: T press:2026-w12. Week 12. L press:2026-w12.', to: {kind: 'path', path: '/puzzles/media?v=press:2026-w12'}});
+    const on = cell(plan({episodes: [{...list[1], w: part(300, 900, NOW - HOUR)}]}), 'watch', 'latest');
+    assert.deepEqual([on.st, on.go, on.share.toFixed(3), on.label], ['Week 12 · 10 min left', 'Resume', '0.333', 'Latest video: T press:2026-w12. Week 12. L press:2026-w12. 10 minutes left.']);
+    const seen = cell(plan({episodes: [{...list[1], w: {t: 0, d: 600, at: NOW - DAY, done: true}}]}), 'watch', 'latest');
+    assert.deepEqual([seen.st, seen.share, seen.go], ['Week 12 · Watched', 1, 'Watch']);
+    // new: the press conference signal on that video
+    const fresh = cell(plan({episodes: list, sigs: {media: M.signal('presser', {item: list[1]})}}), 'watch', 'latest');
+    assert.deepEqual([fresh.eyebrow, fresh.dot, fresh.label.slice(0, 10)], ['NEW VIDEO', 'wait', 'New video:']);
+    assert.equal(cell(plan({episodes: list, sigs: {media: M.signal('presser', {item: list[0]})}}), 'watch', 'latest').dot, '', 'a signal for another video: not this card\'s');
+    // before the videos are in: the Media Room itself, under the same key (a newer video is written over it in place)
+    const wait = cell(plan(), 'watch', 'latest'), media = GAMES.find(g => g.id === 'media');
+    assert.deepEqual([wait.id, wait.eyebrow, wait.name, wait.st, wait.go, wait.poster, wait.to.path], ['', 'MEDIA ROOM', 'Media Room', 'Press conferences and Happy Meals', 'Open', media.tile, '/puzzles/media']);
+    assert.equal(plan().shape.split('|').pop(), plan({episodes: list}).shape.split('|').pop(), 'the same shape before and after');
+    assert.notEqual(M.cellSig(wait), M.cellSig(cell(p, 'watch', 'latest')));
+    // a phone without the Media Room has no section
     assert.equal(row(M.arrange({...world({episodes: list}), games: GAMES.filter(g => g.id !== 'media')}), 'watch'), null);
-    // the Media Room leading as NEW still has its episodes under it
-    const m = plan({kinds: ALL_DONE, rec: {last: {dynasty: OLD.dynasty, keep: OLD.keep}}, episodes: list});
-    assert.equal(m.hero.id, 'media');
-    assert.deepEqual(keys(m, 'watch'), ['ep:meal:evan', 'ep:press:2026-w11', 'ep:press:2026-w12', 'ep:press:2026-w9', 'ep:press:2026-w7']);
-    // and a press conference that leads isn't shown again under it
-    const lead = plan({kinds: ALL_DONE, rec: {last: OLD}, episodes: list, sigs: {media: M.signal('presser', {item: list[0]})}});
-    assert.deepEqual(keys(lead, 'watch'), ['ep:meal:evan', 'ep:press:2026-w11', 'ep:press:2026-w9', 'ep:press:2026-w7', 'ep:press:2026-w6']);
   });
 
   // =================================================================== 8. The partition, over random inputs
@@ -735,7 +740,9 @@ async function t(area, name, fn) {
     const one = a => a[Math.floor(rnd() * a.length)], maybe = (p, v) => (rnd() < p ? v() : undefined);
     const tiers = new Set(), rowsSeen = new Set();
     for (let i = 0; i < RUNS; i++) {
-      const visitor = rnd() < .2, games = gamesFor(visitor).filter(() => rnd() < .97), kinds = {};
+      // (now and then Keepfall just released, so rule 6, a new game never opened, has a game to lead: since Dec 2 2026 only
+      // Rivals and Keepfall can, and neither is new on Dec 2)
+      const fresh = rnd() < .15, visitor = rnd() < .2, games = gamesFor(visitor).filter(() => rnd() < .97).map(g => (fresh && g.id === 'keep' ? {...g, fresh: '2026-12-20'} : g)), kinds = {};
       if (!games.length) continue;
       IDS.forEach(id => { kinds[id] = one(Object.keys(ST[id])); });
       if (rnd() < .5) Object.assign(kinds, ALL_DONE); // (half the time the day's played, so the later rules get their turn)
@@ -770,11 +777,12 @@ async function t(area, name, fn) {
         assert.deepEqual(order, [...new Set(order)].sort((a, b) => a - b)); assert(!order.includes(-1));
         p.rows.forEach(r => assert(r.cells.length > 0 && r.title, `${r.id} has cells and a title`));
         // Favorites: exactly the pins this phone has, in order
-        assert.deepEqual(keys(p, 'pins').filter(x => x !== 'tip'), pins.filter(id => games.some(g => g.id === id)).map(id => 'fav:' + id));
-        // keys once each; at most five episodes; game tiles only for this phone's games
+        assert.deepEqual(keys(p, 'pins').filter(x => x !== 'tip'), pins.filter(id => games.some(g => g.id === id && g.kind !== 'watch')).map(id => 'fav:' + id));
+        // keys once each; one video card at most, whole; game tiles only for this phone's games
         const cells = p.rows.flatMap(r => r.cells), ks = cells.map(c => c.key);
         assert.equal(new Set(ks).size, ks.length, 'every key once');
-        assert(cells.filter(c => c.kind === 'episode').length <= M.EPISODES_MAX);
+        const lv = cells.filter(c => c.kind === 'latest');
+        assert(lv.length <= 1 && lv.every(c => c.row === 'watch' && c.name && c.poster && c.go && /\.$/.test(c.label) && c.to.path.startsWith('/puzzles/media')), JSON.stringify(lv));
         cells.filter(c => c.kind === 'game').forEach(c => {
           assert(games.some(g => g.id === c.id) && c.name && c.art && c.st && /\.$/.test(c.label), `${c.key} is whole: ${JSON.stringify(c).slice(0, 200)}`);
           assert(['', 'TEST', 'BETA', 'NEW'].includes(c.mark) && ['', 'live', 'wait'].includes(c.dot) && (!c.chip || (c.chip.text && ['neutral', 'wait', 'live'].includes(c.chip.tone))));

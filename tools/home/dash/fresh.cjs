@@ -27,9 +27,9 @@ const WHO = {mason: {me: 'mason'}, evan: {me: 'evan'}, guest: {me: 'none', guest
         assert.deepEqual(ids.daily, ['17-0', 'drill', 'kick', 'return', 'blitz']);
         assert.deepEqual(ids.anytime, r.who === 'visitor' ? ['keep'] : ['dynasty', 'keep']);
         assert.deepEqual(ids.pins, ['tip']);
-        assert.equal(ids.watch[0], 'media');
-        // (Dec 2 2026: no words under a game's tile, nothing waiting on a fresh day; the episodes keep theirs)
-        assert.ok(d.rows.every(x => x.cells.every(c => c.tip || c.key.startsWith('ep:') || (c.note === '' && !c.noteShown))), 'no words under the game tiles');
+        assert.deepEqual(ids.watch, ['latest'], 'the Media Room: its own section, one card');
+        // (Dec 2 2026: no words under a game's tile, nothing waiting on a fresh day)
+        assert.ok(d.rows.every(x => x.cells.every(c => c.tip || c.key === 'latest' || (c.note === '' && !c.noteShown))), 'no words under the game tiles');
         assert.deepEqual(d.rows.map(x => x.id), ['daily', 'anytime', 'pins', 'watch']);
         const key = await p.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('gg-home:')));
         assert.deepEqual(key, [{mason: 'gg-home:m_mason:v1', evan: 'gg-home:m_evan:v1', guest: 'gg-home:g_70_61_74:v1', user: 'gg-home:u_ryan-stewart:v1', visitor: 'gg-home:visitor:v1'}[r.who]]);

@@ -52,44 +52,45 @@ const meals = JSON.parse(fs.readFileSync(path.join(root, 'data/media.json'))).ha
     }
     const boot = async (p, hash) => { await p.goto(url + '/' + hash); await p.waitForFunction(() => window.__ggBooted, null, {timeout: 30000}); };
 
-    // ---- its tile on Home, for everyone (the console dashboard, Dec 2 2026: first in the Watch row, straight to the
-    // Media Room: no page of its own; the case, booklet and disc retired with the shelf)
+    // ---- its section on Home, for everyone (Dec 2 2026, Evan: "Make the media room its own section on the home page and
+    // only preview the latest video upload. The rest can be removed"): titled Media Room, one card (the newest press
+    // conference), See all straight into the Media Room
     for (const me of ['evan', 'mason', 'ryan-dow', null]) {
       const {c, p, errors} = await phone(me);
       await boot(p, '#/puzzles');
-      await p.waitForSelector('.dh [data-row="watch"] [data-dh-game="media"]', {state: 'attached', timeout: 20000});
-      const first = await p.$eval('.dh [data-row="watch"] .dh-cell', el => el.dataset.key);
-      assert.equal(first, 'media', `${me}: the Media Room leads the Watch row`);
-      const label = await p.$eval('.dh [data-row="watch"] [data-dh-game="media"]', el => el.getAttribute('aria-label'));
-      assert.match(label, /^Media Room/, `${me}: its label (${label})`);
-      if (new Date() < new Date(2026, 11, 8)) assert.match(label, /^Media Room \(new\)/, `${me}: new until December 8 (${label})`);
+      await p.waitForSelector('.dh [data-row="watch"] .dh-lv[data-dh-ep^="press:"]', {state: 'attached', timeout: 20000});
+      assert.equal(await p.$eval('.dh [data-row="watch"] h2', el => el.textContent), 'Media Room', `${me}: its own section`);
+      assert.deepEqual(await p.$$eval('.dh [data-row="watch"] .dh-cell', els => els.map(el => el.dataset.key)), ['latest'], `${me}: the newest video alone`);
+      assert.equal(await p.$$eval('.dh [data-dh-game="media"]', els => els.length), 0, `${me}: no Media Room tile anywhere`);
+      const label = await p.$eval('.dh [data-row="watch"] .dh-lv', el => el.getAttribute('aria-label'));
+      assert.match(label, /^(Latest|New) video: .+ Faces the Media\. Week \d+\./, `${me}: its label (${label})`);
       await p.waitForTimeout(1300); // (the dashboard settles)
-      await p.$eval('.dh [data-row="watch"] [data-dh-game="media"]', el => el.scrollIntoView({block: 'center', inline: 'center'}));
-      await p.click('.dh [data-row="watch"] [data-dh-game="media"]');
+      await p.$eval('.dh [data-row="watch"] [data-dh-all]', el => el.scrollIntoView({block: 'center', inline: 'center'}));
+      await p.click('.dh [data-row="watch"] [data-dh-all]');
       await p.waitForFunction(() => location.hash === '#/puzzles/media', null, {timeout: 8000});
       await p.waitForSelector('.v-media .mr-top', {timeout: 20000});
       assert.deepEqual(errors, [], `${me}: no errors`);
       await c.close();
     }
-    // an episode on Home opens its own title page in the Media Room (?v=<item id>)
+    // the card on Home opens its video's own title page in the Media Room (?v=<item id>)
     {
       const {c, p, errors} = await phone('mason');
       await boot(p, '#/puzzles');
-      await p.waitForSelector('.dh [data-row="watch"] .dh-cell[data-key^="ep:press:"]', {state: 'attached', timeout: 20000});
+      await p.waitForSelector('.dh [data-row="watch"] .dh-lv[data-dh-ep^="press:"]', {state: 'attached', timeout: 20000});
       await p.waitForTimeout(1300);
-      const key = await p.$eval('.dh [data-row="watch"] .dh-cell[data-key^="ep:press:"]', el => el.dataset.key.slice(3));
-      await p.$eval('.dh [data-row="watch"] .dh-cell[data-key^="ep:press:"] .dh-tile', el => el.scrollIntoView({block: 'center', inline: 'center'}));
-      await p.click('.dh [data-row="watch"] .dh-cell[data-key^="ep:press:"] .dh-tile');
+      const key = await p.$eval('.dh [data-row="watch"] .dh-lv', el => el.dataset.dhEp);
+      await p.$eval('.dh [data-row="watch"] .dh-lv', el => el.scrollIntoView({block: 'center', inline: 'center'}));
+      await p.click('.dh [data-row="watch"] .dh-lv');
       await p.waitForFunction(k => decodeURIComponent(location.hash) === '#/puzzles/media?v=' + k, key, {timeout: 8000});
       await p.waitForSelector('.mr-sheet', {timeout: 20000});
-      assert.deepEqual(errors, [], 'an episode: no errors');
+      assert.deepEqual(errors, [], 'the card: no errors');
       await c.close();
     }
 
     // ---- the page (Ben: a member with a Happy Meal and a presser)
     const {c, p, errors} = await phone('ben');
     await boot(p, '#/puzzles');
-    await p.waitForSelector('.dh [data-dh-game="media"]', {state: 'attached', timeout: 20000});
+    await p.waitForSelector('.dh [data-row="watch"] .dh-lv', {state: 'attached', timeout: 20000});
     await p.evaluate(() => { location.hash = '#/puzzles/media'; });
     await p.waitForSelector('.v-media .mr-hero:not(.is-empty) .mr-hero-t', {timeout: 20000});
     await p.waitForSelector('.v-media .mr-top', {timeout: 20000});
@@ -212,7 +213,7 @@ const meals = JSON.parse(fs.readFileSync(path.join(root, 'data/media.json'))).ha
     {
       const {c, p, errors} = await phone('evan');
       await boot(p, '#/puzzles');
-      await p.waitForSelector('.dh [data-dh-game="media"]', {state: 'attached', timeout: 20000});
+      await p.waitForSelector('.dh [data-row="watch"] .dh-lv', {state: 'attached', timeout: 20000});
       await p.waitForTimeout(1500);
       await p.evaluate(() => { location.hash = '#/puzzles/media'; });
       await p.waitForSelector('.v-media .mr-top', {timeout: 20000});
