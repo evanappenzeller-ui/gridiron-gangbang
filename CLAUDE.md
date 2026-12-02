@@ -1,5 +1,71 @@
 # Gridiron Gangbang: rules for working on this app
 
+## Home: a console dashboard (December 2, 2026)
+
+Evan: "The floating games you swipe through seems old school. What is a new digital design for something like this?", then
+"Console dashboard (PlayStation 5, Xbox, Netflix)". Everyone (nothing in it reads `data.isOwner()`; Evan keeps only his Test
+pill). Three designs (the player, the code, the screens) were judged into one spec; built in stages. Home (`#/puzzles`,
+`views/puzzles.js`) is the date title, the dashboard (`views/dashboard.js` `dashHTML`/`mountDash`, styles
+`css/views/dashboard.css`, class prefix `dh-`) and the apps as a dock.
+- **It replaces earlier asks** (say so if he asks why): Daily Puzzles leads as the hero only until today's are finished
+  (Nov 11's "first whether or not they're done": `dash-model.js` `HERO_PUZZLES_ALL_DAY = true` restores it); Home scrolls
+  (Oct 27's "shouldn't be able to scroll down"); the six apps are one row, a dock stuck to the foot (`.hm-apps`, Oct 30's
+  3 x 2 grid; "Matchup of the Week" reads "Matchup" there); a status line is back under each game (Oct 30); the cases,
+  booklets, discs, the up-close view, the disc launch and Evan's Scoreboard / Front cover pills are retired (a tile opens
+  the game's page; the printed backs of Rivals, Blitz and Keepfall are that page's About); the teal smoke is gone (the top
+  of Home takes the hero's blurred art, dark skins only).
+- **The hero ("Up next")**: the game's cover, an eyebrow, its name, live status and one Play button (and a second button to
+  its page). `views/dash-model.js` `arrange()` (pure) picks it, first match: Daily Puzzles while loading, errored, new,
+  started or a new day waits; a live Rivals battle or challenge (Accept / Decline on the hero); a daily game started but
+  not finished; something waiting (a Keepfall raid, being passed on Blitz's board, a new press conference); the next daily
+  game not played; a NEW game never opened; a lasting game with something ready or opened in the last 7 days; else Daily
+  Puzzles, done for today. It never changes under a finger (below).
+- **Rows**, fixed order, an empty one not drawn: Still to play today (daily games not finished; started first, then most
+  played), Keep playing (lasting games opened; something waiting first, then most recent), Favorites (pins, your order; a
+  dashed tip till the first pin), New (lasting games never opened), Played today (finished daily games; a PASSED one
+  first), Watch (the Media Room, then up to 5 episodes: continue watching, then unwatched press conferences). Every game is
+  in exactly one status row besides Favorites and the hero.
+- **Tiles**: 3:4 art (`img/games/tiles/<stem>-v1.webp`, 456 x 608, and a blurred backdrop `<stem>-bg-v1.webp`, both cut
+  from the covers by `tools/home/tiles.py`; `GAMES[].tile` / `bg`; a changed tile gets a new version), the name, a status
+  line ("2 of 4 left", "7 made · 2nd of 5", "Raided by Mason"), marks (NEW, BETA, TEST), a chip (IN PROGRESS, 740 PTS,
+  PASSED, RAIDED, FREE PACK...), a dot (gold waiting, red live), a star when pinned. `views/games.js` keeps the catalogue
+  (`GAMES` with `kind: 'daily' | 'anytime' | 'watch'`), each game's state (`stateOf`, plain data: chip, place...) and
+  the boards; a tile's words come from `dash-model.js` `statusOf`.
+- **A game's page** (`views/dash-hub.js` `openHub`, a sheet; `css/views/dash-hub.css`): from any game tile (not the Media
+  Room's, which goes straight in), the hero's second button or its cover. Header (art, status), Play (the same labels and
+  routes as the hero: a finished game opens its results, which the shelf never could), Pin with Move earlier / later, then
+  by game: Daily Puzzles' steps, Your result, the Leaderboard (Today | Season, `rowHTML` from `daily.LB.raw` through the
+  cores, Ale tags on the ranked games, 17-0's team sheets once you've played), a countdown, where you are in Rivals, Keepfall
+  and Blitz, and About.
+- **Pins and order**: press and hold a tile 450 ms to pin it (a toast with Undo); a pinned tile's hold opens a menu (Unpin,
+  Move earlier / later, Open its page); drag to reorder inside Favorites; right-click and Shift+F10 do the same; arrows
+  move between tiles and rows.
+- **Waiting for you** (signals, `dashboard.js`, each from data the phone may read: boards from `daily.LB.raw` only, raw
+  saves parsed, never `D.mine()` / `F.mine()`, which make saves): a live Rivals challenge or battle (`core/rivals-live.js`),
+  a raid on your Keepfall realm (`realm.js` `pendingOn` with `LB.raw`), someone passing you today on any board (a baseline
+  kept in the record; cleared by opening the game or its page), a new press conference (new on this phone within 72 h and
+  since the Media Room was last opened), a finished Keepfall upgrade, Rivals' free pack. A signal puts the game first in
+  its row with a chip and gold words, and can take the hero.
+- **The record** (`core/home-record.js`): `gg-home:<profile key | visitor>:v1` on the phone, never posted: `pins`, `last`
+  (last opened), `n` (times opened), `pl` (today's place baseline), `pk` / `pkAt` (the newest press conference and when it
+  was first seen), `k` (each daily game's last tile state, for a cold start), `tip`. `js/app.js` `syncVisibility` calls
+  `home.visit(path)` on every screen change, so every way into a game counts (once per entry, a new count after 30 min). A
+  new record is seeded from what the phone already knows (the seen flags, day stores, Blitz's runs, saves' times). A
+  renamed guest's record moves with them. Stored ids are checked against `IDS` as own keys.
+- **Refresh**: `refresh(why)` builds the states, signals and record into a plan; the same shape is patched in place (text
+  only); a different shape (a tile changing rows, a new hero) applies at once only in the first moments after mount, on a
+  profile, pin or new-day change or on coming back to Home, or once nothing in the dashboard has been touched for 8 s;
+  else it waits. Motion is `ui.flip`; none under reduced motion. No animation frames at rest.
+- **Checks**: `node tools/home/check-dash-rules.cjs` (the hero's rules, every tile's words, the rows' partition),
+  `node tools/home/check-home-record.cjs` (the record: shape, seed, visits, pins, the place baseline, the press rule,
+  renames), `python3 tools/home/tiles.py --check` (the art), `node tools/home/check-dashboard.cjs` (a real browser:
+  `tools/home/dash/*` and `tools/home/hub/*`: a fresh day for five profiles and seven sizes, the geometry tables, flows,
+  pins, the refresh policy, signals, skins, edge cases, every game's page), and the checks that used to look for the shelf:
+  `tools/blitz/check-blitz.cjs`, `tools/media/check-media-room.cjs`, `tools/dynasty/check-launch-reset.cjs`,
+  `tools/puzzles/check-home-browser.cjs`, `check-home-transition.cjs`. `tools/puzzles/check-case-flip.cjs` is retired.
+The sections below that describe the shelf, the cases, "Daily Puzzles leads the shelf", the case scoreboard controls and
+the Home screen's app grid are history where they differ from this one.
+
 ## Blitz Breakout: boosted runs tagged on the leaderboard (December 2, 2026)
 
 Evan: "Tag boosted runs on the leaderboard." Everyone. A run is boosted when it began with a Head Start or a Second Wind saved
