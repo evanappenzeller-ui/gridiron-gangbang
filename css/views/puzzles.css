@@ -229,15 +229,18 @@ html.rm .screen.v-puzzles[data-path="/puzzles"]::before, html.rm .screen.v-puzzl
    month and day, kept on one line), and at its foot every other tab as an app icon, like an iPhone's home screen, in
    place of the tab bar (which steps aside while the home shows and comes back everywhere else). The apps take the room
    the bar had and more: --tab-h here is their height, so the case (--cw above) gives way to them. */
-.screen.v-puzzles[data-path="/puzzles"] { --hm-h: 200px; --tab-h: calc(var(--hm-h) + var(--tb-gap)); padding-bottom: var(--tb-gap); }
+/* (Dec 2 2026, the console dashboard, views/dashboard.js: Home scrolls now, and the apps are one row, a dock stuck to
+   the foot of the screen, in the flow under the rows: it carries the safe area, so the screen needs no room for a bar) */
+.screen.v-puzzles[data-path="/puzzles"] { padding-bottom: 0; }
+.screen.v-puzzles[data-path="/puzzles"] > .screen-body { display: flex; flex-direction: column; min-height: calc(100% - var(--nav-h)); }
+.screen.v-puzzles[data-path="/puzzles"] .nav-title { display: none; }
 .screen.v-puzzles[data-path="/puzzles"] .lt-title { white-space: nowrap; }
 /* the date smaller, and the buttons by it, so the case has the room (the owner's ask, Oct 31 2026: "The game cases should
    be even bigger. Make the date smaller to create room"); the owner's Test pill sits in the row with them */
-/* (the empty bar over it shorter too: home doesn't scroll, so its collapsed title never shows) */
+/* (the empty bar over it shorter too: its collapsed title never shows; scrolled, only its frosted strip does) */
 .screen.v-puzzles[data-path="/puzzles"] { --nav-h: calc(16px + var(--sa-t)); }
 .screen.v-puzzles[data-path="/puzzles"] .lt { padding-bottom: 4px; min-height: 0; }
-/* (the apps sit at the foot now, so their grid holds all of a two-line name: --hm-h above) */
-.screen.v-puzzles[data-path="/puzzles"] .hm-app { gap: 4px; padding: 2px 0; }
+.screen.v-puzzles[data-path="/puzzles"] .hm-app { gap: 4px; padding: 0; }
 .screen.v-puzzles[data-path="/puzzles"] .lt-eyebrow { font-size: 11px; line-height: 14px; }
 .screen.v-puzzles[data-path="/puzzles"] .lt-title { font-size: 28px; line-height: 30px; padding-top: 0; }
 .screen.v-puzzles[data-path="/puzzles"] .lt-trail { padding-bottom: 0; gap: 6px; }
@@ -245,11 +248,17 @@ html.rm .screen.v-puzzles[data-path="/puzzles"]::before, html.rm .screen.v-puzzl
 .screen.v-puzzles[data-path="/puzzles"] .c-gear-btn > .ic { width: 19px; height: 19px; }
 .screen.v-puzzles[data-path="/puzzles"] .c-you-btn { width: 38px; height: 38px; margin-right: -3px; }
 .screen.v-puzzles[data-path="/puzzles"] .c-test-btn { position: relative; top: auto; right: auto; flex: none; height: 24px; }
+/* the dock: every app in one row, stuck to the foot (margin-top: auto keeps it there when the rows are short), the page
+   fading out under it into the background */
 .hm-apps {
-  flex: none; height: calc(var(--hm-h) - 10px); margin-top: 10px;
-  display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: 1fr; align-items: start; gap: 4px 8px;
-  padding: 0 10px;
+  position: sticky; bottom: 0; z-index: 5; flex: none; margin: auto calc(-1 * var(--gutter)) 0;
+  display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); align-items: start; gap: 0;
+  padding: 26px 8px var(--tb-gap);
+  background: linear-gradient(180deg, transparent 0, var(--bg) 22px);
+  --hm-ic: 52px; --hm-glyph: 26px;
 }
+@container app (max-width: 359px) { .hm-apps { --hm-ic: 46px; --hm-glyph: 24px; } .hm-apps .hm-lb { font-size: 10.5px; line-height: 12px; } }
+@container app (min-width: 430px) { .hm-apps { --hm-ic: 56px; --hm-glyph: 28px; } }
 .hm-app {
   display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; padding: 4px 0;
   background: none; border: 0; color: var(--ink); cursor: pointer; -webkit-tap-highlight-color: transparent;
@@ -257,7 +266,7 @@ html.rm .screen.v-puzzles[data-path="/puzzles"]::before, html.rm .screen.v-puzzl
 /* the icon: a rounded square in the tab bar's own material (its colour, rim and shadow), the tab's glyph on it in the
    bar's ink (the owner's ask, Oct 30 2026: "Remove the colors from the apps and use the navigation bar theme") */
 .hm-ic {
-  position: relative; width: 60px; height: 60px; border-radius: 18px; display: grid; place-items: center; color: var(--ink-2);
+  position: relative; width: var(--hm-ic, 60px); height: var(--hm-ic, 60px); border-radius: 16px; display: grid; place-items: center; color: var(--ink-2);
   background: var(--bar);
   -webkit-backdrop-filter: var(--bar-filter);
   backdrop-filter: var(--bar-filter);
@@ -269,15 +278,16 @@ html.rm .screen.v-puzzles[data-path="/puzzles"]::before, html.rm .screen.v-puzzl
   .hm-ic { background: color-mix(in srgb, var(--bar-solid) 94%, transparent); }
 }
 html.lite .hm-ic { background: var(--bar-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
-.hm-ic > .ic { width: 30px; height: 30px; }
+.hm-ic > .ic { width: var(--hm-glyph, 30px); height: var(--hm-glyph, 30px); }
+/* (in the dock the icons sit over the solid background: nothing to blur) */
+.hm-apps .hm-ic { -webkit-backdrop-filter: none; backdrop-filter: none; }
 .hm-app:active .hm-ic { transform: scale(.9); color: var(--ink); transition: none; }
 .hm-app:focus-visible { outline: none; }
 .hm-app:focus-visible .hm-ic { outline: 2px solid var(--tint); outline-offset: 3px; }
-/* a long name ("Matchup of the Week") takes a second line under its icon; the row's icons stay level (align-items) */
+/* one line under its icon (a long name is shortened in the dock: views/puzzles.js APPS short) */
 .hm-lb {
-  max-width: 100%; overflow: hidden; text-align: center;
-  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
-  font: 500 12px/14px var(--font-text); letter-spacing: .01em; text-shadow: 0 1px 3px rgba(0,0,0,.45);
+  max-width: 100%; overflow: hidden; text-align: center; white-space: nowrap; text-overflow: ellipsis;
+  font: 500 11px/13px var(--font-text); letter-spacing: .01em; text-shadow: 0 1px 3px rgba(0,0,0,.45);
   transition: opacity .2s ease;
 }
 :root[data-light] .hm-lb { text-shadow: none; }
@@ -286,7 +296,7 @@ html.lite .hm-ic { background: var(--bar-solid); -webkit-backdrop-filter: none; 
 :root[data-skin="prime"] .hm-ic { box-shadow: 0 10px 24px rgba(0,0,0,.46), 0 2px 6px rgba(0,0,0,.3), inset 0 0 0 1px var(--rim), inset 0 1px 0 var(--edge-hi); }
 /* a tab with something new (app.js updateBadges: the tab bar's dots) wears the bar's dot, in the theme's tint */
 .hm-dot {
-  position: absolute; top: 9px; right: 9px; width: 8px; height: 8px; border-radius: 50%;
+  position: absolute; top: 7px; right: 7px; width: 8px; height: 8px; border-radius: 50%;
   background: var(--tint);
 }
 .hm-dot[hidden] { display: none; }
@@ -310,7 +320,7 @@ html.hm-morph:not(.is-home) #tabbar { opacity: 1; translate: none; visibility: v
 .hm-morph-cap { transform-origin: 0 0; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 .hm-ghost { display: grid; place-items: center; color: var(--ink-2); }
 .hm-ghost > .hm-ic { position: absolute; inset: 0; width: auto; height: auto; transition: none; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
-.hm-ghost > .ic { position: relative; grid-area: 1 / 1; width: 30px; height: 30px; }
+.hm-ghost > .ic { position: relative; grid-area: 1 / 1; width: var(--hm-glyph, 30px); height: var(--hm-glyph, 30px); }
 .hm-ghost > .ic + .ic { opacity: 0; }
 .hm-ghost-tab > .ic { width: 26px; height: 26px; }
 /* ---------------------------------------------------------------- The shelf of games (views/games.js) */
@@ -322,10 +332,6 @@ html.hm-morph:not(.is-home) #tabbar { opacity: 1; translate: none; visibility: v
    Oct 2026), and stays put: it doesn't scroll (the owner's ask, Oct 27 2026: "You shouldn't be able to scroll down on
    the daily games screen"). The case is sized so everything fits (--cw below), and the smoke behind it, bigger than
    the screen, is cut off at its edges rather than leaving room to scroll into. */
-.screen.v-puzzles[data-path="/puzzles"] { display: flex; flex-direction: column; overflow: hidden; overscroll-behavior: none; }
-@supports (overflow: clip) { .screen.v-puzzles[data-path="/puzzles"] { overflow: clip; } }
-.screen.v-puzzles[data-path="/puzzles"] > * { flex: none; }
-.screen.v-puzzles[data-path="/puzzles"] > .screen-body { flex: 1 0 auto; display: flex; flex-direction: column; }
 .v-puzzles .gm-list {
   /* the cases big (the owner's ask, Oct 2026): as wide as the screen less a peek at the cases either side, and as tall
      as the room between the title and the tab bar leaves after the tallest of what goes under the shelf

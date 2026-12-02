@@ -531,7 +531,7 @@ const APPS = [
   {tab: 'pickem', name: "Pick'em", icon: 'football'},
   {tab: 'lay', name: 'The Lay', icon: 'ticket'},
   {tab: 'live', name: 'Scores', icon: 'live'},
-  {tab: 'matchup', name: 'Matchup of the Week', icon: 'versus'},
+  {tab: 'matchup', name: 'Matchup of the Week', short: 'Matchup', icon: 'versus'},
   {tab: 'league', name: 'League', icon: 'trophy'},
   {tab: 'draft', name: 'Draft', icon: 'list-number'}
 ];
@@ -539,7 +539,7 @@ function appsHTML() {
   return `<nav class="hm-apps" data-key="apps" aria-label="Sections">${APPS.filter(a => TABS.includes(a.tab)).map(a =>
     `<button type="button" class="hm-app" data-go-tab="${a.tab}" aria-label="${esc(a.name)}">`
     + `<span class="hm-ic">${ui.icon(a.icon)}<span class="hm-dot" hidden></span></span>`
-    + `<span class="hm-lb" aria-hidden="true">${esc(a.name)}</span></button>`).join('')}</nav>`;
+    + `<span class="hm-lb" aria-hidden="true">${esc(a.short || a.name)}</span></button>`).join('')}</nav>`; // (the dock's one line: a short name)
 }
 // The router owns the home/grid-to-tabbar handoff so it shares the page transition lifetime.
 

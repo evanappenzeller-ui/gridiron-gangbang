@@ -68,8 +68,10 @@ function measure(screen, fromHome) {
       color: getComputedStyle(button).color, icon: (button.querySelector('.ic-off use')?.getAttribute('href') || '').replace('#i-', '')};
   });
   const apps = [...grid.querySelectorAll('.hm-app')].map(button => {
-    const tile = button.querySelector('.hm-ic');
-    return {tab: button.dataset.goTab, at: relative(restingBox(tile), origin), look: lookOf(tile)};
+    const tile = button.querySelector('.hm-ic'), glyph = tile.querySelector('.ic');
+    // (the glyph's own size, which a press's scale doesn't change: the dock's icons are smaller on a narrow phone)
+    return {tab: button.dataset.goTab, at: relative(restingBox(tile), origin), look: lookOf(tile),
+      glyph: (glyph && parseFloat(getComputedStyle(glyph).width)) || 30};
   }).filter(app => tabs.some(tab => tab.tab === app.tab));
   if (!apps.length || apps.some(app => !app.at.w || !app.at.h)) return null;
   return {bar, host, at: relative(naturalBar, origin), look: lookOf(bar), apps, tabs,
@@ -108,10 +110,11 @@ export function beginHomeTransition(fromScreen, toScreen, tab, duration = 240) {
     const ghost = document.createElement('div');
     ghost.className = 'hm-ghost'; ghost.style.color = measured.ink;
     ghost.innerHTML = '<span class="hm-ic"></span>' + ui.icon(target.icon) + (lit ? ui.icon(target.icon + '-fill') : '');
+    ghost.style.setProperty('--hm-glyph', `${app.glyph}px`);
     place(ghost, app.at); Object.assign(ghost.firstChild.style, app.look); layer.append(ghost);
     const x = target.at.x + target.at.w / 2 - app.at.x - app.at.w / 2;
     const y = target.at.y + target.at.h / 2 - app.at.y - app.at.h / 2;
-    fly(ghost, {transform: 'translate3d(0,0,0) scale(1)'}, {transform: `translate3d(${x}px,${y}px,0) scale(${26 / 30})`});
+    fly(ghost, {transform: 'translate3d(0,0,0) scale(1)'}, {transform: `translate3d(${x}px,${y}px,0) scale(${26 / app.glyph})`});
     fly(ghost.firstChild, {opacity: 1}, {opacity: 0});
     if (lit) {
       ghost.children[2].style.color = measured.tint;
