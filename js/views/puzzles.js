@@ -1,10 +1,10 @@
 import {challengesHTML, openChallenge} from './daily-challenges.js';
-import * as features from '../core/features.js';
 // Daily Games tab (tab id 'puzzles'; tabs-v4 contract §3, replaces the Today hub). Two kinds of screen:
 // - The tab root, /puzzles: the app's home screen (the owner's ask, Oct 30 2026: "Make the games tab the main home page
-//   of the app"): the large title (today's date in bold, the streak pill and your avatar button from you.js), the list
-//   of games (views/games.js: one big card per game, each turning into that game's scoreboard once it's played today),
-//   and at the foot every other tab as an app icon (appsHTML), in place of the tab bar (html.is-home).
+//   of the app"): the large title (today's date in bold, the streak pill and your avatar button from you.js), the games
+//   as a console's dashboard (views/dashboard.js, Dec 2 2026: one game leads, the rest are tiles in rows; a tile opens
+//   its game's page, views/dash-hub.js), and at the foot every other tab as an app icon (appsHTML: the dock), in place
+//   of the tab bar (html.is-home).
 // - A game's own page, pushed over it (params.game): /puzzles/daily is Daily Puzzles' hero card and the league
 //   leaderboard; /puzzles/17-0, /puzzles/drill, /puzzles/kick and /puzzles/return hold the pane modules
 //   views/seventeen.js, views/drill.js, views/kick.js and views/return.js, each imported the first time its page opens.
@@ -22,7 +22,8 @@ import {mountBoard, streakPillHTML, stepParts, zeroParts, gradeGold, stepIcon, w
 import {youButtonHTML, settingsButtonHTML, openStreakSheet} from './you.js';
 import {canTest, testRowHTML} from './testplay.js';
 import {TABS} from '../app.js';
-import {GAMES, gameOpen, gamePath, dailyKind, progHTML, fracOf, perfectOf, doneCount, listHTML, mountList, testingAll, testAll} from './games.js';
+import {GAMES, gameOpen, gamePath, dailyKind, progHTML, fracOf, perfectOf, doneCount, testingAll, testAll} from './games.js';
+import {dashHTML, mountDash} from './dashboard.js';
 
 const esc = data.esc;
 const nf = n => data.nf(n);
@@ -104,7 +105,7 @@ async function testAllTap(st, btn) {
     if (!go || !st.el.isConnected) return;
   }
   testAll(go === 'on');
-  if (st.list) st.list.refresh(true);
+  if (st.dash) st.dash.refresh('pin'); // (every tile's sandbox on or off: shown at once)
   patchTestBtn(st);
   ui.haptic('medium');
   ui.toast(go === 'on' ? 'Test mode: every game is fresh. Nothing counts.' : 'Test mode over: your real games are back.', {icon: go === 'on' ? 'play-fill' : 'check-circle'});
@@ -561,7 +562,6 @@ function onClick(st, e) {
 
   const tb = e.target.closest('[data-gm-testall]');
   if (tb) { testAllTap(st, tb); return; }
-  if (st.game === null && onListClick(st, e)) return;
   // The 17-0 pane handles its own taps (views/seventeen.js), all but "Try again" after its import failed.
   const load = e.target.closest('[data-sv-load]');
   if (load) { showSV(st); return; }
@@ -593,20 +593,7 @@ function playPuzzles(ctx) {
   if (!ready()) return;
   ctx.nav(daily.allDone() ? '/puzzles/results' : '/puzzles/play/' + daily.slug(daily.firstOpen()));
 }
-/** The list's taps (true when handled): a finished card's buttons open its results or page. (A game starts from its
- *  case: games.js mountList's Start, through its play.) */
-function onListClick(st, e) {
-  const {ctx} = st;
-  const open = e.target.closest('[data-gm-open]');
-  if (open) { ctx.nav(gamePath(open.dataset.gmOpen)); return true; }
-  if (e.target.closest('[data-gm-results]')) { if (ready()) ctx.nav('/puzzles/results'); return true; }
-  if (e.target.closest('[data-gm-retry]')) {
-    daily.ensure().catch(() => ui.toast("Still can't reach the puzzles.")).finally(() => { if (st.list) st.list.refresh(true); });
-    return true;
-  }
-  // (the cases on the shelf are the shelf's own: games.js mountList)
-  return false;
-}
+// (Home's own taps, a tile, the hero's Play and its Try again, are the dashboard's: views/dashboard.js)
 
 /** The owner's Test play (views/testplay.js): today's puzzles fresh in the sandbox (never posted, never counted toward
  *  the streak), or back to the real day's progress as it was. */
@@ -651,10 +638,11 @@ function retry(st) {
 
 function onDaily(st, type) {
   if (st.game === null) {
-    // The list: its cards follow the day and the board; the title's date and streak pill too.
+    // Home: its tiles follow the day and the board (hidden, the dashboard only marks it and catches up when it shows);
+    // the title's date and streak pill too.
     if (type === 'ready' || type === 'error') patchEyebrow(st);
+    if (st.dash) st.dash.refresh(type);
     if (!st.ctx.visible) { st.pending = true; return; }
-    if (st.list) st.list.refresh(type !== 'ready');
     patchPill(st, true);
     return;
   }
@@ -671,38 +659,6 @@ function onDaily(st, type) {
 }
 
 // ============================================================================ View
-// A fixed number of small patches keeps mobile compositing bounded. Different lifetimes and
-// texture samples let new wisps form while older ones spread and disappear, with no shared loop.
-const SMOKE_WISPS = [
-  [18, 88, 320, 155, -135, -12, 19, -3, .86, false, '0% 0%'],
-  [84, 94, 340, -135, -170, 8, 23, -11, .9, false, '100% 80%'],
-  [42, 82, 290, 115, -145, -5, 29, -22, .78, false, '35% 45%'],
-  [106, 72, 270, -185, -105, 15, 17, -8, .7, true, '80% 10%'],
-  [-5, 62, 280, 180, -120, -18, 31, -24, .66, true, '15% 90%'],
-  [20, 24, 300, 125, -125, 3, 26, -7, .62, true, '65% 65%'],
-  [85, 12, 260, -110, -100, 12, 21, -15, .62, true, '100% 30%'],
-  [52, 105, 360, -100, -225, -8, 37, -17, .85, false, '40% 100%']
-];
-function patchAtmosphere(st) {
-  const owner = st.game === null && features.available();
-  st.ctx.screen.classList.toggle('gm-owner-light', owner);
-  if (!owner) { st.smoke?.remove(); st.smoke = null; return; }
-  if (st.smoke) return;
-  const field = document.createElement('div');
-  field.className = 'gm-smoke-field';
-  field.setAttribute('aria-hidden', 'true');
-  for (const [x, y, size, dx, dy, turn, life, delay, density, teal, sample] of SMOKE_WISPS) {
-    const wisp = document.createElement('span');
-    wisp.className = 'gm-smoke-wisp' + (teal ? ' is-teal' : '');
-    for (const [name, value] of Object.entries({x: x + '%', y: y + '%', size: size + 'px', dx: dx + 'px', dy: dy + 'px', turn: turn + 'deg', life: life + 's', delay: delay + 's', density, sample})) {
-      wisp.style.setProperty('--' + name, value);
-    }
-    field.append(wisp);
-  }
-  st.smoke = field;
-  st.ctx.screen.prepend(field);
-}
-
 export default {
   id: 'puzzles',
   chrome: 'nav',
@@ -713,7 +669,7 @@ export default {
     const g = gameOf(ctx);
     if (g === null) {
       return ui.largeTitle({eyebrow: weekday(), title: monthDay(), trailing: trailHTML()})
-        + listHTML() + appsHTML();
+        + dashHTML() + appsHTML();
     }
     if (g === 'puzzles') {
       return `<div class="c-pz-pane">`
@@ -730,14 +686,12 @@ export default {
 
   mount(el, ctx) {
     ensureDefs();
-    const st = {el, ctx, board: null, list: null, pending: false, cancelRing: null, retrying: false, game: gameOf(ctx), sv: null, dr: null, kk: null, rm: null};
+    const st = {el, ctx, board: null, dash: null, pending: false, cancelRing: null, retrying: false, game: gameOf(ctx), sv: null, dr: null, kk: null, rm: null};
     HUB.set(ctx, st);
     el.addEventListener('click', e => onClick(st, e));
     if (st.game === null) {
-      patchAtmosphere(st);
-      // Also clear a hidden shelf immediately when this phone or another tab changes profile.
-      ctx.on('me', () => patchAtmosphere(st));
-      st.list = mountList(el.querySelector('.gm-list'), ctx, {play: id => (id === 'puzzles' && ready() && !daily.TEST ? playPuzzles(ctx) : ctx.nav(gamePath(id)))});
+      // (a game's own Play: Daily Puzzles straight into today's run, the others on their page)
+      st.dash = mountDash(el.querySelector('.dh'), ctx, {play: id => (id === 'puzzles' && ready() && !daily.TEST ? playPuzzles(ctx) : ctx.nav(gamePath(id)))});
       ctx.setBackTitle('Games'); // a game page's back button: short, so its title has the room
       // A phone with a finished game posts it from any visit to this tab.
       ui.whenIdle(syncSeventeen);
@@ -745,7 +699,7 @@ export default {
       ui.whenIdle(syncKick);
       ui.whenIdle(syncReturn);
       ctx.on('daily', type => onDaily(st, type));
-      ctx.timer(() => { st.list.tick(); st.list.refresh(false); patchEyebrow(st); }, 20000);
+      ctx.timer(() => { st.dash.tick(); st.dash.refresh('tick'); patchEyebrow(st); }, 20000);
       requestAnimationFrame(() => fitDate(st));
       if (document.fonts) document.fonts.ready.then(() => { if (HUB.get(ctx) === st) fitDate(st); });
       addEventListener('resize', st.fit = () => fitDate(st), {passive: true});
@@ -774,21 +728,21 @@ export default {
     const st = HUB.get(ctx);
     if (!st) return;
     st.pending = false;
-    patchAtmosphere(st);
-    // Back on the list from a game's page: its card catches up (a game just finished turns into its scoreboard).
-    if (st.game === null) { patchEyebrow(st); fitDate(st); if (st.list) st.list.refresh(true); patchPill(st, true); return; }
+    // Back on Home from a game's page: the dashboard catches up (a game just finished moves to Played today, the hero
+    // moves on).
+    if (st.game === null) { patchEyebrow(st); fitDate(st); if (st.dash) st.dash.show(); patchPill(st, true); return; }
     if (st.game === 'puzzles' && ready()) sync(st, true);
   },
 
   onHide(ctx) {
     const st = HUB.get(ctx);
-    if (st && st.list) st.list.hide();
+    if (st && st.dash) st.dash.hide();
   },
 
   update(ctx) {
     const st = HUB.get(ctx);
     if (!st) return;
-    if (st.game === null) { if (st.list) st.list.refresh(false); patchTestBtn(st); return; }
+    if (st.game === null) { if (st.dash) st.dash.refresh('update'); patchTestBtn(st); return; }
     if (st.game === 'puzzles') { if (ctx.reason !== 'params' && st.board) st.board.refresh({animate: false}); return; }
     if (st.game === '17-0') showSV(st);
     else if (st.game === 'drill') showDR(st);
@@ -799,11 +753,8 @@ export default {
   unmount(el, ctx) {
     const st = HUB.get(ctx);
     if (!st) return;
-    ctx.screen.classList.remove('gm-owner-light');
     if (st.fit) removeEventListener('resize', st.fit);
-    st.smoke?.remove();
-    st.smoke = null;
-    if (st.list) st.list.destroy();
+    if (st.dash) st.dash.destroy();
     if (st.cancelRing) st.cancelRing();
     if (st.board) st.board.destroy();
     if (st.sv === 'on' && SV) SV.unmount(el.querySelector('.c-sv-pane'), ctx);

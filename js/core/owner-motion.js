@@ -62,7 +62,7 @@ function scan(record, quiet = false) {
   nodes.forEach(el => {
     // Reveal a containing card/section once, never move all of its children again.
     for (let p = el.parentElement; p && p !== body; p = p.parentElement) if (set.has(p)) return;
-    if (el.closest('[hidden], [aria-hidden="true"], .gm-z, .gm-slot, .pf-chart, .pf-names')) return;
+    if (el.closest('[hidden], [aria-hidden="true"], .dh-rail, .dh-hero, .pf-chart, .pf-names')) return;
     const key = cardKey(el, body);
     if (record.seen.has(key) || record.pending.has(el)) return;
     if (quiet) {

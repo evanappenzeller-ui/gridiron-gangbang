@@ -1,1 +1,248 @@
-/* Home: a game's page, the hub sheet (js/views/dash-hub.js). */
+/* Home: a game's page, the hub sheet (js/views/dash-hub.js; Dec 2 2026, Evan: "Console dashboard (PlayStation 5, Xbox,
+   Netflix)"). The sheet lives in #overlays, outside #app, so everything here is in px and %, never cqw (the cases'
+   backs up close were sized by #app); what goes by the sheet's own width is a container query on the sheet.
+   Its head keeps the hero's dark treatment on every skin (the game's backdrop under a scrim, white words), as the
+   Media Room is always dark; the rest is the skin's: tokens for surfaces and ink, a darker gold and medals where a
+   light skin (Day, Old School) would wash them out.
+   The board rows are views/games.js rowHTML's (.gm-r…, the classes the Ale kit check reads), set here in px and scoped
+   to .dh-hub: nothing of the old shelf's stylesheet is needed for them. */
+.sheet.dh-hub {
+  --gc: #2457D6;
+  --dh-hub-cond: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --dh-hub-gold: var(--gold);
+  --dh-hub-rule: color-mix(in srgb, var(--ink) 12%, transparent);
+  container: dh-hub / inline-size;
+  overflow: hidden; /* (the head's backdrop takes the sheet's round corners) */
+}
+:root[data-light] .sheet.dh-hub { --dh-hub-gold: #7A5800; }
+.dh-hub > .sheet-body { padding: 0 0 max(20px, var(--sa-b)); }
+.dh-hub > .sheet-grab > span { background: rgba(255,255,255,.55); transition: opacity 160ms linear; }
+.dh-hub.is-scrolled > .sheet-grab > span { opacity: 0; } /* (the page runs under it once it's scrolled) */
+html.rm .dh-hub > .sheet-grab > span { transition: none; }
+/* its ✕ stays over the head while the page scrolls */
+.dh-hub-x { position: absolute; top: 6px; right: 6px; z-index: 4; color: #fff; isolation: isolate; }
+.dh-hub-x::after { content: ""; position: absolute; inset: 7px; z-index: -1; border-radius: 50%; background: rgba(6,9,14,.55); box-shadow: inset 0 0 0 1px rgba(255,255,255,.18); }
+.dh-hub-x > .ic { width: 16px; height: 16px; stroke-width: 2.4; }
+.dh-hub-x:focus-visible { outline: 2px solid #fff; outline-offset: -6px; }
+
+/* ================================================================ The head */
+.dh-hub-hd {
+  position: relative; isolation: isolate; overflow: hidden;
+  padding: 28px 16px 16px;
+  background: color-mix(in srgb, var(--gc) 40%, #0b0f14);
+  color: #fff;
+}
+.dh-hub-bg { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; }
+.dh-hub-hd::before {
+  content: ""; position: absolute; inset: 0; z-index: -1;
+  background: linear-gradient(180deg, rgba(255,255,255,.07), transparent 40%),
+    linear-gradient(100deg, rgba(6,9,14,.35) 0%, rgba(6,9,14,.78) 48%, rgba(6,9,14,.9) 100%);
+}
+.dh-hub-top { display: flex; align-items: center; gap: 14px; }
+.dh-hub-art {
+  flex: none; width: 96px; height: 128px; border-radius: 8px; overflow: hidden;
+  background: color-mix(in srgb, var(--gc) 40%, #0b0f14);
+  box-shadow: 0 12px 24px -8px rgba(0,0,0,.7), 0 0 0 1px rgba(255,255,255,.12);
+}
+.dh-hub-art > img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; }
+.dh-hub-txt { flex: 1 1 auto; min-width: 0; align-self: stretch; display: flex; flex-direction: column; justify-content: center; gap: 4px; }
+.dh-hub-h {
+  margin: 0; padding-right: 32px; /* (clear of the ✕) */
+  font: 800 22px/24px var(--dh-hub-cond); letter-spacing: .01em; text-transform: uppercase; color: #fff;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
+}
+.dh-hub-s { margin: 0; font: 500 14px/18px var(--font-text); color: rgba(255,255,255,.86); overflow-wrap: anywhere; }
+.dh-hub-cd { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.dh-hub-cd.is-soon { color: #FFC531; }
+.dh-hub-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 0; }
+.dh-hub-mark, .dh-hub-chip {
+  display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border-radius: 6px;
+  font: 800 11px/14px var(--font-text); font-style: normal; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap;
+}
+.dh-hub-mark.is-new { background: var(--tint); color: var(--on-tint); }
+.dh-hub-mark.is-beta { background: #2457D6; color: #fff; }
+.dh-hub-mark.is-test, .dh-hub-chip.is-wait { background: #FFC531; color: #241A00; }
+.dh-hub-mark.is-live, .dh-hub-chip.is-live { background: #E5383B; color: #fff; }
+.dh-hub-chip.is-neutral { background: rgba(4,8,18,.84); color: #fff; box-shadow: inset 0 0 0 1px rgba(255,255,255,.16); }
+.dh-hub-chip.is-neutral.is-gold { color: #FFC531; }
+:root[data-light] .dh-hub-hd { box-shadow: inset 0 -1px 0 var(--separator); }
+:root[data-radius="sharp"] .dh-hub-art { border-radius: 2px; }
+:root[data-skin="oldschool"] .dh-hub-h { font: 700 19px/23px var(--font-pixel); letter-spacing: 0; }
+html.lite .dh-hub-art { box-shadow: 0 0 0 1px rgba(255,255,255,.12); }
+
+/* ================================================================ Play, Pin, Favorites */
+.dh-hub-ctl { padding: 16px 16px 0; }
+.dh-hub-btns { display: flex; gap: 12px; }
+.dh-hub-play { flex: 1 1 auto; min-width: 0; height: 50px; font-weight: 700; }
+.dh-hub-pin { flex: none; width: 50px; height: 50px; padding: 0; }
+.dh-hub-pin > .ic { width: 22px; height: 22px; }
+.dh-hub-pin[aria-pressed="true"] { color: var(--dh-hub-gold); }
+.dh-hub-fav { display: flex; align-items: center; gap: 2px; min-height: 44px; margin: 2px 0 -6px; }
+.dh-hub-fav:empty { display: none; }
+.dh-hub-fav-t {
+  flex: 1 1 auto; min-width: 0; margin: 0;
+  font: 500 13px/18px var(--font-text); color: var(--ink-2); font-variant-numeric: tabular-nums;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.dh-hub-mv {
+  flex: none; height: 44px; padding: 0 8px; border-radius: 8px;
+  font: 600 15px/20px var(--font-text); color: var(--tint); white-space: nowrap;
+}
+.dh-hub-mv:last-child { margin-right: -8px; }
+.dh-hub-mv.is-pressed { opacity: .5; }
+
+/* ================================================================ The body */
+.dh-hub-bd { padding: 0 16px; }
+.dh-hub-sec { position: relative; margin-top: 22px; }
+.dh-hub-sh { margin: 0 0 10px; font: 700 15px/20px var(--font-text); color: var(--ink); }
+.dh-hub-sec.is-board .seg { margin-bottom: 12px; }
+.dh-hub-l { margin: 0; font: 500 15px/22px var(--font-text); color: var(--ink); }
+.dh-hub-l + .dh-hub-l { margin-top: 2px; }
+.dh-hub-l.is-hot { color: var(--dh-hub-gold); font-weight: 600; }
+.dh-hub-up { font-variant-numeric: tabular-nums; color: var(--ink-2); }
+.dh-hub-dot { display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: #30D158; vertical-align: 1px; }
+:root[data-light] .dh-hub-dot { background: #1E9E46; }
+
+/* ---- Daily Puzzles: today's puzzles */
+.dh-hub-steps { margin: 0; padding: 0; list-style: none; border-radius: 12px; overflow: hidden; background: var(--surface-2); }
+.dh-hub-steps > li + li { box-shadow: inset 0 1px 0 var(--dh-hub-rule); }
+.dh-hub-step { display: flex; align-items: center; gap: 12px; min-height: 50px; padding: 8px 10px 8px 12px; color: var(--ink); text-decoration: none; }
+.dh-hub-step.is-pressed { background: var(--fill); }
+.dh-hub-step:focus-visible { outline: 2px solid var(--tint); outline-offset: -2px; border-radius: 12px; }
+.dh-hub-step-ic { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; background: var(--fill); color: var(--ink); }
+.dh-hub-step-ic > .ic { width: 18px; height: 18px; }
+.dh-hub-step.is-done .dh-hub-step-ic { background: var(--tint-soft); color: var(--tint); }
+.dh-hub-step-t { flex: 1 1 auto; min-width: 0; font: 600 15px/19px var(--font-text); overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+.dh-hub-step-v { flex: none; font: 600 13px/18px var(--font-text); color: var(--tint); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dh-hub-step.is-done .dh-hub-step-v { color: var(--ink-2); font-weight: 500; }
+.dh-hub-step > .ic { flex: none; width: 14px; height: 14px; color: var(--ink-3); stroke-width: 2.4; }
+.dh-hub-share { height: 50px; }
+.dh-hub-link { display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 44px; margin-top: -10px; font: 600 15px/20px var(--font-text); color: var(--tint); text-decoration: none; }
+.dh-hub-link > .ic { width: 14px; height: 14px; stroke-width: 2.4; }
+.dh-hub-link.is-pressed { opacity: .5; }
+.dh-hub-link:focus-visible { outline: 2px solid var(--tint); outline-offset: -4px; border-radius: 10px; }
+
+/* ---- the countdown (views/board.js countdownHTML; a game's own words in the same markup) */
+.dh-hub .c-cd { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 0; font: 400 13px/18px var(--font-text); color: var(--ink-2); }
+.dh-hub .c-cd .ic { flex: none; stroke-width: 2; }
+.dh-hub .c-cd-v { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+.dh-hub .c-cd-new {
+  justify-content: space-between; gap: 12px; min-height: 52px; padding: 8px 8px 8px 16px; border-radius: 12px;
+  background: var(--tint-soft); color: var(--ink); font: 600 15px/20px var(--font-text);
+}
+.dh-hub .c-cd-nt { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+
+/* ---- your result (a finished daily game) */
+.dh-hub-res { display: flex; align-items: center; gap: 14px; padding: 12px; border-radius: 12px; background: var(--surface-2); }
+.dh-hub-res-v { flex: none; display: inline-flex; }
+.dh-hub-res-t { min-width: 0; }
+.dh-hub-res-h { margin: 0; font: 800 20px/22px var(--dh-hub-cond); letter-spacing: .01em; text-transform: uppercase; color: var(--ink); }
+.dh-hub-res-h.is-gold { color: var(--dh-hub-gold); }
+.dh-hub-res-l { margin: 2px 0 0; font: 500 13px/18px var(--font-text); color: var(--ink-2); }
+:root[data-skin="oldschool"] .dh-hub-res-h { font: 700 17px/22px var(--font-pixel); letter-spacing: 0; text-transform: none; }
+/* (views/games.js tileHTML: the number or letter, a small word under it; dark on every skin, as the chips are) */
+.dh-hub .gm-tile {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  width: auto; min-width: 72px; height: 72px; padding: 0 8px; border-radius: 14px;
+  background: #141A26; box-shadow: inset 0 0 0 1px rgba(255,255,255,.1);
+}
+.dh-hub .gm-tile > b { font: 800 26px/28px var(--dh-hub-cond); color: #EEF0F4; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.dh-hub .gm-tile > small { font: 600 10px/13px var(--font-text); letter-spacing: .06em; text-transform: uppercase; color: rgba(238,240,244,.66); }
+.dh-hub .gm-tile.is-gold { background: #2A2412; box-shadow: inset 0 0 0 1.5px #FFC531; }
+.dh-hub .gm-tile.is-gold > b { color: #FFC531; }
+.dh-hub .gm-tile.is-W { background: #12281F; box-shadow: inset 0 0 0 1.5px #3EF08F; }
+.dh-hub .gm-tile.is-W > b { color: #3EF08F; }
+.dh-hub .gm-tile.is-L { background: #2B1519; box-shadow: inset 0 0 0 1.5px #FF5C5C; }
+.dh-hub .gm-tile.is-L > b { color: #FF5C5C; }
+
+/* ================================================================ The Leaderboard */
+.dh-hub-me { margin: 0 0 6px 2px; font: 800 11px/14px var(--font-text); letter-spacing: .1em; text-transform: uppercase; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.dh-hub-bh { margin-top: 18px; }
+.dh-hub-note { margin: 0; padding: 18px 12px; border-radius: 12px; background: var(--surface-2); text-align: center; font: 500 14px/20px var(--font-text); color: var(--ink-2); }
+.dh-hub-rows { display: flex; flex-direction: column; gap: 2px; }
+.dh-hub .gm-r {
+  display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 48px; padding: 6px 10px; border-radius: 10px;
+  font: 600 15px/19px var(--font-text); color: var(--ink);
+}
+.dh-hub .gm-r.is-me { background: color-mix(in srgb, var(--gc) 22%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gc) 55%, transparent); }
+.dh-hub .gm-r-rk { flex: none; width: 20px; text-align: center; font: 800 17px/20px var(--dh-hub-cond); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.dh-hub .gm-r-rk.is-r1 { color: #F2C230; }
+.dh-hub .gm-r-rk.is-r2 { color: #D3D9E4; }
+.dh-hub .gm-r-rk.is-r3 { color: #D9955C; }
+:root[data-light] .dh-hub .gm-r-rk.is-r1 { color: #8A6400; }
+:root[data-light] .dh-hub .gm-r-rk.is-r2 { color: #5E6672; }
+:root[data-light] .dh-hub .gm-r-rk.is-r3 { color: #8F4A14; }
+.dh-hub .gm-r-av { flex: none; display: inline-flex; }
+.dh-hub .gm-r-nm { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.dh-hub .gm-r-t { min-width: 0; font: 600 15px/19px var(--font-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* (a line under the name may run on: a puzzle day's parts, a boosted run's tag on a narrow phone) */
+.dh-hub .gm-r-s {
+  font: 500 12px/16px var(--font-text); color: var(--ink-2); opacity: 1; white-space: normal; overflow: hidden;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3;
+}
+.dh-hub .gm-r-you {
+  margin-left: 4px; padding: 2px 5px 1px; border-radius: 4px; background: var(--tint); color: var(--on-tint);
+  font: 800 9px/12px var(--font-text); font-style: normal; letter-spacing: .08em; vertical-align: 2px;
+}
+.dh-hub .gm-r-you.is-g { background: #FFD23F; color: #141414; }
+:root[data-light] .dh-hub .gm-r-you:not(.is-g) { background: var(--ink); color: var(--surface-1); } /* (Day's orange under white is 3:1) */
+.dh-hub .gm-r-v { flex: none; font: 800 17px/20px var(--dh-hub-cond); color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dh-hub .gm-r-v.is-gold { color: var(--dh-hub-gold); }
+.dh-hub .gm-r-vs { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+/* what the place pays in Keepfall's Ale (the ranked games' Today): the tankard and "+5,000" */
+.dh-hub .gm-r-ale { flex: none; display: inline-flex; align-items: center; gap: 2px; margin: 0; font: 800 12px/14px var(--dh-hub-cond); color: #F4AE42; font-variant-numeric: tabular-nums; white-space: nowrap; }
+:root[data-light] .dh-hub .gm-r-ale { color: #8A5200; }
+.dh-hub .gm-r-ale > .rl-coin { width: 13px; height: 13px; }
+/* a graded game's letter (the Two-Minute Drill), coloured by it as on the drill's own board */
+.dh-hub .gm-r-gr {
+  flex: none; min-width: 30px; padding: 3px 5px 2px; border-radius: 6px; text-align: center;
+  font: 800 14px/16px var(--dh-hub-cond); background: var(--fill); color: var(--ink); box-shadow: inset 0 0 0 1px var(--dh-hub-rule);
+}
+.dh-hub .gm-r-gr.is-A { background: rgba(48,209,88,.2); color: #4BE07A; }
+.dh-hub .gm-r-gr.is-B { background: rgba(10,132,255,.22); color: #6DB4FF; }
+.dh-hub .gm-r-gr.is-C { background: rgba(255,214,10,.17); color: #FFD60A; }
+.dh-hub .gm-r-gr.is-D, .dh-hub .gm-r-gr.is-F { background: rgba(255,69,58,.2); color: #FF7A70; }
+:root[data-light] .dh-hub .gm-r-gr.is-A { background: rgba(30,140,60,.14); color: #14692E; }
+:root[data-light] .dh-hub .gm-r-gr.is-B { background: rgba(10,100,220,.12); color: #0B4FA8; }
+:root[data-light] .dh-hub .gm-r-gr.is-C { background: rgba(200,150,0,.16); color: #6E5200; }
+:root[data-light] .dh-hub .gm-r-gr.is-D, :root[data-light] .dh-hub .gm-r-gr.is-F { background: rgba(200,40,30,.12); color: #A3271C; }
+.dh-hub .gm-r-gr + .gm-r-v, .dh-hub .gm-r-gr + .gm-r-vs { min-width: 62px; text-align: right; } /* (the letters in a column) */
+/* 17–0's names, once you've played: a tap shows the team */
+.dh-hub .gm-r-w { display: contents; }
+.dh-hub button.gm-r { width: 100%; text-align: left; -webkit-tap-highlight-color: transparent; }
+.dh-hub button.gm-r.is-pressed { background: var(--fill); }
+.dh-hub button.gm-r.is-me.is-pressed { background: color-mix(in srgb, var(--gc) 34%, transparent); }
+.dh-hub button.gm-r:focus-visible { outline: 2px solid var(--tint); outline-offset: -2px; }
+.dh-hub .dh-hub-best { background: color-mix(in srgb, var(--dh-hub-gold) 10%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dh-hub-gold) 42%, transparent); }
+.dh-hub .dh-hub-best.is-pressed { background: color-mix(in srgb, var(--dh-hub-gold) 20%, transparent); }
+.dh-hub-best .gm-r-rk { display: inline-flex; justify-content: center; color: var(--dh-hub-gold); }
+.dh-hub-best .gm-r-rk > .ic { width: 16px; height: 16px; }
+.dh-hub .dh-hub-best .gm-r-t { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+:root[data-radius="sharp"] .dh-hub .gm-r, :root[data-radius="sharp"] .dh-hub-note, :root[data-radius="sharp"] .dh-hub-steps,
+:root[data-radius="sharp"] .dh-hub-res, :root[data-radius="sharp"] .dh-hub .c-cd-new { border-radius: 3px; }
+
+/* ================================================================ About: the printed back its case had */
+.dh-hub-fig { margin: 0; }
+.dh-hub-fig > img { display: block; width: 100%; height: auto; border-radius: var(--r-card); background: color-mix(in srgb, var(--gc) 30%, #0b0f14); }
+.dh-hub-caps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 8px; text-align: center; }
+.dh-hub-caps > b { font: 800 12px/16px var(--dh-hub-cond); letter-spacing: .14em; color: var(--ink-2); }
+.dh-hub-pitch { margin: 10px 0 0; text-align: center; font: 800 18px/22px var(--dh-hub-cond); letter-spacing: .04em; text-transform: uppercase; color: var(--ink); }
+:root[data-skin="oldschool"] .dh-hub-pitch { font: italic 700 17px/22px var(--font-pixel); letter-spacing: 0; text-transform: none; }
+
+/* ================================================================ A mouse over what can be pressed */
+@media (hover: hover) and (pointer: fine) {
+  .dh-hub-step:hover, .dh-hub button.gm-r:hover { background: var(--fill); }
+  .dh-hub button.gm-r.is-me:hover { background: color-mix(in srgb, var(--gc) 30%, transparent); }
+  .dh-hub .dh-hub-best:hover { background: color-mix(in srgb, var(--dh-hub-gold) 16%, transparent); }
+  .dh-hub-mv:hover, .dh-hub-link:hover { opacity: .8; }
+}
+
+/* ================================================================ A narrow sheet (under 375) */
+@container dh-hub (max-width: 374px) {
+  .dh-hub-art { width: 84px; height: 112px; }
+  .dh-hub-top { gap: 12px; }
+  .dh-hub-s { font-size: 13px; line-height: 17px; }
+  .dh-hub-fav-t { font-size: 12px; }
+  .dh-hub-mv { padding: 0 6px; font-size: 14px; }
+  .dh-hub-mv:last-child { margin-right: -6px; }
+}

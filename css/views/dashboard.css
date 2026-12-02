@@ -1,1 +1,240 @@
-/* Home: the console dashboard (js/views/dashboard.js). */
+/* Home's console dashboard (views/dashboard.js; Dec 2 2026, Evan: "Console dashboard (PlayStation 5, Xbox, Netflix)"):
+   one game leads (the hero: its cover, where it stands, Play) and every other game is a 3:4 tile in a row swiped along.
+   Sizes go by the app's frame (cqw: #app is the container, the same upright or with the phone on its side); a game's
+   page (the sheet a tile opens) is css/views/dash-hub.css. Class prefix dh-. Owner: PUZZLES. */
+
+/* ---------------------------------------------------------------- The frame */
+.dh {
+  position: relative; margin-top: 8px;
+  /* a tile: 2.6 across a phone (the last one always peeks off the edge), never wider than 140 */
+  --dh-tile: clamp(108px, calc((100cqw - 16px) / 2.6 - 12px), 140px);
+  --dh-gap: 12px;
+  /* nothing in it is text to select: a held finger pins a tile, it never brings up the loupe */
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+}
+@container app (max-width: 359px) { .dh { --dh-gap: 10px; } }
+/* (the date over it stays in front of the wash, also while Home's first reveal makes .dh a layer of its own) */
+.screen.v-puzzles[data-path="/puzzles"] .lt { z-index: 1; }
+
+/* The wash: the hero's blurred backdrop behind the top of the page, fading out downward (dark skins only). It runs up
+   past the top of the screen, which cuts it off, so its top edge never shows whatever the title's height. */
+.dh-amb {
+  position: absolute; z-index: -1; pointer-events: none;
+  left: calc(-1 * var(--gutter)); right: calc(-1 * var(--gutter)); top: -200px; height: 640px;
+  -webkit-mask-image: linear-gradient(#000 0, #000 55%, transparent); mask-image: linear-gradient(#000 0, #000 55%, transparent);
+}
+.dh-amb > img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; opacity: 0; transition: opacity 360ms linear; }
+.dh-amb > img.is-on { opacity: .42; }
+.dh-amb > img:not([src]) { visibility: hidden; }
+.dh-amb.is-still > img { transition: none; }
+:root[data-light] .dh-amb { display: none; }
+
+/* ---------------------------------------------------------------- The hero ("Up next")
+   Dark with white text on every skin (as the Media Room is always dark): the game's backdrop under a scrim. */
+.dh-hero {
+  --p: 14px; --ph: 48px; --hc: clamp(148px, calc((100cqw - 32px) * .5), 208px);
+  position: relative; isolation: isolate; overflow: hidden; padding: var(--p); border-radius: var(--r-hero);
+  background: #0b0f14; color: #fff;
+  box-shadow: 0 18px 40px -18px rgba(0,0,0,.9);
+}
+@supports (color: color-mix(in srgb, red 50%, blue)) { .dh-hero { background: color-mix(in srgb, var(--gc) 40%, #0b0f14); } }
+@container app (max-width: 359px) { .dh-hero { --p: 12px; --ph: 44px; } }
+@container app (min-width: 420px) { .dh-hero { --p: 16px; } }
+.dh-hero-bg { position: absolute; inset: 0; z-index: -3; width: 100%; height: 100%; max-width: none; object-fit: cover; }
+.dh-hero-bg.is-old { z-index: -2; }
+.dh-hero::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(180deg, rgba(255,255,255,.07), transparent 40%),
+    linear-gradient(100deg, rgba(6,9,14,.35) 0%, rgba(6,9,14,.78) 48%, rgba(6,9,14,.9) 100%);
+}
+/* (its hairline: over the picture, which an inset shadow on the card itself would sit under) */
+.dh-hero::after { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); }
+:root[data-skin="prime"] .dh-hero { box-shadow: 0 18px 40px -18px rgba(0,0,0,.9), 0 0 40px -16px var(--glow); }
+:root[data-light] .dh-hero { box-shadow: 0 14px 30px -18px rgba(0,0,0,.5), 0 0 0 1px var(--separator); }
+html.lite .dh-hero { box-shadow: none; }
+.dh-hero-main { display: flex; gap: var(--p); height: var(--hc); }
+.dh-hero-art { flex: none; display: block; width: calc(var(--hc) * .75); height: var(--hc); border-radius: 8px; cursor: pointer; }
+.dh-hero-art > img {
+  width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; border-radius: 8px;
+  box-shadow: 0 12px 24px -8px rgba(0,0,0,.7), 0 0 0 1px rgba(255,255,255,.12);
+}
+html.lite .dh-hero-art > img { box-shadow: 0 0 0 1px rgba(255,255,255,.12); }
+:root[data-radius="sharp"] .dh-hero-art, :root[data-radius="sharp"] .dh-hero-art > img { border-radius: 2px; }
+/* the words beside the cover: what it is at the top, the day's bar or its marks at the foot */
+.dh-hero-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.dh-eyebrow {
+  display: flex; align-items: center; gap: 6px; min-width: 0;
+  font: 800 11px/14px var(--font-text); letter-spacing: .12em; text-transform: uppercase; color: #E6ECF5;
+}
+@supports (color: color-mix(in srgb, red 50%, blue)) { .dh-eyebrow { color: color-mix(in srgb, var(--gc) 35%, #fff); } }
+.dh-eyebrow > span { min-width: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.dh-eyedot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--tint); }
+:root[data-light] .dh-eyedot { background: #7CF058; } /* (a light skin's tint is for light paper: the hero is dark) */
+.dh-hero.is-test .dh-eyedot { background: #FFC531; }
+.dh-hero-h {
+  margin-top: 6px; font: 800 24px/26px "Barlow Condensed", "Arial Narrow", sans-serif; text-transform: uppercase; letter-spacing: .01em;
+  max-height: 52px; overflow: hidden; overflow-wrap: anywhere; text-wrap: balance; /* (two lines: views/dashboard.js fitName brings a longer one down to fit) */
+}
+@container app (max-width: 359px) { .dh-hero-h { font-size: 20px; line-height: 22px; max-height: 44px; } }
+@container app (min-width: 420px) { .dh-hero-h { font-size: 26px; line-height: 28px; max-height: 56px; } }
+@container app (min-width: 480px) { .dh-hero-h { font-size: 28px; line-height: 30px; max-height: 60px; } }
+:root[data-skin="oldschool"] .dh-hero-h { font-family: var(--font-pixel); font-weight: 700; letter-spacing: 0; }
+.dh-hero-s {
+  margin-top: 6px; font: 400 14px/18px var(--font-text); color: rgba(255,255,255,.86); font-variant-numeric: tabular-nums;
+  overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3;
+}
+@container app (max-width: 374px) { .dh-hero-s { font-size: 13px; line-height: 17px; } }
+.dh-hero [data-dh-cd].is-soon { color: #FFC531; }
+.dh-hero-foot { margin-top: auto; padding-top: 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 0; }
+.dh-hero-foot:empty { display: none; }
+/* Daily Puzzles' bar: a segment a puzzle, filled as far as it's played, gold when every point of it was won */
+.dh-hbar, .dh-bar { display: flex; gap: 4px; }
+.dh-hbar { flex: 1 0 100%; }
+.dh-hbar > b, .dh-bar > b { position: relative; flex: 1; height: 4px; border-radius: 2px; overflow: hidden; background: rgba(255,255,255,.26); }
+.dh-hbar > b::after, .dh-bar > b::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: #7CF058; transform-origin: 0 50%; transform: scaleX(var(--f, 0)); transition: transform 300ms var(--spring-smooth); }
+.dh-hbar > b.is-p::after, .dh-bar > b.is-p::after { background: #FFC531; }
+.dh-fmark, .dh-mark, .dh-chip {
+  height: 20px; padding: 0 7px; border-radius: 6px; font: 800 11px/20px var(--font-text); font-style: normal; letter-spacing: .04em; text-transform: uppercase;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.dh-fmark { background: rgba(255,255,255,.16); color: #fff; }
+.dh-fmark.is-live { background: #E5383B; }
+.dh-fmark.is-new { background: #7CF058; color: #06210A; }
+.dh-fmark.is-beta { background: #2457D6; }
+.dh-fmark.is-test { background: #FFC531; color: #241A00; }
+/* Play, and the square beside it (the game's page: its leaderboard or what it's about; Decline for a live challenge) */
+.dh-hero-ctas { display: flex; gap: 10px; margin-top: 12px; }
+.dh-play.btn { flex: 1; width: auto; min-width: 0; height: var(--ph); padding: 0 14px; font: 700 17px/22px var(--font-text); }
+.dh-play > .ic { flex: none; width: 20px; height: 20px; }
+.dh-play[aria-disabled="true"] > .ic { display: none; }
+.dh-more {
+  flex: none; width: var(--ph); height: var(--ph); display: grid; place-items: center; border-radius: 12px; color: #fff;
+  background: rgba(255,255,255,.14); box-shadow: inset 0 0 0 1px rgba(255,255,255,.18);
+  transition: transform var(--spring-snappy-dur) var(--spring-snappy), background-color 160ms;
+}
+.dh-more[hidden] { display: none; }
+.dh-more.is-pressed { transform: scale(.94); background: rgba(255,255,255,.24); transition: none; }
+.dh-more:focus-visible, .dh-play:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+:root[data-radius="sharp"] .dh-more { border-radius: 6px; }
+@media (hover: hover) and (pointer: fine) { .dh-more:hover { background: rgba(255,255,255,.22); } }
+
+/* ---------------------------------------------------------------- Rows */
+.dh-row { margin-top: 24px; }
+.dh-row.is-opening { clip-path: inset(0 -100vw); } /* (a new row opening: cut top and bottom only, the rail runs to the screen's edges) */
+.dh-rh { display: flex; align-items: baseline; gap: 12px; margin: 0 0 10px; min-width: 0; }
+.dh-rh > h2 { flex: none; max-width: 100%; font: 700 17px/22px var(--font-text); letter-spacing: 0; text-transform: none; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@container app (max-width: 359px) { .dh-rm > .dh-lead { display: none; } } /* (no room beside the title: "resets in 4h 51m" alone) */
+.dh-rm { flex: 1; min-width: 0; text-align: right; font: 400 13px/18px var(--font-text); color: var(--ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* a rail runs to the screen's edges; its own room above and below keeps a lifted tile and a focus ring whole */
+.dh-rail {
+  display: flex; gap: var(--dh-gap); margin: -8px calc(-1 * var(--gutter)) 0; padding: 8px var(--gutter) 6px; scroll-padding-inline: var(--gutter);
+  overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+}
+.dh-rail::-webkit-scrollbar { display: none; }
+.dh-rail.is-dragging { scroll-snap-type: none; }
+.dh-cell { position: relative; flex: none; width: var(--dh-tile); scroll-snap-align: start; }
+/* (the last row clear of the dock's fade) */
+.dh > .dh-row:last-of-type { margin-bottom: 20px; }
+/* a mouse's arrows, at the header's right: only for a fine pointer, and only when the rail runs on */
+.dh-arrs { display: none; flex: none; gap: 6px; align-self: center; margin-block: -5px; } /* (32px buttons in a 22px header: the row keeps its height) */
+.dh-arr {
+  position: relative; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%;
+  background: var(--fill); color: var(--ink); transition: opacity 160ms, background-color 160ms;
+}
+.dh-arr::before { content: ""; position: absolute; inset: -6px; }
+.dh-arr > .ic { width: 18px; height: 18px; }
+.dh-arr:disabled { opacity: .3; }
+@media (hover: hover) and (pointer: fine) {
+  .dh-row.has-over .dh-arrs { display: flex; }
+  .dh-arr:not(:disabled):hover { background: var(--surface-3); }
+}
+
+/* ---------------------------------------------------------------- Tiles */
+.dh-tile { display: block; width: 100%; text-align: left; color: inherit; touch-action: pan-x pan-y; scroll-margin: 24px 16px 112px; -webkit-tap-highlight-color: transparent; }
+.dh-tile:focus-visible { outline: none; }
+.dh-tile:focus-visible .dh-art { outline: 2px solid var(--tint); outline-offset: 3px; }
+.dh-art {
+  position: relative; display: block; width: 100%; aspect-ratio: 3 / 4; border-radius: var(--r-card); overflow: hidden;
+  background: #151B26;
+  box-shadow: 0 10px 24px -12px rgba(0,0,0,.8);
+  transition: transform var(--spring-snappy-dur) var(--spring-snappy), box-shadow 180ms ease;
+}
+@supports (color: color-mix(in srgb, red 50%, blue)) { .dh-art { background: color-mix(in srgb, var(--gc, #2C3A55) 40%, #0b0f14); } }
+.dh-art::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); }
+:root[data-light] .dh-art { box-shadow: var(--pixel-shadow); }
+:root[data-light] .dh-art::after { box-shadow: inset 0 0 0 1px rgba(0,0,0,.06); }
+.dh-art > img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; object-position: 50% 0; }
+/* press, hover, lift */
+.dh-tile.is-pressed .dh-art { transform: scale(.97); transition-duration: 120ms; transition-timing-function: ease-out; }
+@media (hover: hover) and (pointer: fine) { .dh-tile:hover .dh-art { transform: translateY(-2px); } .dh-tile.is-pressed .dh-art { transform: scale(.97); } }
+.dh-tile.is-lift .dh-art, .dh-tile.is-lift.is-pressed .dh-art {
+  transform: scale(1.06); transition: transform 180ms var(--spring-smooth), box-shadow 180ms ease;
+  box-shadow: 0 0 0 2px var(--tint), 0 22px 34px -12px rgba(0,0,0,.9);
+}
+.dh-cell.is-drag { z-index: 3; }
+.dh-rail.is-dragging .dh-cell:not(.is-drag) { transition: transform 200ms var(--spring-smooth); }
+/* a game that crossed to another row: a stand-in flies over both rails while its tile waits where it lands, then the
+   tile glows once in its game's colour */
+.dh-fly { position: absolute; z-index: 4; margin: 0; list-style: none; pointer-events: none; }
+.dh-cell.is-flying { visibility: hidden; }
+.dh-cell.is-moved .dh-art { animation: dh-glow 600ms ease-out; }
+@keyframes dh-glow {
+  0% { box-shadow: 0 0 0 2px var(--gc, #7CF058), 0 0 26px 2px var(--gc, #7CF058); }
+  100% { box-shadow: 0 0 0 0 transparent, 0 10px 24px -12px rgba(0,0,0,.8); }
+}
+/* under the art: the name, then where it stands (a signal's words in gold) */
+.dh-nm, .dh-st { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dh-nm { margin-top: 7px; font: 600 13px/17px var(--font-text); color: var(--ink); }
+.dh-st { margin-top: 1px; font: 500 12px/16px var(--font-text); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.dh-st.is-hot { color: var(--gold); }
+:root[data-light] .dh-st.is-hot { color: #7A5800; }
+/* on the art: a mark (top left), a dot or the pinned star (top right), a chip (bottom left), the day's bar */
+.dh-art > i { position: absolute; font-style: normal; }
+.dh-mark { top: 6px; left: 6px; max-width: calc(100% - 40px); }
+.dh-mark.is-new { background: var(--tint); color: var(--on-tint); }
+.dh-mark.is-beta { background: #2457D6; color: #fff; }
+.dh-mark.is-test { background: #FFC531; color: #241A00; }
+.dh-mark.is-ep { background: rgba(4,8,18,.84); color: #fff; }
+.dh-chip { left: 6px; bottom: 6px; max-width: calc(100% - 12px); background: rgba(4,8,18,.84); color: #fff; }
+.dh-chip.has-bar { bottom: 16px; }
+.dh-chip.is-gold { color: #FFC531; }
+.dh-chip.is-wait { background: #FFC531; color: #241A00; }
+.dh-chip.is-live { background: #E5383B; color: #fff; }
+@container app (max-width: 359px) { .dh-mark, .dh-chip { font-size: 10px; } }
+.dh-bar { left: 6px; right: 6px; bottom: 6px; }
+.dh-dot { top: 7px; right: 7px; width: 10px; height: 10px; border-radius: 50%; background: #FFC531; box-shadow: 0 0 0 2px rgba(4,8,18,.84); }
+.dh-dot.is-live { background: #E5383B; animation: dh-pulse 1.2s ease-in-out infinite alternate; }
+@keyframes dh-pulse { from { opacity: .45; } to { opacity: 1; } }
+/* (the one animation on Home that never ends: stopped while Home is under a game's page or another tab shows) */
+.screen[data-under] .dh-dot.is-live, .tab-layer[hidden] .dh-dot.is-live { animation-play-state: paused; }
+.dh-star { top: 5px; right: 5px; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; background: rgba(4,8,18,.84); color: #FFC531; }
+.dh-star > .ic { width: 13px; height: 13px; }
+/* an episode: its poster, the week on it, a play glyph, how far it's watched; the mic under a poster that can't load */
+.dh-ph { position: absolute; inset: 0; display: none; place-items: center; color: rgba(255,255,255,.34); }
+.dh-ph > .ic { width: 34px; height: 34px; }
+.dh-art.is-broken > .dh-ph { display: grid; }
+.dh-art.is-broken > img, .dh-art.is-broken > .dh-playg { visibility: hidden; }
+.dh-playg { left: 50%; top: 50%; width: 26px; height: 26px; margin: -13px 0 0 -13px; display: grid; place-items: center; border-radius: 50%; background: rgba(4,8,18,.84); color: #fff; opacity: .7; }
+.dh-playg > .ic { width: 12px; height: 12px; margin-left: 1px; }
+.dh-prog { left: 0; right: 0; bottom: 0; height: 3px; background: rgba(255,255,255,.3); }
+.dh-prog > b { display: block; height: 100%; background: #E5383B; }
+/* Favorites before anything's pinned: a dashed tile that says how, and a cross to put it away */
+.dh-tip {
+  position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 3 / 4; padding: 26px 10px 12px; border-radius: var(--r-card);
+  border: 1.5px dashed var(--ink-4, var(--ink-3)); color: var(--ink-2); text-align: center;
+}
+.dh-tip-t { font: 500 13px/17px var(--font-text); }
+.dh-tip-x { position: absolute; top: 2px; right: 2px; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; color: var(--ink-2); }
+.dh-tip-x::before { content: ""; position: absolute; inset: -6px; }
+.dh-tip-x > .ic { width: 16px; height: 16px; }
+.dh-tip-x:focus-visible { outline: 2px solid var(--tint); outline-offset: -2px; }
+
+/* ---------------------------------------------------------------- Reduced motion: nothing scales, slides or pulses */
+html.rm .dh-art, html.rm .dh-more, html.rm .dh-amb > img, html.rm .dh-hbar > b::after, html.rm .dh-bar > b::after, html.rm .dh-rail.is-dragging .dh-cell { transition: none; }
+html.rm .dh-tile.is-pressed .dh-art, html.rm .dh-tile:hover .dh-art, html.rm .dh-tile.is-lift .dh-art, html.rm .dh-more.is-pressed { transform: none; }
+html.rm .dh-dot.is-live, html.rm .dh-cell.is-moved .dh-art { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .dh-art, .dh-more, .dh-amb > img, .dh-hbar > b::after, .dh-bar > b::after, .dh-rail.is-dragging .dh-cell { transition: none; }
+  .dh-tile.is-pressed .dh-art, .dh-tile:hover .dh-art, .dh-tile.is-lift .dh-art, .dh-more.is-pressed { transform: none; }
+  .dh-dot.is-live, .dh-cell.is-moved .dh-art { animation: none; }
+}
