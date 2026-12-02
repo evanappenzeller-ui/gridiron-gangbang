@@ -10,7 +10,7 @@ html.is-blitz #tabbar { opacity: 0; visibility: hidden; pointer-events: none; }
 .bb { position: absolute; inset: 0; overflow: hidden; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .bb-stage { position: absolute; inset: 0; touch-action: none; }
 .bb-cv { display: block; width: 100%; height: 100%; }
-.bb-logo, .bb-score b, .bb-coins b, .bb-kick, .bb-banner, .bb-hint, .bb-btn, .bb-stats b, .bb-yd, .bb-best, .bb-h {
+.bb-logo, .bb-score b, .bb-coins b, .bb-kick, .bb-banner, .bb-hint, .bb-btn, .bb-stats > span > b, .bb-yd, .bb-best, .bb-h {
   font-family: "Barlow Condensed", "Arial Narrow", sans-serif; font-weight: 800;
 }
 
@@ -89,9 +89,9 @@ html.rm .bb-card { animation: none; }
 .bb-how { margin: 0 auto 12px; max-width: 32ch; font-size: 14px; line-height: 1.35; color: rgba(255,255,255,.78); }
 .bb-h { margin: 0 0 14px; font-size: 34px; text-transform: uppercase; letter-spacing: .04em; }
 .bb-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 0 0 14px; }
-.bb-stats span { display: grid; gap: 2px; padding: 8px 4px; border-radius: 12px; background: rgba(255,255,255,.06); }
-.bb-stats b { font-size: 24px; line-height: 1; font-variant-numeric: tabular-nums; }
-.bb-stats small { font-size: 11px; color: rgba(255,255,255,.6); letter-spacing: .04em; }
+.bb-stats > span { display: grid; gap: 2px; padding: 8px 4px; border-radius: 12px; background: rgba(255,255,255,.06); }
+.bb-stats > span > b { font-size: 24px; line-height: 1; font-variant-numeric: tabular-nums; }
+.bb-stats > span > small { font-size: 11px; color: rgba(255,255,255,.6); letter-spacing: .04em; }
 .bb-yd { margin: 2px 0 0; display: flex; justify-content: center; align-items: baseline; gap: 6px; }
 .bb-yd b { font-size: 72px; line-height: .9; font-variant-numeric: tabular-nums; }
 .bb-yd small { font-size: 20px; color: #FFD23F; letter-spacing: .1em; }
@@ -106,6 +106,10 @@ html.rm .bb-card { animation: none; }
   .bb-row .bb-btn { padding: 0 10px; gap: 6px; font-size: 17px; }
   .bb-row:has(.bb-hs) .bb-btn.is-go svg { display: none; }
   .bb-row .bb-hs { min-width: 0; padding: 0 8px; }
+  .bb-row .bb-btn:not(.is-go):not(.is-icon) { flex: 0 0 auto; width: auto; } /* (Leave, End run: their own width; the go button the rest) */
+  .bb-links .bb-link { gap: 4px; padding-left: 8px; padding-right: 6px; } /* (the base rules come later: these outrank them) */
+  .bb-links .bb-link > svg { width: 14px; height: 14px; flex-basis: 14px; }
+  .bb-links .bb-link b { font-size: 15px; letter-spacing: .03em; }
 }
 .bb-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 50px; width: 100%; padding: 0 16px;
@@ -118,7 +122,8 @@ html.rm .bb-card { animation: none; }
 .bb-btn.is-go:active { box-shadow: 0 2px 0 #A9780A; }
 .bb-btn:focus-visible, .bb-icon:focus-visible { outline: 3px solid #7FE3FF; outline-offset: 2px; }
 /* (a small phone: the how-to goes, so the title card clears him crouched behind the wall; the run shows HOLD TO FLY) */
-@media (max-height: 600px) { .bb-title-card .bb-how { display: none; } }
+/* (and under 661 px tall the how-to and the challenges list go: the card clears him with a two-line leader line) */
+@media (max-height: 660px) { .bb-title-card .bb-how, .bb-title-card .bb-chl { display: none; } }
 @media (max-height: 520px) {
   .bb-cardw { align-items: center; padding-bottom: 12px; }
   .bb-over-card .bb-links { margin-bottom: 6px; } .bb-over-card .bb-link { min-height: 40px; }
@@ -143,7 +148,7 @@ html.rm .bb-card { animation: none; }
 .bb-link em { font-style: normal; color: #fff; font-size: 12px; line-height: 1.15; overflow: hidden; min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
 .bb-link em:empty { display: none; }
 .bb-link:active { background: rgba(255,210,63,.2); }
-.bb-link:focus-visible, .bb-tab:focus-visible, .bb-buy:focus-visible, .bb-hs:focus-visible { outline: 3px solid #7FE3FF; outline-offset: 2px; }
+.bb-link:focus-visible, .bb-tab:focus-visible, .bb-buy:focus-visible, .bb-hs:focus-visible, .bb-lvl:focus-visible, .bb-gr-h:focus-visible, .bb-gitem:focus-visible { outline: 3px solid #7FE3FF; outline-offset: 2px; }
 /* the go button with the Head Start switch beside it (while one's held) */
 .bb-gorow { display: flex; gap: 8px; }
 .bb-gorow .bb-btn { flex: 1; }
@@ -166,8 +171,10 @@ html.rm .bb-card { animation: none; }
 
 /* ---------------------------------------------------------------- The leaderboard */
 /* (sized by the layout, not the viewport: the app's portrait lock turns a sideways phone, so 100svh would be its short side) */
-.bb[data-mode="board"] .bb-cardw, .bb[data-mode="shop"] .bb-cardw { align-items: start; grid-template-rows: minmax(0, 1fr); background: rgba(7,10,20,.66); padding-top: calc(var(--sa-t) + 60px); }
-.bb[data-mode="board"] .bb-score, .bb[data-mode="board"] .bb-coins, .bb[data-mode="shop"] .bb-score, .bb[data-mode="shop"] .bb-coins { visibility: hidden; }
+.bb[data-mode="board"] .bb-cardw, .bb[data-mode="shop"] .bb-cardw, .bb[data-mode="goals"] .bb-cardw { align-items: start; grid-template-rows: minmax(0, 1fr); background: rgba(7,10,20,.66); padding-top: calc(var(--sa-t) + 60px); }
+.bb[data-mode="board"] .bb-score, .bb[data-mode="board"] .bb-coins, .bb[data-mode="shop"] .bb-score, .bb[data-mode="shop"] .bb-coins,
+.bb[data-mode="goals"] .bb-score, .bb[data-mode="goals"] .bb-coins, .bb[data-mode="level"] .bb-score, .bb[data-mode="level"] .bb-coins { visibility: hidden; }
+.bb[data-mode="level"] .bb-cardw { align-items: center; grid-template-rows: minmax(0, 1fr); background: rgba(7,10,20,.66); padding-top: calc(var(--sa-t) + 60px); }
 .bb-board-card { display: flex; flex-direction: column; max-height: 100%; min-height: 0; text-align: left; }
 .bb-board-h { display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 10px; font-size: 30px; }
 .bb-board-h svg { width: 24px; height: 24px; color: #FFD23F; }
@@ -226,3 +233,112 @@ html.rm .bb-card { animation: none; }
 .bb-tag.is-on { color: #6BE08F; background: rgba(107,224,143,.12); }
 .bb-tag svg { width: 16px; height: 16px; }
 .bb-note.is-small { margin: 10px 4px 0; font-size: 12px; text-align: left; }
+
+/* ---------------------------------------------------------------- Challenges and levels (core/blitz-challenges.js) */
+/* the title's level: a badge, its title, the XP bar (green: levels; gold is coins, cyan the shop) */
+.bb-lvl {
+  grid-column: span 2; display: flex; align-items: center; gap: 8px; min-width: 0; padding: 6px 10px 6px 8px; border: 0; border-radius: 12px;
+  cursor: pointer; text-align: left; color: #fff; background: rgba(107,224,143,.12); box-shadow: inset 0 0 0 1px rgba(107,224,143,.5);
+}
+.bb-lvl:active { background: rgba(107,224,143,.22); }
+.bb-badge {
+  flex: 0 0 32px; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; color: #06240F;
+  background: radial-gradient(circle at 35% 30%, #A8F5C0, #2FA55A 72%); box-shadow: inset 0 0 0 2px rgba(255,255,255,.35);
+  font: 800 18px/1 "Barlow Condensed", "Arial Narrow", sans-serif; font-variant-numeric: tabular-nums;
+}
+.bb-badge.is-s { flex-basis: 26px; width: 26px; height: 26px; font-size: 15px; }
+.bb-badge svg { width: 15px; height: 15px; }
+.bb-badge.is-xl { width: 96px; height: 96px; font-size: 54px; box-shadow: inset 0 0 0 4px rgba(255,255,255,.35), 0 0 0 4px rgba(107,224,143,.45), 0 0 34px rgba(107,224,143,.6); }
+.bb-lvl-t { flex: 1 1 auto; min-width: 0; display: grid; gap: 3px; }
+.bb-lvl-t b, .bb-gr-h b {
+  min-width: 0; font: 800 16px/1 "Barlow Condensed", "Arial Narrow", sans-serif; color: #6BE08F; text-transform: uppercase; letter-spacing: .04em;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.bb-lvl-t small { font-size: 11px; color: rgba(255,255,255,.72); font-variant-numeric: tabular-nums; }
+.bb-bar { display: block; height: 6px; border-radius: 3px; background: rgba(255,255,255,.12); overflow: hidden; }
+.bb-bar > i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #3CC46C, #A8F5C0); transition: width .7s cubic-bezier(.22,1,.36,1); }
+.bb-bar.is-thin { height: 3px; }
+html.rm .bb-bar > i { transition: none; }
+/* the title's challenges, for a player who has run before (a tall enough screen: above) */
+.bb-chl { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 3px; text-align: left; }
+.bb-chl li { display: flex; align-items: center; gap: 8px; height: 22px; font-size: 13px; color: rgba(255,255,255,.86); }
+.bb-gi { flex: 0 0 20px; width: 20px; height: 20px; display: grid; }
+.bb-gi svg { width: 100%; height: 100%; }
+.bb-chl-w { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bb-chl-v { flex: 0 0 auto; font-size: 12px; color: rgba(255,255,255,.6); font-variant-numeric: tabular-nums; }
+/* a challenge done mid-run: a toast under the floor line, where no hazard ever goes */
+.bb-done {
+  position: absolute; left: 50%; z-index: 3; width: min(100% - 32px, 340px); pointer-events: none; opacity: 0; translate: -50% 8px;
+  top: min(calc(var(--bb-floor, 80vh) + max(2px, (var(--bb-hc, 100vh) - var(--bb-floor, 80vh) - var(--sa-b, 0px) - 34px) / 2)), calc(var(--bb-hc, 100vh) - var(--sa-b, 0px) - 36px));
+  transition: opacity .2s, translate .2s;
+}
+.bb-done.is-on { opacity: 1; translate: -50% 0; transition: opacity .2s, translate .2s; }
+.bb-done:not(.is-on) { transition: opacity .25s, translate .25s; }
+html.rm .bb-done, html.rm .bb-done.is-on { translate: -50% 0; }
+.bb-done-p { display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px 0 5px; border-radius: 17px; background: rgba(8,12,26,.84); box-shadow: inset 0 0 0 1.5px rgba(255,210,63,.85); }
+.bb-done-ck { flex: 0 0 24px; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; background: #FFD23F; color: #0A0F20; }
+.bb-done-ck svg { width: 15px; height: 15px; }
+.bb-done-p em { font: 800 12px/1 "Barlow Condensed", "Arial Narrow", sans-serif; font-style: normal; color: #FFD23F; letter-spacing: .14em; }
+.bb-done-p b { flex: 1 1 auto; min-width: 0; font: 700 16px/1 "Barlow Condensed", "Arial Narrow", sans-serif; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bb-done-p strong { flex: 0 0 auto; font: 800 15px/1 "Barlow Condensed", "Arial Narrow", sans-serif; color: #6BE08F; white-space: nowrap; }
+/* rows of challenges: Pause's (this run) and the run's card's (as they now stand) */
+.bb-pg { margin-top: 14px; text-align: left; }
+.bb-pg-h { margin: 0 0 6px; font: 800 13px/1 "Barlow Condensed", "Arial Narrow", sans-serif; letter-spacing: .14em; text-transform: uppercase; color: rgba(255,255,255,.65); }
+.bb-gl { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.bb-g { display: flex; align-items: center; gap: 8px; min-height: 26px; }
+.bb-g-w { flex: 1 1 auto; min-width: 0; display: grid; gap: 3px; }
+.bb-g-w b { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bb-g-v { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 3px; font-size: 12px; color: rgba(255,255,255,.72); font-variant-numeric: tabular-nums; }
+.bb-g-v svg { width: 13px; height: 13px; }
+.bb-g.is-done .bb-g-v { color: #6BE08F; }
+.bb-new { flex: 0 0 auto; padding: 3px 6px; border-radius: 5px; background: #FFD23F; color: #0A0F20; font: 800 12px/1 "Barlow Condensed", "Arial Narrow", sans-serif; font-style: normal; letter-spacing: .1em; }
+/* the run's card: the challenges block */
+.bb-gr { margin: 0 0 12px; padding: 8px 10px; border-radius: 14px; background: rgba(255,255,255,.05); text-align: left; }
+.bb-gr-h {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 8px; row-gap: 5px; width: 100%; min-height: 40px;
+  padding: 2px 0; border: 0; border-radius: 8px; background: none; color: #fff; cursor: pointer; text-align: left;
+}
+.bb-gr-h small { font-size: 12px; color: rgba(255,255,255,.75); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bb-gr-h .bb-bar { grid-column: 1 / -1; }
+.bb-gr-done { display: flex; align-items: center; gap: 6px; margin: 6px 0 2px; font-size: 13px; font-weight: 600; color: #FFD23F; }
+.bb-gr-done svg { flex: 0 0 15px; width: 15px; height: 15px; }
+.bb-gr-done span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bb-gr .bb-gl { margin-top: 6px; }
+.bb-gr .bb-note { margin: 0; }
+@media (max-height: 600px) {
+  .bb-over-card .bb-stats { display: none; }
+  .bb-over-card .bb-yd b { font-size: 56px; }
+  .bb-gr .bb-g { min-height: 23px; }
+}
+@media (max-height: 520px) { .bb-gr .bb-gl { display: none; } }
+/* (a narrow card: a challenge's words wrap rather than lose their end) */
+@container (max-width: 360px) { .bb-g-w b { white-space: normal; line-height: 1.15; } }
+/* the level-up card */
+.bb-up { text-align: center; }
+.bb-up-k { margin: 0 0 8px; font: 800 14px/1 "Barlow Condensed", "Arial Narrow", sans-serif; letter-spacing: .3em; color: #6BE08F; }
+.bb-up-b { display: grid; place-items: center; margin: 4px auto 10px; }
+.bb-up-b .bb-badge { animation: bb-pop .45s cubic-bezier(.22,1,.36,1); }
+@keyframes bb-pop { 0% { transform: scale(.6); } 70% { transform: scale(1.08); } 100% { transform: scale(1); } }
+html.rm .bb-up-b .bb-badge { animation: none; }
+.bb-up-h { margin: 0 0 4px; font-size: 34px; }
+.bb-up-s { margin: 0 0 12px; font-size: 13px; color: rgba(255,255,255,.72); }
+.bb-up-r { margin-bottom: 10px; text-align: left; }
+.bb-up-r .bb-item { min-height: 48px; }
+.bb-up-n { margin: 0 0 12px; font-size: 12px; color: rgba(255,255,255,.65); }
+.bb-coin.is-big { width: 28px; height: 28px; }
+@media (max-height: 600px) { .bb-badge.is-xl { width: 76px; height: 76px; font-size: 42px; } .bb-up-h { font-size: 28px; } }
+/* the Challenges card: the level, then the three (a swap a day) or every level */
+.bb-goals-top { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; }
+.bb-goals-top .bb-badge { flex-basis: 44px; width: 44px; height: 44px; font-size: 24px; }
+.bb-goals-t { flex: 1 1 auto; min-width: 0; display: grid; gap: 4px; }
+.bb-goals-t b { font: 800 22px/1 "Barlow Condensed", "Arial Narrow", sans-serif; color: #6BE08F; text-transform: uppercase; letter-spacing: .03em; }
+.bb-goals-t small { font-size: 12px; color: rgba(255,255,255,.75); }
+.bb-goals-t small.bb-goals-next { color: rgba(255,255,255,.6); }
+.bb-item-nm small.bb-help { font-size: 11px; color: rgba(255,255,255,.5); }
+.bb-gitem.is-new { box-shadow: inset 0 0 0 1.5px #FFD23F; }
+.bb-swap { min-width: 76px; }
+.bb-swap[disabled] { min-width: 0; font-size: 13px; padding: 0 8px; }
+.bb-lvls .bb-item.is-past { opacity: .55; }
+.bb-lvls .bb-item.is-now { box-shadow: inset 0 0 0 1.5px #FFD23F; }
+.bb-lvls .bb-item:not(.is-past):not(.is-now) .bb-badge { background: rgba(255,255,255,.12); color: rgba(255,255,255,.75); box-shadow: none; }
+.bb-tag.is-lock { color: rgba(255,255,255,.72); background: rgba(255,255,255,.08); }

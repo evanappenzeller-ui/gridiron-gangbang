@@ -149,6 +149,21 @@ export function create() {
       tone({type: 'sine', f0: 300, f1: 900, t, d: 0.4, v: 0.25});
       [[79, 0.1], [84, 0.2], [88, 0.3]].forEach(([n, dt]) => tone({type: 'triangle', f0: NOTE(n), t: t + dt, d: 0.25, v: 0.11}));
     },
+    goal() { // a challenge done: a bright two-note chime
+      const t = now();
+      tone({type: 'triangle', f0: NOTE(81), t, d: 0.07, v: 0.11});
+      tone({type: 'triangle', f0: NOTE(88), t: t + 0.075, d: 0.24, v: 0.12});
+      tone({type: 'sine', f0: NOTE(69), t, d: 0.32, v: 0.05});
+    },
+    level() { // a level up: a run up the scale into a chord, a shimmer over it
+      const t = now();
+      [67, 71, 74, 79].forEach((n, i) => tone({type: 'square', f0: NOTE(n), t: t + i * 0.08, d: 0.07, v: 0.045}));
+      [79, 83, 86].forEach(n => tone({type: 'triangle', f0: NOTE(n), t: t + 0.34, a: 0.02, d: 0.9, v: 0.08}));
+      hiss({t: t + 0.34, a: 0.02, d: 0.9, v: 0.06, type: 'highpass', f0: 6000});
+    },
+    skim() { // past a chain by a hair: a quick zip
+      hiss({t: now(), d: 0.09, v: 0.07, type: 'bandpass', f0: 4200, f1: 1800, q: 2.5});
+    },
     over(o = {}) { // the card
       const t = now();
       if (o.best) [60, 64, 67, 72, 76].forEach((n, i) => tone({type: 'triangle', f0: NOTE(n), t: t + i * 0.09, d: i === 4 ? 0.7 : 0.12, v: 0.13}));

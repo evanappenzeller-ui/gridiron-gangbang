@@ -23,6 +23,12 @@
 //   that refuses a purchase takes nothing), put on and off, his sheets recoloured; a Head Start (switched off and on by
 //   Break out) carries him 300 yards untouched and is used up, the magnet pulls a coin in, the bought flame burns, a Second
 //   Wind takes one hit and is used up; a renamed guest's shop moves with their record; at 320 x 568 it fits and scrolls;
+//   challenges: a first-timer's title, the starter three, a toast once when one's reached mid-run (under the floor line),
+//   Pause's list, all three done: XP, level 2's card first (its coins, the announcement), the run's card's block, the level
+//   posted once and shown on the rows, the Challenges card (tabs, Levels at the level, a swap in two taps, a refused one),
+//   a level look locked in the shop, level 5's Silver Streak worn (his red gone), a refused bank, a run banked to the
+//   profile it started on; the title clearing him, every title in its cell and every challenge whole on the run's card at
+//   phone sizes and turned;
 //   no errors.
 // Usage: node tools/blitz/check-blitz.cjs [--shots=<directory>]
 const fs = require('node:fs'), path = require('node:path'), http = require('node:http'), assert = require('node:assert/strict');
@@ -189,7 +195,7 @@ const real = e => !/ERR_FAILED|net::/.test(e); // (off-site requests are blocked
     await p.waitForTimeout(260);
     assert.equal(await st(p, s => s.run.phase), 'intro', 'he charges the wall');
     // the sound: started by Break out, every effect plays
-    const snd = await st(p, s => { for (const n of ['coin', 'smash', 'zap', 'lineWarn', 'beam', 'ballWarn', 'whoosh', 'burst', 'hit', 'thud', 'crash', 'mount', 'hop', 'zone', 'over']) s.snd.play(n, {best: true, k: 0.5}); s.snd.engine('jet', true, 200); s.snd.engine('motor', false, 300); return s.snd.__dev().state; });
+    const snd = await st(p, s => { for (const n of ['coin', 'smash', 'zap', 'lineWarn', 'beam', 'ballWarn', 'whoosh', 'burst', 'hit', 'thud', 'crash', 'mount', 'hop', 'zone', 'over', 'buy', 'boost', 'wind', 'goal', 'level', 'skim']) s.snd.play(n, {best: true, k: 0.5}); s.snd.engine('jet', true, 200); s.snd.engine('motor', false, 300); return s.snd.__dev().state; });
     assert.equal(snd, 'running', 'the audio is running after Break out');
     await shot(p, '02-charge');
     await until(p, "s.run && s.run.phase === 'run'", 3000);
@@ -757,6 +763,212 @@ const real = e => !/ERR_FAILED|net::/.test(e); // (off-site requests are blocked
       }
       await shot(p, '34-over-small');
       assert.deepEqual(errors, [], 'small shop: no errors');
+      await c.close();
+    }
+    // ---- challenges and levels (Dec 1 2026, Evan: "Add challenges to level up"): three at a time, XP by tier, levels that pay
+    {
+      const {c, p, errors} = await phone('mason');
+      await boot(p, '#/puzzles/blitz');
+      await p.waitForSelector('.v-blitz .bb-title-card', {timeout: 20000});
+      await hook(p);
+      await lbOff(p);
+      await standIn(p, 'doc-mason');
+      const ann = () => p.evaluate(() => (document.getElementById('announcer') || {}).textContent || '');
+      const chRec = () => p.evaluate(async () => (await import('/js/core/blitz.js')).load('m_mason'));
+      // a first-timer: Walk-On, the how-to and no list; the first stat is still the best yards
+      const t0 = await p.evaluate(() => ({cell: document.querySelector('.bb-title-card [data-bb-goals]').getAttribute('aria-label'), how: !!document.querySelector('.bb-title-card .bb-how'),
+        list: !!document.querySelector('.bb-chl'), best: document.querySelector('.bb-title-card .bb-stats b').textContent}));
+      assert.ok(t0.cell === 'Level 1, Walk-On: 0 of 200 XP to level 2. Challenges' && t0.how && !t0.list && t0.best === '0', `a first-timer's title (${JSON.stringify(t0)})`);
+      // a run: the starter three; a challenge reached mid-run shows once, a toast under the floor line
+      await st(p, s => { s.touch = false; s.__played = []; const o = s.snd.play.bind(s.snd); s.snd.play = (n, x) => { s.__played.push(n); return o(n, x); }; });
+      await p.click('[data-bb-play]');
+      await until(p, "s.run && s.run.phase === 'run'", 6000);
+      const starter = await st(p, s => s.goals.a.map(x => `${x.id}:${x.t}`).join());
+      assert.equal(starter, 'drive:1,grab:1,dodge:1', 'the starter three');
+      await st(p, s => { s.run.p.inv = 1e9; s.run.defT = 1e9; s.run.nextTok = 1e12; s.run.nextAt = 1e12; s.run.ents = []; s.run.tally.dodge = 3; });
+      await until(p, "s.el.querySelector('[data-bb-done]').classList.contains('is-on')", 3000);
+      const toast = await st(p, s => { const r = s.el.querySelector('[data-bb-done] .bb-done-p').getBoundingClientRect(); return {top: r.top, bottom: r.bottom, floor: s.oy + 372 * s.sc, H: innerHeight,
+        text: s.el.querySelector('[data-bb-done] .sr-only').textContent, played: s.__played.filter(n => n === 'goal').length}; });
+      assert.ok(toast.top >= toast.floor && toast.bottom <= toast.H && toast.text === 'Challenge done: Dodge 3 flaming footballs in one run. 100 XP.' && toast.played === 1, `the toast (${JSON.stringify(toast)})`);
+      await shot(p, '40-toast');
+      await st(p, s => { s.run.tally.dodge = 4; });
+      await p.waitForTimeout(700);
+      assert.equal(await st(p, s => s.__played.filter(n => n === 'goal').length + s.toastQ.length), 1, 'a challenge shows once');
+      // a skim, with no skim challenge open: no cue
+      await st(p, s => { s.run.ev.push({k: 'skim'}); });
+      await p.waitForTimeout(100);
+      assert.equal(await st(p, s => s.__played.includes('skim')), false, 'no skim cue without a skim challenge');
+      // Pause: this run against the three
+      await p.keyboard.press('Escape');
+      const pz = await p.$$eval('.bb-pause-card .bb-g', els => els.map(e => [e.dataset.bbG, e.classList.contains('is-done'), e.querySelector('.bb-g-v').textContent]));
+      assert.ok(pz.length === 3 && pz[0][0] === 'drive' && !pz[0][1] && /^\d+\/250$/.test(pz[0][2]) && pz[1].join() === 'grab,false,0/30' && pz[2].join() === 'dodge,true,3/3', `Pause shows this run (${JSON.stringify(pz)})`);
+      // the run ends with all three done: 300 XP, level 2 (Camp Body: 200 coins), its card first
+      await st(p, s => { s.run.dist = 260 * 12; s.run.tally.c = 31; });
+      const coins0 = (await chRec()).coins;
+      await p.click('[data-bb-quit]');
+      await p.waitForSelector('.bb-up');
+      await p.waitForTimeout(150);
+      const up = await p.evaluate(() => ({h: document.querySelector('.bb-up-h').textContent, focus: document.activeElement && document.activeElement.hasAttribute('data-bb-lvdone'), rows: [...document.querySelectorAll('.bb-up-r b')].map(b => b.textContent)}));
+      const r1 = await chRec();
+      assert.ok(up.h === 'Camp Body' && up.focus && up.rows.join() === '+200 coins', `the level-up card (${JSON.stringify(up)})`);
+      assert.ok(r1.ch.xp === 300 && r1.ch.lv === 2 && r1.coins === coins0 + 200 && r1.runs === 1, `300 XP, level 2 paid (${JSON.stringify(r1.ch)}, ${r1.coins})`);
+      assert.ok(r1.ch.a.every((x, i) => x && !['drive', 'grab', 'dodge'].includes(x.id) && x.p === 0) && r1.ch.last.join() === 'drive,grab,dodge', `three new ones, none just finished (${JSON.stringify(r1.ch)})`);
+      assert.equal(await ann(), 'Level up! Level 2, Camp Body. 200 coins. 260 yards, 0 coins, a new best. 3 challenges done, 300 XP.', 'the level up is read out');
+      assert.ok((await st(p, s => s.__played)).includes('level'), 'the level-up sound');
+      await shot(p, '41-level-up');
+      // Continue: the run's card, Run it back focused, the block: +300 XP, 3 done, three NEW
+      await p.click('[data-bb-lvdone]');
+      await p.waitForSelector('.bb-over-card');
+      await p.waitForTimeout(150);
+      const blk = await p.evaluate(() => ({focus: document.activeElement && document.activeElement.hasAttribute('data-bb-play'), head: document.querySelector('.bb-gr-h small').textContent,
+        done: document.querySelector('.bb-gr-done span').textContent, news: document.querySelectorAll('.bb-gr .bb-new').length}));
+      assert.ok(blk.focus && blk.head === '+300 XP · 100/300' && /^3 done: /.test(blk.done) && blk.news === 3, `the run's card's challenges (${JSON.stringify(blk)})`);
+      await shot(p, '42-over-challenges');
+      // the level goes on the board under Mason's own key, once; his row reads Lv 2
+      await p.waitForFunction(() => window.__posts.some(b => b.bb1 && b.bb1.m_mason && b.bb1.m_mason.lv), null, {timeout: 4000});
+      const lvPost = await p.evaluate(() => window.__posts.filter(b => b.bb1 && b.bb1.m_mason && b.bb1.m_mason.lv).map(b => b.bb1.m_mason.lv.l));
+      assert.deepEqual(lvPost, [2], 'the level posted once');
+      await p.click('.bb-over-card [data-bb-board]'); await p.waitForSelector('.bb-board-card .bb-r');
+      const rows = await p.$$eval('.bb-board-card .bb-r', els => els.map(e => [e.querySelector('.bb-r-nm b').textContent, e.querySelector('.bb-r-nm small').textContent, e.getAttribute('aria-label')]));
+      const mine = rows.find(r => /^Mason/.test(r[0])), evan = rows.find(r => /^Evan/.test(r[0]));
+      assert.ok(mine && /^Lv 2 · /.test(mine[1]) && /Mason, you, level 2:/.test(mine[2]) && evan && !/Lv/.test(evan[1]), `rows show the level (${JSON.stringify(rows)})`);
+      await p.click('[data-bb-board-done]'); await p.waitForSelector('.bb-over-card');
+      await p.evaluate(async () => { await (await import('/js/core/blitz-board.js')).autoPost(); });
+      assert.equal(await p.evaluate(() => window.__posts.filter(b => b.bb1 && b.bb1.m_mason && b.bb1.m_mason.lv).length), 1, 'and not again');
+      // the Challenges card from the run's card: the tabs (arrows), Levels at the level, a swap (two taps), Back to the header
+      await p.click('.bb-over-card [data-bb-goals]');
+      await p.waitForSelector('.bb-goals-card');
+      await p.waitForTimeout(100);
+      assert.ok(await p.evaluate(() => document.activeElement && document.activeElement.dataset.bbGtab === 'goals'), 'the selected tab is focused');
+      await p.keyboard.press('ArrowRight');
+      const lv = await p.evaluate(() => { const L = document.querySelector('[data-bb-goalrows]'), now = L.querySelector('[data-bb-lvnow]'), a = L.getBoundingClientRect(), b = now.getBoundingClientRect();
+        return {tab: document.activeElement.dataset.bbGtab, rows: L.querySelectorAll('.bb-item').length, now: now.textContent, inView: b.top >= a.top - 1 && b.bottom <= a.bottom + 1}; });
+      assert.ok(lv.tab === 'levels' && lv.rows === 20 && /Camp Body/.test(lv.now) && lv.inView, `Levels, at the level (${JSON.stringify(lv)})`);
+      await shot(p, '43-levels');
+      await p.keyboard.press('ArrowLeft');
+      const before = (await chRec()).ch;
+      await p.click('[data-bb-swap="1"]');
+      assert.equal(await p.$eval('[data-bb-swap="1"]', b => b.textContent), 'Sure?', 'a swap asks first');
+      await p.click('[data-bb-swap="1"]');
+      const after = (await chRec()).ch;
+      const sw = await p.evaluate(() => ({fresh: !!document.querySelector('[data-bb-gitem="1"].is-new'), used: [...document.querySelectorAll('.bb-swap')].every(b => b.disabled && b.textContent === 'Swapped today')}));
+      assert.ok(after.a[1].id !== before.a[1].id && after.last[1] === before.a[1].id && after.sw > 0 && after.a[0].id === before.a[0].id && sw.fresh && sw.used, `a swap (${JSON.stringify({before, after, sw})})`);
+      assert.match(await ann(), /^Swapped\. New challenge: /, 'the swap is read out');
+      await shot(p, '44-swapped');
+      await p.keyboard.press('Escape');
+      await p.waitForSelector('.bb-over-card'); await p.waitForTimeout(100);
+      assert.ok(await p.evaluate(() => document.activeElement && document.activeElement.hasAttribute('data-bb-goals')), 'Escape: back, the level focused');
+      // a swap the phone can't save changes nothing (the day's swap given back to try)
+      await p.evaluate(async () => { const B = await import('/js/core/blitz.js'), r = B.load('m_mason'); B.save({...r, ch: {...r.ch, sw: 0}}, 'm_mason'); });
+      await p.click('.bb-over-card [data-bb-goals]'); await p.waitForSelector('.bb-goals-card [data-bb-swap="0"]:not([disabled])');
+      const kept = await p.evaluate(() => localStorage.getItem('gg-blitz-ch:m_mason:v1'));
+      await p.evaluate(() => { window.__set = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (/^gg-blitz-ch:/.test(k)) throw new Error('full'); return window.__set.call(this, k, v); }; });
+      await p.click('[data-bb-swap="0"]'); await p.click('[data-bb-swap="0"]');
+      await p.evaluate(() => { Storage.prototype.setItem = window.__set; });
+      assert.equal(await p.evaluate(() => localStorage.getItem('gg-blitz-ch:m_mason:v1')), kept, 'a swap the phone refuses changes nothing');
+      await p.click('[data-bb-goals-done]'); await p.waitForSelector('.bb-over-card');
+      // Silver Streak: "Level 5" in the shop, never for sale
+      await p.click('.bb-over-card [data-bb-shop]'); await p.waitForSelector('.bb-shop-card');
+      await p.click('[data-bb-stab="suits"]');
+      const lock = await p.$eval('[data-bb-item="suit:silver"]', li => ({tag: (li.querySelector('.bb-tag.is-lock') || {}).textContent, buy: !!li.querySelector('[data-bb-buy]'), line: li.querySelector('small').textContent}));
+      assert.ok(lock.tag === 'Level 5' && !lock.buy && lock.line === 'Unlocks at level 5', `a level look is locked (${JSON.stringify(lock)})`);
+      await p.click('[data-bb-shop-done]'); await p.waitForSelector('.bb-over-card');
+      // level 5: the run that crosses it pays 350 coins and unlocks Silver Streak; Wear puts it on (his red goes silver)
+      await p.evaluate(async () => { const B = await import('/js/core/blitz.js'), r = B.load('m_mason'); B.save({...r, ch: {v: 1, xp: 1390, lv: 4, n: 9, sw: 0, a: [{id: 'drive', t: 2, p: 0}, {id: 'grab', t: 2, p: 0}, {id: 'air', t: 2, p: 0}], last: ['', '', '']}}, 'm_mason'); });
+      await p.click('[data-bb-play]');
+      await until(p, "s.run && s.run.phase === 'run'", 6000);
+      await st(p, s => { s.run.p.inv = 1e9; s.run.dist = 510 * 12; });
+      await p.keyboard.press('Escape'); await p.click('[data-bb-quit]');
+      await p.waitForSelector('.bb-up');
+      const up5 = await p.evaluate(() => ({h: document.querySelector('.bb-up-h').textContent, rows: [...document.querySelectorAll('.bb-up-r b')].map(b => b.textContent), wear: !!document.querySelector('[data-bb-lvwear="suit:silver"]')}));
+      assert.ok(up5.h === 'Special Teams' && up5.rows.join() === '+350 coins,Silver Streak' && up5.wear, `level 5's card (${JSON.stringify(up5)})`);
+      await p.click('[data-bb-lvwear="suit:silver"]');
+      const silver = await p.evaluate(async () => {
+        const B = await import('/js/core/blitz.js'), SP = await import('/js/views/blitz-sprites.js');
+        await SP.loadAll();
+        const reds = c => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200 && d[i] > 140 && d[i + 1] < 70 && d[i + 2] < 70) n++; return n; };
+        const plain = await new Promise(res => { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; c.getContext('2d').drawImage(im, 0, 0); res(c); }; im.src = 'img/blitz/sprites/runner-v2.webp'; });
+        return {suit: B.load('m_mason').shop.suit, red: reds(SP.suitImage('runner')), was: reds(plain), on: !!document.querySelector('.bb-up-r .bb-tag.is-on')};
+      });
+      assert.ok(silver.suit === 'silver' && silver.red < silver.was / 10 && silver.on, `Silver Streak on: his red is gone (${JSON.stringify(silver)})`);
+      await shot(p, '45-level-5');
+      // Escape goes on to the run's card too
+      await p.keyboard.press('Escape');
+      await p.waitForSelector('.bb-over-card');
+      // a run banked by a phone that can't save: a note, nothing changed, no level card
+      await p.evaluate(async () => { const B = await import('/js/core/blitz.js'), r = B.load('m_mason'); B.save({...r, ch: {...r.ch, xp: 2990}}, 'm_mason'); });
+      const snap = await p.evaluate(() => ['gg-blitz:m_mason:v1', 'gg-blitz-shop:m_mason:v1', 'gg-blitz-ch:m_mason:v1'].map(k => localStorage.getItem(k)));
+      await p.click('[data-bb-play]');
+      await until(p, "s.run && s.run.phase === 'run'", 6000);
+      await st(p, s => { s.run.p.inv = 1e9; s.run.dist = 2600 * 12; s.run.tally.c = 400; });
+      await p.evaluate(() => { Storage.prototype.setItem = function (k, v) { if (/^gg-blitz/.test(k)) throw new Error('full'); return window.__set.call(this, k, v); }; });
+      await p.keyboard.press('Escape'); await p.click('[data-bb-quit]');
+      await p.waitForSelector('.bb-over-card');
+      await p.evaluate(() => { Storage.prototype.setItem = window.__set; });
+      const failed = await p.evaluate(() => ({note: document.querySelector('.bb-gr .bb-note').textContent, keys: ['gg-blitz:m_mason:v1', 'gg-blitz-shop:m_mason:v1', 'gg-blitz-ch:m_mason:v1'].map(k => localStorage.getItem(k)), up: !!document.querySelector('.bb-up')}));
+      assert.ok(/couldn’t save this run/.test(failed.note) && !failed.up && failed.keys.every((k, i) => k === snap[i]), `a refused bank changes nothing (${failed.note})`);
+      // a run started as Mason, the phone switched to Evan in another tab mid-run: Mason's challenges count it
+      await p.evaluate(async () => { const B = await import('/js/core/blitz.js'), r = B.load('m_mason'); B.save({...r, ch: {...r.ch, xp: 1540}}, 'm_mason'); }); // (the XP the refused run would have crossed with, back)
+      const runs0 = (await chRec()).runs;
+      await p.click('[data-bb-play]');
+      await until(p, "s.run && s.run.phase === 'run'", 6000);
+      await p.evaluate(() => { localStorage.setItem('gg-release-3.0:evan', '1'); localStorage.setItem('gg-me', 'evan'); window.dispatchEvent(new StorageEvent('storage', {key: 'gg-me', newValue: 'evan'})); });
+      await p.waitForTimeout(300);
+      await p.keyboard.press('Escape'); await p.click('[data-bb-quit]');
+      await p.waitForSelector('.bb-over-card');
+      const sw2 = await p.evaluate(() => ({mason: JSON.parse(localStorage.getItem('gg-blitz:m_mason:v1')).runs, evan: ['gg-blitz:m_evan:v1', 'gg-blitz-ch:m_evan:v1'].map(k => localStorage.getItem(k))}));
+      assert.ok(sw2.mason === runs0 + 1 && sw2.evan.every(v => v === null), `the run is Mason's (${JSON.stringify(sw2)})`);
+      assert.deepEqual(errors, [], 'challenges: no errors');
+      await c.close();
+    }
+    // challenges on a small phone and a turned one: the title clears him (a returning player, a two-line leader line, a Head
+    // Start held), every title fits its cell, and the run's card shows every challenge whole at its hardest tier
+    for (const [w, h, rot] of [[320, 568], [360, 640], [375, 667], [375, 812], [390, 844], [568, 320, true], [1280, 800]]) {
+      const {c, p, errors} = await phone('evan', {w, h});
+      await c.addInitScript(() => { if (!localStorage.getItem('gg-blitz:m_evan:v1')) { localStorage.setItem('gg-blitz:m_evan:v1', JSON.stringify({best: 900, coins: 400, runs: 5, days: {}}));
+        localStorage.setItem('gg-blitz-shop:m_evan:v1', JSON.stringify({own: [], suit: 'home', flame: 'classic', mag: 0, head: 2, wind: 0, useHead: true})); } });
+      await boot(p, '#/puzzles/blitz');
+      await p.waitForSelector('.v-blitz .bb-title-card', {timeout: 20000});
+      await hook(p);
+      await p.$eval('[data-bb-place]', el => { el.textContent = 'Leader: Ryan Younggreen 12,345'; });
+      const clear = await st(p, s => ({card: s.el.querySelector('.bb-title-card').getBoundingClientRect().bottom, head: s.oy + (372 - 36 * 1.62 * 0.95) * s.sc, list: !!s.el.querySelector('.bb-chl') && getComputedStyle(s.el.querySelector('.bb-chl')).display !== 'none'}));
+      assert.ok(clear.card <= clear.head, `${w} x ${h}: the title card clears him (${JSON.stringify(clear)})`);
+      if (w === 320) {
+        const long = [];
+        for (let L = 1; L <= 21; L++) {
+          await p.evaluate(async L => { const B = await import('/js/core/blitz.js'), CH = await import('/js/core/blitz-challenges.js'), r = B.load('m_evan');
+            B.save({...r, ch: {...r.ch, lv: L, xp: CH.xpAt(L)}}, 'm_evan'); window.dispatchEvent(new StorageEvent('storage', {key: 'gg-me', newValue: 'evan'})); }, L);
+          await p.waitForTimeout(60);
+          const fit = await p.$eval('.bb-lvl-t b', b => [b.textContent, b.scrollWidth <= b.clientWidth + 1]);
+          if (!fit[1]) long.push(fit[0]);
+        }
+        assert.deepEqual(long, [], '320: every title fits the level cell');
+        // every challenge at tier 5, three at a time, whole on the run's card
+        const cut = [];
+        for (const trio of [['drive', 'grab', 'dodge'], ['haul', 'purse', 'skim'], ['sweep', 'dodges', 'rides'], ['wrecks', 'lines', 'air'], ['hops', 'turf', 'haul']]) {
+          await p.evaluate(async trio => { const B = await import('/js/core/blitz.js'), r = B.load('m_evan'); B.save({...r, ch: {v: 1, xp: 17300, lv: 20, n: 40, sw: 0, a: trio.map(id => ({id, t: 5, p: 0})), last: ['', '', '']}}, 'm_evan'); }, trio);
+          await p.click('[data-bb-play]');
+          await until(p, "s.run && s.run.phase === 'run'", 6000);
+          await p.keyboard.press('Escape'); await p.click('[data-bb-quit]');
+          await p.waitForSelector('.bb-over-card');
+          cut.push(...await p.$$eval('.bb-gr .bb-g-w b', els => els.filter(b => b.scrollWidth > b.clientWidth + 1).map(b => b.textContent)));
+          await p.click('.bb-over-card [data-back]').catch(() => {});
+          await boot(p, '#/puzzles/blitz'); await p.waitForSelector('.v-blitz .bb-title-card', {timeout: 20000}); await hook(p);
+        }
+        assert.deepEqual(cut, [], '320: every challenge shows whole on the run\'s card');
+      }
+      // the run's card (one done) clears the HUD; on a short screen its stats give way
+      await p.evaluate(async () => { const B = await import('/js/core/blitz.js'), r = B.load('m_evan'); B.save({...r, ch: {v: 1, xp: 0, lv: 1, n: 5, sw: 0, a: [{id: 'drive', t: 1, p: 0}, {id: 'grab', t: 1, p: 0}, {id: 'dodge', t: 1, p: 0}], last: ['', '', '']}}, 'm_evan'); });
+      await p.click('[data-bb-play]');
+      await until(p, "s.run && s.run.phase === 'run'", 6000);
+      await st(p, s => { s.run.p.inv = 1e9; s.run.dist = 620 * 12; }); // (a Head Start's 300 don't count: past it, 320 of his own)
+      await p.keyboard.press('Escape'); await p.click('[data-bb-quit]');
+      await p.waitForSelector('.bb-over-card'); await p.waitForTimeout(400);
+      const card = await p.evaluate(() => { const r = e => document.querySelector(e).getBoundingClientRect(), g = r('[data-bb]'); return {top: r('.bb-over-card').top, bottom: r('.bb-over-card').bottom, hud: r('.bb-hud').bottom, H: g.bottom,
+        stats: getComputedStyle(document.querySelector('.bb-over-card .bb-stats')).display, done: !!document.querySelector('.bb-gr-done'), back: r('.bb-over-card [data-back]').right, W: g.right}; });
+      assert.ok(card.top >= card.hud + 4 && card.bottom <= card.H && card.done && card.back <= card.W && (h > 600 || rot || card.stats === 'none'), `${w} x ${h}: the run's card fits (${JSON.stringify(card)})`);
+      await shot(p, `46-over-${w}x${h}`);
+      assert.deepEqual(errors, [], `${w} x ${h}: no errors`);
       await c.close();
     }
     console.log('Blitz Breakout: all checks passed');

@@ -6,8 +6,10 @@
 //   Uniforms: his red #7 in another colour (his rides' red too); views/blitz-sprites.js recolours the sheets.
 //   Jet flames: the jetpack's fire in another colour (views/blitz-art.js drawJetFlame, the exhaust's sparks).
 // A purchase or a change only counts once it's saved: storage that refuses it changes nothing, coins included.
-// Exports: SUITS, FLAMES, MAGNET, ITEMS, suitOf(id), flameOf(id), priceOf(rec, what), buy(what, profile), equip(what, profile),
-// useItem(kind, profile), setUseHead(on, profile), runOptions(rec).
+//   Some looks aren't sold: levels unlock them (core/blitz-challenges.js rewardsOf; lv: the level), owned once the
+//   profile's challenges have reached it (derived, never stored).
+// Exports: SUITS, FLAMES, MAGNET, ITEMS, suitOf(id), flameOf(id), owns(rec, what), lockOf(what), priceOf(rec, what),
+// buy(what, profile), equip(what, profile), useItem(kind, profile), setUseHead(on, profile), runOptions(rec).
 import * as B from './blitz.js';
 
 // h: the hue his red becomes; s, l: how its saturation and lightness scale (Blackout drains it, Gold Rush brightens it);
@@ -20,7 +22,10 @@ export const SUITS = [
   {id: 'purple', name: 'Purple Reign', price: 500, h: 272, s: 0.72, l: 0.92, sw: '#6B3FB5'},
   {id: 'teal', name: 'Teal Wave', price: 700, h: 182, s: 0.85, l: 0.9, sw: '#11928F'},
   {id: 'black', name: 'Blackout', price: 900, h: 220, s: 0.08, l: 0.42, sw: '#26282E'},
-  {id: 'gold', name: 'Gold Rush', price: 1500, h: 45, s: 0.95, l: 1.3, sw: '#E3B21C'}
+  {id: 'gold', name: 'Gold Rush', price: 1500, h: 45, s: 0.95, l: 1.3, sw: '#E3B21C'},
+  // levels only
+  {id: 'silver', name: 'Silver Streak', price: 0, lv: 5, h: 214, s: 0.1, l: 1.5, sw: '#BAC4D0'},
+  {id: 'glacier', name: 'Glacier', price: 0, lv: 15, h: 193, s: 0.55, l: 1.45, sw: '#86D3EE'}
 ];
 // c: the flame's core, middle and edge ('r,g,b'); rainbow: the hue turns as it burns
 export const FLAMES = [
@@ -29,7 +34,10 @@ export const FLAMES = [
   {id: 'toxic', name: 'Toxic Green', price: 300, c: ['242,255,214', '144,240,72', '36,168,44']},
   {id: 'plasma', name: 'Purple Plasma', price: 600, c: ['252,232,255', '204,112,255', '122,40,224']},
   {id: 'gold', name: 'Golden Sparks', price: 1000, c: ['255,255,232', '255,216,84', '222,150,20']},
-  {id: 'rainbow', name: 'Rainbow', price: 2000, c: ['255,255,255', '255,120,120', '120,120,255'], rainbow: true}
+  {id: 'rainbow', name: 'Rainbow', price: 2000, c: ['255,255,255', '255,120,120', '120,120,255'], rainbow: true},
+  // levels only
+  {id: 'comet', name: 'Comet', price: 0, lv: 10, c: ['255,255,255', '160,235,255', '255,96,196']},
+  {id: 'nova', name: 'Supernova', price: 0, lv: 20, c: ['255,252,240', '255,128,64', '170,60,255']}
 ];
 // the Coin Magnet: each level's price, and its reach (world units from him; 0 without one)
 export const MAGNET = {name: 'Coin Magnet', prices: [400, 1000, 2200], reach: [0, 70, 105, 145]};
@@ -39,25 +47,34 @@ export const ITEMS = {
 };
 export const suitOf = id => SUITS.find(x => x.id === id) || SUITS[0];
 export const flameOf = id => FLAMES.find(x => x.id === id) || FLAMES[0];
-const owns = (rec, what) => what === 'suit:home' || what === 'flame:classic' || rec.shop.own.includes(what);
 const catalogOf = what => {
   const [kind, id] = String(what).split(':');
   if (kind === 'suit') { const x = SUITS.find(s => s.id === id); return x && {kind, item: x, price: x.price}; }
   if (kind === 'flame') { const x = FLAMES.find(f => f.id === id); return x && {kind, item: x, price: x.price}; }
   return null;
 };
+/** The level a look unlocks at (0: it's sold, or unknown). */
+export const lockOf = what => { const c = catalogOf(what); return (c && c.item.lv) || 0; };
+/** Whether a record has a look: Home Red and Classic, what it bought, and a level look once its level is reached. */
+export function owns(rec, what) {
+  if (what === 'suit:home' || what === 'flame:classic') return true;
+  const lv = lockOf(what);
+  if (lv) return !!(rec.ch && rec.ch.lv >= lv);
+  return rec.shop.own.includes(what);
+}
 /** The price of `what` for this record: 'suit:<id>', 'flame:<id>', 'magnet' (its next level), 'head', 'wind'; null when
  *  it can't be bought (unknown, owned, or the magnet at its top level). */
 export function priceOf(rec, what) {
   if (what === 'magnet') return rec.shop.mag < MAGNET.prices.length ? MAGNET.prices[rec.shop.mag] : null;
   if (what === 'head' || what === 'wind') return rec.shop[what] < 99 ? ITEMS[what].price : null;
   const c = catalogOf(what);
-  return c && !owns(rec, what) ? c.price : null;
+  return c && !c.item.lv && !owns(rec, what) ? c.price : null;
 }
-/** Buys `what` for a profile: {ok, rec, why ('coins', 'owned', 'unknown', 'storage')}. Coins go only if it's saved. */
+/** Buys `what` for a profile: {ok, rec, why ('coins', 'owned', 'level' (a level look: never sold), 'unknown',
+ *  'storage')}. Coins go only if it's saved. */
 export function buy(what, profile = B.profileKey()) {
   const rec = B.load(profile), price = priceOf(rec, what);
-  if (price == null) return {ok: false, rec, why: catalogOf(what) || what === 'magnet' || ITEMS[what] ? 'owned' : 'unknown'};
+  if (price == null) return {ok: false, rec, why: lockOf(what) && !owns(rec, what) ? 'level' : catalogOf(what) || what === 'magnet' || ITEMS[what] ? 'owned' : 'unknown'};
   if (rec.coins < price) return {ok: false, rec, why: 'coins'};
   const next = {...rec, coins: rec.coins - price, shop: {...rec.shop, own: rec.shop.own.slice()}};
   if (what === 'magnet') next.shop.mag++;

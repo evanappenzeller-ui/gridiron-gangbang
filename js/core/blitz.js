@@ -9,7 +9,7 @@
 // World units: y down, the band 0..H (ceiling CEIL, the floor FLOOR under his feet); x along the run, the camera's left
 // edge at s.x. 12 units are a yard.
 // Exports: H, FLOOR, CEIL, YD, SCENES, SCENE_TOP, sceneScale(sc), sceneWidth(sc), zoneAt(x), VEHICLES, newRun(seed, vw),
-// step(s, dt, held), yards(s), BOOST_V,
+// step(s, dt, held), yards(s), ownYards(s), tallyOf(s), SKIM, BOOST_V, ITEM_MAX, chKey(p), cleanCh(v),
 // playerBody(s), segDist, G, THRUST, VMAX_UP, VMAX_DN, speedAt(dist), fireSpeed(dist), BALL, START, dayNumber(t), profileKey(), storageKey(p), shopKey(p), load(p), save(rec, p), bank(run, p, at),
 // moveRecord(from, to).
 import {profileKey as selectedProfileKey} from './realm-active.js';
@@ -85,6 +85,16 @@ const R = (s, a, b) => a + s.rng() * (b - a);
 const pick = (s, arr) => arr[Math.floor(s.rng() * arr.length) % arr.length];
 
 export const yards = s => Math.max(0, Math.floor(s.dist / YD));
+/** The run's yards less a Head Start's (what the challenges count; a run quit during the boost: 0). */
+export const ownYards = s => Math.max(0, yards(s) - (s.headYd || 0));
+/** What the challenges read from a run (core/blitz-challenges.js): yards (his own), coins (not in a Head Start), whole
+ *  coin patterns, footballs dodged, chains skimmed, rides picked up and wrecked, hops, first-down volleys beaten, the
+ *  longest flight on foot and the yards on the turf (yards). */
+export function tallyOf(s) {
+  const T = s.tally || {};
+  return {yd: ownYards(s), coins: T.c || 0, sweep: T.sweep || 0, dodge: T.dodge || 0, skim: T.skim || 0, rides: s.vehicles || 0,
+    wrecks: s.crashes || 0, hops: T.hops || 0, lines: T.lines || 0, air: Math.floor((T.air || 0) / YD), turf: Math.floor((T.turf || 0) / YD)};
+}
 /** His x on screen (units from the camera's left edge): a fifth of the way in, more room ahead on a narrow phone. */
 export const playerX = vw => Math.max(PX_MIN, Math.min(PX_MAX, vw * 0.2));
 // It gets harder as it goes (Dec 1 2026, Evan: "The game should get progressively harder by increasing the running speed
@@ -102,6 +112,8 @@ const diffOf = dist => Math.min(1, dist / 30000);
 // no crate; then a moment's blinking safety as he takes over); opts.wind, a Second Wind (the first hit on foot is shrugged
 // off: up he goes with two seconds' safety). With none of them a run is as it always was.
 export const BOOST_V = 820;
+// how close past a chain (beyond its hit distance, in units) counts as a skim
+export const SKIM = 18;
 /** A new run. vw: the visible width in world units (the view sets s.vw as the screen changes); opts: the shop's gear. */
 export function newRun(seed = (Date.now() ^ (Math.random() * 1e9)) >>> 0, vw = 260, opts = {}) {
   const s = {
@@ -109,7 +121,12 @@ export function newRun(seed = (Date.now() ^ (Math.random() * 1e9)) >>> 0, vw = 2
     p: {y: FLOOR, vy: 0, ground: true, land: 0, thrust: false, inv: 0, ix: STANCE_X, spin: 0, ang: 0, air: 0, bounce: 0, held: false},
     veh: null, ents: [], ev: [], coins: 0, nextAt: 0, nextTok: 0, defT: 0, laserUntil: 0, why: '', zone: 0,
     wallX: 0, vehicles: 0, crashes: 0,
-    magR: Math.max(0, +opts.magnet || 0), headYd: Math.max(0, +opts.head || 0), wind: opts.wind ? 1 : 0, winds: 0, boostTo: 0
+    magR: Math.max(0, +opts.magnet || 0), headYd: Math.max(0, +opts.head || 0), wind: opts.wind ? 1 : 0, winds: 0, boostTo: 0,
+    // what the challenges count (core/blitz-challenges.js, through tallyOf): coins (not in a Head Start), whole coin patterns,
+    // footballs dodged, chains skimmed, hops, first-down volleys beaten, the longest flight on foot and yards on the turf
+    // (units); a0: where the flight on foot began (-1: on the turf or a ride); vol: the line's volleys; lineHit: the one
+    // that hit him (or his ride). Counting only: nothing here draws a random number or moves anything.
+    tally: {c: 0, sweep: 0, dodge: 0, skim: 0, hops: 0, lines: 0, air: 0, turf: 0}, a0: -1, vol: 0, lineHit: 0
   };
   s.wallX = playerX(vw) + 22;
   s.nextAt = 760;            // a clear run out of the tunnel first
@@ -157,6 +174,8 @@ function coinsAt(s, x0, y0, shape) {
   return out;
 }
 function zap(s, x, y, len, ang, spin = 0) { return {k: 'zap', x, y, len, ang, spin, t0: s.t}; }
+// a pattern's coins share one tally (a challenge counts a pattern grabbed whole: none missed, none in a Head Start)
+function grp(list) { const g = {n: list.length, got: 0, bad: 0}; list.forEach(c => { c.g = g; }); return list; }
 function chunk(s) {
   const d = diffOf(s.dist), x0 = s.x + s.vw + 60, out = [];
   let w = 200; // the chunk's length ahead
@@ -164,7 +183,7 @@ function chunk(s) {
   const yMid = () => R(s, CEIL + 70, FLOOR - 70);
   if (roll < 0.24 - d * 0.08) {
     const shape = pick(s, ['line', 'wave', 'block', 'climb', 'arrow']);
-    out.push(...coinsAt(s, x0, yMid(), shape));
+    out.push(...grp(coinsAt(s, x0, yMid(), shape)));
     w = 320;
   } else {
     const kind = s.rng();
@@ -173,7 +192,7 @@ function chunk(s) {
       const len = R(s, 80, 120 + d * 70);
       const y = ang === 0 ? R(s, CEIL + 30, FLOOR - 30) : R(s, CEIL + len / 2 * Math.abs(Math.sin(ang)) + 8, FLOOR - len / 2 * Math.abs(Math.sin(ang)) - 4);
       out.push(zap(s, x0 + 40, y, len, ang));
-      if (s.rng() < 0.6) { const cy = y < H / 2 ? Math.min(FLOOR - 30, y + 90) : Math.max(CEIL + 30, y - 90); out.push(...coinsAt(s, x0, cy, 'line')); }
+      if (s.rng() < 0.6) { const cy = y < H / 2 ? Math.min(FLOOR - 30, y + 90) : Math.max(CEIL + 30, y - 90); out.push(...grp(coinsAt(s, x0, cy, 'line'))); }
       w = 240;
     } else if (kind < 0.6) { // two staggered
       const up = s.rng() < 0.5;
@@ -183,19 +202,19 @@ function chunk(s) {
     } else if (kind < 0.78 && d > 0.15) { // a spinner
       const len = R(s, 110, 150);
       out.push(zap(s, x0 + 70, R(s, CEIL + len / 2 + 10, FLOOR - len / 2 - 10), len, s.rng() * Math.PI, (s.rng() < 0.5 ? -1 : 1) * R(s, 1.1, 1.6 + d)));
-      out.push(...coinsAt(s, x0 - 10, R(s, CEIL + 40, FLOOR - 40), 'line').slice(0, 5));
+      out.push(...grp(coinsAt(s, x0 - 10, R(s, CEIL + 40, FLOOR - 40), 'line').slice(0, 5)));
       w = 280;
     } else if (kind < 0.9 && d > 0.3) { // a gate: one from the ceiling, one from the floor, a gap between
       const gap = R(s, 140, 170) - d * 20, gy = R(s, CEIL + 40 + gap / 2, FLOOR - 40 - gap / 2);
       const top = gy - gap / 2 - CEIL, bot = FLOOR - (gy + gap / 2);
       if (top > 40) out.push(zap(s, x0 + 40, CEIL + top / 2, top, Math.PI / 2));
       if (bot > 40) out.push(zap(s, x0 + 40, gy + gap / 2 + bot / 2, bot, Math.PI / 2));
-      out.push(...coinsAt(s, x0 + 10, gy, 'line').slice(0, 4));
+      out.push(...grp(coinsAt(s, x0 + 10, gy, 'line').slice(0, 4)));
       w = 260;
     } else { // a flat chain across, coins above or below
       const y = R(s, CEIL + 80, FLOOR - 80);
       out.push(zap(s, x0 + 60, y, R(s, 140, 190), 0));
-      out.push(...coinsAt(s, x0, y + (s.rng() < 0.5 ? -50 : 50), 'line'));
+      out.push(...grp(coinsAt(s, x0, y + (s.rng() < 0.5 ? -50 : 50), 'line')));
       w = 300;
     }
   }
@@ -213,7 +232,8 @@ function laser(s) {
   // taken out, sorted, then spread by the gaps (a pick-and-retry could find no room for a third and never return)
   const LO = CEIL + 34, HI = FLOOR - 14, GAP = 91, room = HI - LO - GAP * (n - 1);
   const rows = Array.from({length: n}, () => R(s, 0, room)).sort((p, q) => p - q).map((o, i) => LO + o + i * GAP);
-  rows.forEach((y, i) => s.ents.push({k: 'laser', y, t0: s.t + i * 0.15, warn: 1.55, on: 0.95}));
+  const v = ++s.vol; // (the volley, and its last row: a challenge counts the volley beaten when that one goes off)
+  rows.forEach((y, i) => s.ents.push({k: 'laser', y, t0: s.t + i * 0.15, warn: 1.55, on: 0.95, v, last: i === n - 1}));
   s.laserUntil = s.t + 2.9;
   s.ev.push({k: 'laser'});
 }
@@ -250,7 +270,7 @@ function hit(s, why) {
     return;
   }
   if (s.wind > 0) { // a Second Wind: he shrugs it off and climbs away, safe for a moment
-    s.wind--; s.winds++;
+    s.wind--; s.winds++; s.a0 = s.dist; // (a flight on foot starts over)
     s.p.inv = 2; s.p.vy = -380; s.p.ground = false; s.p.held = true;
     s.ev.push({k: 'wind', why, x: s.x + playerX(s.vw), y: s.p.y});
     return;
@@ -270,7 +290,7 @@ function movePlayer(s, dt, held) {
   const pressed = held && !p.held; p.held = held;
   let g = G, thr = held ? THRUST : 0, up = VMAX_UP, dn = VMAX_DN, top = CEIL + BODY;
   const V = v && VEH[v];
-  if (V && V.hop) { thr = 0; g = V.g; if (pressed && p.ground) { p.vy = V.hop; p.ground = false; s.ev.push({k: 'hop'}); } top = V.top; }
+  if (V && V.hop) { thr = 0; g = V.g; if (pressed && p.ground) { p.vy = V.hop; p.ground = false; s.tally.hops++; s.ev.push({k: 'hop'}); } top = V.top; }
   else if (V) { g = V.g; thr = held ? V.thr : 0; up = V.up; dn = V.dn; top = V.top; }
   p.thrust = !!thr && held;
   p.vy = Math.max(up, Math.min(dn, p.vy + (g - thr) * dt));
@@ -293,20 +313,27 @@ function collide(s) {
   for (const e of s.ents) {
     if (e.dead) continue;
     if (e.k === 'coin') {
-      if (B.some(c => (c.x - e.x) ** 2 + (c.y - e.y) ** 2 < (c.r + mag) ** 2 * 0.55)) { e.dead = true; s.coins++; s.ev.push({k: 'coin', x: e.x, y: e.y}); }
+      if (B.some(c => (c.x - e.x) ** 2 + (c.y - e.y) ** 2 < (c.r + mag) ** 2 * 0.55)) {
+        e.dead = true; s.coins++; s.ev.push({k: 'coin', x: e.x, y: e.y});
+        if (!s.boostTo) s.tally.c++;
+        if (e.g) { if (s.boostTo) e.g.bad = 1; if (++e.g.got === e.g.n && !e.g.bad) { s.tally.sweep++; s.ev.push({k: 'sweep', x: e.x, y: e.y}); } }
+      }
       continue;
     }
     if (e.k === 'tok') {
       if (!s.veh && near(e.x, e.y + Math.sin(s.t * 3 + e.b) * 6, 14)) { e.dead = true; mount(s, e.kind); }
       continue;
     }
+    // (a football that goes through him while he's blinking isn't one he dodged)
+    if (e.k === 'ball' && e.state === 'fly' && s.p.inv > 0 && !e.thru && B.some(c => Math.abs(c.x - e.fx) < c.r + BALL[0] * SIZE && Math.abs(c.y - e.y) < c.r + BALL[1] * SIZE)) e.thru = 1;
     if (s.p.inv > 0 || s.phase !== 'run') continue;
     if (e.k === 'zap') {
       const [ax, ay, bx, by] = zapEnds(e, s.t - e.t0);
-      if (B.some(c => segDist(c.x, c.y, ax, ay, bx, by) < c.r + 5)) { hit(s, 'zap'); if (s.phase !== 'run') return; }
+      if (B.some(c => segDist(c.x, c.y, ax, ay, bx, by) < c.r + 5)) { e.near = 3; hit(s, 'zap'); if (s.phase !== 'run') return; }
+      else if (!e.near && B.some(c => segDist(c.x, c.y, ax, ay, bx, by) < c.r + 5 + SKIM)) e.near = 1; // (a skim, once it's behind him)
     } else if (e.k === 'laser') {
       const on = s.t - e.t0 > e.warn && s.t - e.t0 < e.warn + e.on;
-      if (on && B.some(c => Math.abs(c.y - e.y) < c.r + 6)) { hit(s, 'laser'); if (s.phase !== 'run') return; }
+      if (on && B.some(c => Math.abs(c.y - e.y) < c.r + 6)) { s.lineHit = e.v; hit(s, 'laser'); if (s.phase !== 'run') return; }
     } else if (e.k === 'ball' && e.state === 'fly') {
       if (B.some(c => Math.abs(c.x - e.fx) < c.r + BALL[0] * SIZE && Math.abs(c.y - e.y) < c.r + BALL[1] * SIZE)) {
         e.dead = true; s.ev.push({k: 'burst', x: e.fx, y: e.y}); hit(s, 'fire'); if (s.phase !== 'run') return;
@@ -314,7 +341,13 @@ function collide(s) {
     }
   }
 }
+// his back edge (his ride's), once a step: what a football or a chain has to be behind to have gone past
+function rearOf(s) {
+  if (s.rear == null) s.rear = Math.min(...playerBody(s).map(c => c.x - c.r));
+  return s.rear;
+}
 function moveEnts(s, dt) {
+  s.rear = null;
   if (s.magR && s.phase === 'run') {
     // the Coin Magnet: a coin inside its reach is caught by it and flies to him (faster than he runs), till he has it
     const hx = s.x + playerX(s.vw), hy = s.p.y - 22 * SIZE, R2 = s.magR * s.magR;
@@ -335,16 +368,29 @@ function moveEnts(s, dt) {
     if (e.state === 'warn') {
       if (age < e.warn) e.y += ((s.p.y - 20 * SIZE) - e.y) * Math.min(1, dt * 3.2); // follows him
       if (age >= e.warn + e.lock) { e.state = 'fly'; e.fx = s.x + s.vw + 40; e.v = fireSpeed(s.dist); s.ev.push({k: 'fire', y: e.y}); }
-    } else if (e.state === 'fly') e.fx -= (s.speed + (e.v || fireSpeed(s.dist))) * dt;
+    } else if (e.state === 'fly') {
+      e.fx -= (s.speed + (e.v || fireSpeed(s.dist))) * dt;
+      // gone past him: dodged, unless it went through him while he blinked, or he's blinking as it goes (or the run's over)
+      if (!e.past && e.fx + BALL[0] * SIZE < rearOf(s) - 6) { e.past = 1; if (!e.thru && s.phase === 'run' && s.p.inv <= 0) s.tally.dodge++; }
+    }
   }
   const left = s.x - 120;
   s.ents = s.ents.filter(e => {
     if (e.dead) return false;
-    if (e.k === 'laser') return s.t - e.t0 < e.warn + e.on + 0.2;
+    if (e.k === 'laser') {
+      const keep = s.t - e.t0 < e.warn + e.on + 0.2;
+      // a volley beaten: its last row gone off with him in the run, not blinking, and not hit by it
+      if (!keep && e.last && s.phase === 'run' && s.p.inv <= 0 && s.lineHit !== e.v) s.tally.lines++;
+      return keep;
+    }
     if (e.k === 'ball') return e.state !== 'fly' || e.fx > left;
-    if (e.k === 'zap') return e.x + e.len / 2 + 20 > left;
+    if (e.k === 'zap') {
+      if (e.near === 1 && e.x + e.len / 2 < rearOf(s) - 6) { e.near = 2; if (s.phase === 'run' && s.p.inv <= 0) { s.tally.skim++; s.ev.push({k: 'skim'}); } }
+      return e.x + e.len / 2 + 20 > left;
+    }
     return e.x > left;
   });
+  s.rear = null;
 }
 
 /** One step of dt seconds; held: the button's down. Events since the last step are in s.ev (the view takes them). */
@@ -375,6 +421,11 @@ export function step(s, dt, held) {
       s.x += s.speed * dt; s.dist += s.speed * dt;
       if (s.veh) s.veh.t += dt;
       movePlayer(s, dt, held);
+      // on foot: yards on the turf, and the longest flight from leaving it to landing (a ride starts it over)
+      const T = s.tally;
+      if (!s.veh && s.p.ground) { T.turf += s.speed * dt; s.a0 = -1; }
+      else if (!s.veh) { if (s.a0 < 0) s.a0 = s.dist; T.air = Math.max(T.air, s.dist - s.a0); }
+      else s.a0 = -1;
     }
     // a new place once he's crossed into it
     const z = zoneAt(s.x + playerX(s.vw)).n;
@@ -418,14 +469,18 @@ export function dayNumber(t = new Date()) {
 // ---------------------------------------------------------------- Each profile's record (this phone)
 // gg-blitz:<profile key>:v1 = {best (yards), coins (banked: what the shop spends), runs, coinsBest, days: {n: {y (the
 // day's best yards), c (that run's coins), t (when it was run), r (runs that day)}}: the last KEEP_DAYS days, for the
-// leaderboard to post}; and its shop, under a key of its own, gg-blitz-shop:<profile key>:v1 (so a tab still on a build
+// leaderboard to post}; its shop, under a key of its own, gg-blitz-shop:<profile key>:v1 (so a tab still on a build
 // from before the shop, banking a run, can never write over it): {own (['suit:<id>', 'flame:<id>'] bought), suit, flame
 // (what he wears: 'home', 'classic' when nothing's picked), mag (the Coin Magnet's level, 0-3), head, wind (Head Starts and
-// Second Winds held), useHead (a Head Start goes on the next run)} (core/blitz-shop.js sells them). load() gives both as
-// one record ({..., shop}); save() writes both, or neither.
+// Second Winds held), useHead (a Head Start goes on the next run)} (core/blitz-shop.js sells them); and its challenges, the
+// same way, gg-blitz-ch:<profile key>:v1: {v: 1, xp, lv (the level reached and paid), n (deals made), sw (the day of the
+// last swap), a: [three slots: {id, t (tier 1-5), p (the best run, or the total)} or null], last: [three ids]}
+// (core/blitz-challenges.js deals and settles them; this file keeps only their shape). load() gives all three as one
+// record ({..., shop, ch}); save() writes all three, or none.
 export const profileKey = () => selectedProfileKey() || 'visitor';
 export const storageKey = (profile = profileKey()) => `gg-blitz:${profile}:v1`;
 export const shopKey = (profile = profileKey()) => `gg-blitz-shop:${profile}:v1`;
+export const chKey = (profile = profileKey()) => `gg-blitz-ch:${profile}:v1`;
 const KEEP_DAYS = 60, MAX_YD = 999999;
 const whole = (x, max = Infinity) => (Number.isFinite(+x) && +x >= 0 ? Math.min(max, Math.floor(+x)) : 0);
 function cleanDays(v) {
@@ -437,7 +492,7 @@ function cleanDays(v) {
   });
   return out;
 }
-const ITEM_MAX = 99;
+export const ITEM_MAX = 99;
 function cleanShop(v) {
   const o = v && typeof v === 'object' ? v : {};
   const own = [...new Set((Array.isArray(o.own) ? o.own : []).filter(x => typeof x === 'string' && /^(suit|flame):[a-z]{2,16}$/.test(x)))];
@@ -445,26 +500,38 @@ function cleanShop(v) {
   return {own, suit: id(o.suit, 'home'), flame: id(o.flame, 'classic'), mag: whole(o.mag, 3), head: whole(o.head, ITEM_MAX),
     wind: whole(o.wind, ITEM_MAX), useHead: o.useHead !== false};
 }
+/** The challenges' record, its shape only (whatever it held: a sane one). */
+export function cleanCh(v) {
+  const o = v && typeof v === 'object' ? v : {};
+  const a = Array.isArray(o.a) ? o.a : [], last = Array.isArray(o.last) ? o.last : [];
+  return {v: 1, xp: whole(o.xp, 1e7), lv: Math.max(1, Math.min(999, whole(o.lv) || 1)), n: whole(o.n, 1e9), sw: whole(o.sw, 1e9),
+    a: [0, 1, 2].map(i => { const x = a[i]; return x && typeof x === 'object' && typeof x.id === 'string' && /^[a-z]{2,12}$/.test(x.id)
+      ? {id: x.id, t: Math.max(1, Math.min(5, whole(x.t) || 1)), p: whole(x.p, 1e7)} : null; }),
+    last: [0, 1, 2].map(i => (typeof last[i] === 'string' && /^[a-z]{2,12}$/.test(last[i]) ? last[i] : ''))};
+}
 const read = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (_) { return null; } };
 /** {best (yards), coins (banked), runs, coinsBest, days, shop} for this profile on this phone. */
 export function load(profile = profileKey()) {
   const v = read(storageKey(profile)), sh = read(shopKey(profile));
   return {best: whole(v && v.best), coins: whole(v && v.coins), runs: whole(v && v.runs), coinsBest: whole(v && v.coinsBest), days: cleanDays(v && v.days),
-    shop: cleanShop(sh || (v && v.shop))}; // (a record from before the shop had its own key kept it inside)
+    shop: cleanShop(sh || (v && v.shop)), // (a record from before the shop had its own key kept it inside)
+    ch: cleanCh(read(chKey(profile)))};
 }
-/** Writes a profile's whole record and its shop; false when the phone can't (and then nothing changed: a shop the phone
- *  can't write puts the record back as it was). */
+/** Writes a profile's whole record, its shop and its challenges (each only when the record has it, so a caller without
+ *  one can't wipe it); false when the phone can't, and then nothing changed (what was written goes back as it was). */
 export function save(rec, profile = profileKey()) {
-  const k = storageKey(profile), sk = shopKey(profile);
-  const next = JSON.stringify({best: whole(rec.best, MAX_YD), coins: whole(rec.coins), runs: whole(rec.runs), coinsBest: whole(rec.coinsBest), days: cleanDays(rec.days)});
-  const shop = JSON.stringify(cleanShop(rec.shop));
-  let was, wasShop;
-  try { was = localStorage.getItem(k); wasShop = localStorage.getItem(sk); } catch (_) { return false; }
-  try { if (was !== next) localStorage.setItem(k, next); } catch (_) { return false; }
-  try { if (wasShop !== shop) localStorage.setItem(sk, shop); return true; } catch (_) {
-    try { if (was == null) localStorage.removeItem(k); else localStorage.setItem(k, was); } catch (_) {}
-    return false;
+  const writes = [[storageKey(profile), JSON.stringify({best: whole(rec.best, MAX_YD), coins: whole(rec.coins), runs: whole(rec.runs), coinsBest: whole(rec.coinsBest), days: cleanDays(rec.days)})]];
+  if (rec.shop) writes.push([shopKey(profile), JSON.stringify(cleanShop(rec.shop))]);
+  if (rec.ch) writes.push([chKey(profile), JSON.stringify(cleanCh(rec.ch))]);
+  let was;
+  try { was = writes.map(([k]) => localStorage.getItem(k)); } catch (_) { return false; }
+  for (let i = 0; i < writes.length; i++) {
+    try { if (was[i] !== writes[i][1]) localStorage.setItem(writes[i][0], writes[i][1]); } catch (_) {
+      for (let j = i - 1; j >= 0; j--) { try { if (was[j] == null) localStorage.removeItem(writes[j][0]); else localStorage.setItem(writes[j][0], was[j]); } catch (_) {} }
+      return false;
+    }
   }
+  return true;
 }
 /** Moves one profile's record onto another's (a guest who renamed: core/blitz-board.js), adding the two: bests the
  *  higher, coins and runs added, each day's best the longer (its runs added); the old record goes. Returns whether
@@ -473,7 +540,9 @@ export function moveRecord(from, to) {
   try {
     if (!from || from === to || localStorage.getItem(storageKey(from)) == null) return false;
     const a = load(from), b = load(to), days = Object.assign({}, b.days);
-    const fresh = localStorage.getItem(storageKey(to)) == null && localStorage.getItem(shopKey(to)) == null;
+    const fresh = localStorage.getItem(storageKey(to)) == null && localStorage.getItem(shopKey(to)) == null && localStorage.getItem(chKey(to)) == null;
+    // (the new name's slots when it has any dealt and stored: a record a shop write made, with none, doesn't count)
+    const hasCh = cleanCh(read(chKey(to))).a.some(Boolean);
     Object.keys(a.days).forEach(n => {
       const x = a.days[n], y = days[n];
       days[n] = !y ? x : Object.assign({}, x.y > y.y ? x : y, {r: x.r + y.r});
@@ -483,18 +552,27 @@ export function moveRecord(from, to) {
     const sa = a.shop, sb = b.shop;
     const shop = {own: [...new Set(sb.own.concat(sa.own))], suit: sb.suit !== 'home' ? sb.suit : sa.suit, flame: sb.flame !== 'classic' ? sb.flame : sa.flame,
       mag: Math.max(sa.mag, sb.mag), head: Math.min(ITEM_MAX, sa.head + sb.head), wind: Math.min(ITEM_MAX, sa.wind + sb.wind), useHead: fresh ? sa.useHead : sb.useHead};
-    const next = {best: Math.max(a.best, b.best), coins: a.coins + b.coins, runs: a.runs + b.runs, coinsBest: Math.max(a.coinsBest, b.coinsBest), days: cleanDays(days), shop};
+    // (and the challenges: the higher XP, level, deals and swap day, never the sum, so no level comes unearned or is paid
+    // twice; the slots the new name has, if it has any, else the old name's)
+    const ca = a.ch, cb = b.ch, slots = hasCh ? cb : ca;
+    const ch = {v: 1, xp: Math.max(ca.xp, cb.xp), lv: Math.max(ca.lv, cb.lv), n: Math.max(ca.n, cb.n), sw: Math.max(ca.sw, cb.sw), a: slots.a, last: slots.last};
+    const next = {best: Math.max(a.best, b.best), coins: a.coins + b.coins, runs: a.runs + b.runs, coinsBest: Math.max(a.coinsBest, b.coinsBest), days: cleanDays(days), shop, ch};
     if (!save(next, to)) return false;
-    localStorage.removeItem(storageKey(from)); localStorage.removeItem(shopKey(from));
+    localStorage.removeItem(storageKey(from)); localStorage.removeItem(shopKey(from)); localStorage.removeItem(chKey(from));
     return true;
   } catch (_) { return false; }
 }
-/** Banks a finished run (its day's best too); returns {rec, newBest, dayBest, saved}. A storage failure changes nothing
- *  (newBest and dayBest are still reported). */
-export function bank(run, profile = profileKey(), at = new Date()) {
+/** Banks a finished run (its day's best too), once: a second call gives the first's result. settle(next, run, profile)
+ *  (core/blitz-challenges.js) judges the challenges on the record about to be saved, replacing its coins, shop and ch, and
+ *  returns what it did (goals). Returns {rec, newBest, dayBest, saved, goals}. A storage failure changes nothing (newBest
+ *  and dayBest are still reported; goals is null). */
+export function bank(run, profile = profileKey(), at = new Date(), settle = null) {
+  if (run.banked) return run.banked;
   const rec = load(profile), yd = Math.min(MAX_YD, yards(run)), newBest = yd > rec.best, n = dayNumber(at);
   const day = rec.days[n], dayBest = !day || yd > day.y;
   const days = Object.assign({}, rec.days, {[n]: dayBest ? {y: yd, c: run.coins, t: at.getTime(), r: (day ? day.r : 0) + 1} : {...day, r: day.r + 1}});
-  const next = {best: Math.max(rec.best, yd), coins: rec.coins + run.coins, runs: rec.runs + 1, coinsBest: Math.max(rec.coinsBest, run.coins), days: cleanDays(days), shop: rec.shop};
-  return save(next, profile) ? {rec: next, newBest, dayBest, saved: true} : {rec, newBest, dayBest, saved: false};
+  const next = {best: Math.max(rec.best, yd), coins: rec.coins + run.coins, runs: rec.runs + 1, coinsBest: Math.max(rec.coinsBest, run.coins), days: cleanDays(days), shop: rec.shop, ch: rec.ch};
+  const goals = settle ? settle(next, run, profile) : null;
+  if (!save(next, profile)) return {rec, newBest, dayBest, saved: false, goals: null};
+  return (run.banked = {rec: next, newBest, dayBest, saved: true, goals});
 }

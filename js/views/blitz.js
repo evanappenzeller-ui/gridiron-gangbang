@@ -11,7 +11,9 @@
 // The rules are core/blitz.js; the drawing views/blitz-art.js; the sound views/blitz-sound.js (the speaker in the corner
 // turns it off). Each profile's best and coins stay on this phone (core/blitz.js load/bank); its best run of each day
 // goes on the leaderboard (core/blitz-board.js: Today and the Season, from the title's and the card's Leaderboard), and
-// its coins buy gear, uniforms and jet flames in the shop (core/blitz-shop.js; the title's and the card's Shop).
+// its coins buy gear, uniforms and jet flames in the shop (core/blitz-shop.js; the title's and the card's Shop); three
+// challenges at a time raise its level (core/blitz-challenges.js: the title's level, a toast when one's done mid-run, the
+// run's card, a level-up card, the Challenges card).
 // Owner: BLITZ.
 import * as ui from '../core/ui.js';
 import * as data from '../core/data.js';
@@ -19,6 +21,7 @@ import * as daily from '../core/daily.js';
 import * as B from '../core/blitz.js';
 import * as BB from '../core/blitz-board.js';
 import * as SHOP from '../core/blitz-shop.js';
+import * as CH from '../core/blitz-challenges.js';
 import * as A from './blitz-art.js';
 import * as SFX from './blitz-sound.js';
 import * as SC from './blitz-scenes.js';
@@ -48,6 +51,35 @@ const flameSVG = f => {
     + `</linearGradient></defs><path d="M18 3c4 6 10 9 10 18a10 10 0 0 1-20 0c0-5 3-7 4-10 1 3 3 4 3 4 0-5 1-8 3-12z" fill="url(#${id})"/>`
     + `<path d="M18 17c2 3 5 5 5 9a5 5 0 0 1-10 0c0-3 3-5 5-9z" fill="rgb(${c[0]})" opacity=".85"/></svg>`;
 };
+// the challenges' marks (our own): by family, the two style ones by their own
+const GOAL_ICON = {
+  yards: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 4h5l4 15h-13z" fill="#F07A1A"/><path d="M8.3 9.5h7.4l1 3.8H7.3z" fill="#fff"/><rect x="3" y="18.5" width="18" height="2.8" rx="1" fill="#F07A1A"/></svg>`,
+  coins: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.2" fill="#FFD23F" stroke="#C98A10" stroke-width="1.6"/><circle cx="12" cy="12" r="4.2" fill="none" stroke="#E8A912" stroke-width="1.4"/></svg>`,
+  fire: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 16c3-.6 3.6-5 7.2-6.6-1.6 3 .6 3.8-.5 6.4z" fill="#FF7A1A"/><path d="M4 18.5c2-.5 3-3 5.5-4-1 2 .4 2.4-.5 4z" fill="#FFD23F"/><ellipse cx="14.8" cy="11.2" rx="6.6" ry="4.1" transform="rotate(-32 14.8 11.2)" fill="#8B4A22"/><path d="M12.4 12.8l4.8-3.1M13.6 10.6l1 1.5M15 9.7l1 1.5" stroke="#fff" stroke-width="1.1" stroke-linecap="round"/></svg>`,
+  chains: `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="11" width="10" height="6.5" rx="3.2" fill="none" stroke="#B7C3D6" stroke-width="2"/><rect x="11.5" y="11" width="10" height="6.5" rx="3.2" fill="none" stroke="#B7C3D6" stroke-width="2"/><path d="M15 1.8l-2.4 4.6h3.2l-2.4 4.4" stroke="#7FE3FF" stroke-width="1.7" fill="none" stroke-linejoin="round" stroke-linecap="round"/></svg>`,
+  rides: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.6" fill="#26282E" stroke="#6A7282" stroke-width="1.6"/><circle cx="12" cy="12" r="3.4" fill="#B7C3D6"/><path d="M12 4v5M12 15v5M4 12h5M15 12h5" stroke="#B7C3D6" stroke-width="1.5"/></svg>`,
+  line: `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="10" width="20" height="4" rx="1" fill="#FFD23F"/><path d="M4 5.5v13M20 5.5v13" stroke="#E8EDF5" stroke-width="1.6" stroke-linecap="round"/></svg>`,
+  air: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c3 4 6.2 6 6.2 11a6.2 6.2 0 0 1-12.4 0c0-3 2-4 2.6-6 .7 1.8 2 2.5 2 2.5 0-3 .6-5 1.6-7.5z" fill="#FF8A1E"/><path d="M12 11c1.4 2 3.1 3 3.1 5.1a3.1 3.1 0 0 1-6.2 0c0-2 1.7-3.1 3.1-5.1z" fill="#FFE27A"/></svg>`,
+  turf: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 16c0-3.2 1.2-6.4 3.4-7.4l3 3 3.2-1 4 2.1c3 1 5.4 2 5.4 4.1V18H2.5z" fill="#E8EDF5"/><path d="M6.5 11.5l2.3 2.2M10 10.8l1.5 2.4" stroke="#C2202C" stroke-width="1.3"/><path d="M4 18.3h2v2.2H4zM9 18.3h2v2.2H9zM14 18.3h2v2.2h-2zM19 18.3h1.6v2.2H19z" fill="#9AA4B2"/></svg>`
+};
+const goalIcon = id => GOAL_ICON[id === 'air' || id === 'turf' ? id : (CH.CATALOG[id] || {}).f] || '';
+const CHECK = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+// a level's place: the level, its title, the XP into it and what the next one needs
+function lvInfo(ch) {
+  const L = Math.max(1, ch.lv || 1), at = CH.xpAt(L), nx = CH.need(L), into = Math.max(0, Math.min(nx, (ch.xp || 0) - at));
+  return {L, title: CH.titleOf(L), into, nx, pct: Math.min(100, into / nx * 100)};
+}
+// a look a level unlocks, by name ('Silver Streak uniform', 'Comet jet flame')
+const lookName = what => (what.startsWith('suit:') ? `${SHOP.suitOf(what.slice(5)).name} uniform` : `${SHOP.flameOf(what.slice(6)).name} jet flame`);
+// what reaching a level pays, in words
+function rewardWords(r) {
+  const out = [];
+  if (r.coins) out.push(plural(r.coins, 'coin'));
+  if (r.head) out.push(r.head === 1 ? 'a Head Start' : `${r.head} Head Starts`);
+  if (r.wind) out.push(r.wind === 1 ? 'a Second Wind' : `${r.wind} Second Winds`);
+  if (r.item) out.push(`the ${lookName(r.item)}`);
+  return out.length > 1 ? `${out.slice(0, -1).join(', ')} and ${out[out.length - 1]}` : out[0] || '';
+}
 const ST = new Map();
 const VEH_NAME = {eagle: 'The Eagle', buggy: 'The Buggy', truck: 'The Truck'};
 const VEH_HINT = {eagle: 'Hold to climb', buggy: 'Tap to hop', truck: 'Tap to hop · faster'};
@@ -59,12 +91,29 @@ function cardTitle(s) {
   return `<div class="bb-card bb-title-card">`
     + `<p class="bb-kick">GRIDIRON HUB <i>BETA</i></p>`
     + `<h1 class="bb-logo"><span>BLITZ</span><b>BREAKOUT</b></h1>`
-    + `<p class="bb-how">Hold to fire the jetpack, let go to fall. Dodge the chains, the first-down line and the flaming footballs. A crate gives you a ride that takes one hit for you.</p>`
-    + `<div class="bb-stats"><span><b>${nf(r.best)}</b><small>Best yards</small></span><span><b>${nf(r.coins)}</b><small>Coins</small></span><span><b>${nf(r.runs)}</b><small>Runs</small></span></div>`
+    + (r.runs ? chListHTML(r) : `<p class="bb-how">Hold to fire the jetpack, let go to fall. Dodge the chains, the first-down line and the flaming footballs. A crate gives you a ride that takes one hit for you.</p>`)
+    + `<div class="bb-stats"><span><b>${nf(r.best)}</b><small>Best yards</small></span>${lvlCellHTML(r)}</div>`
     + `<div class="bb-gorow"><button type="button" class="bb-btn is-go" data-bb-play>${ui.icon('play-fill')}<span>Break out</span></button>${headChipHTML(r)}</div>`
     + linksHTML(r)
     + `</div>`;
   void s;
+}
+// The title's level: the badge, the title and the XP into it (it opens the Challenges card)
+function lvlCellHTML(r) {
+  const i = lvInfo(r.ch);
+  return `<button type="button" class="bb-lvl" data-bb-goals aria-label="${esc(`Level ${i.L}, ${i.title}: ${nf(i.into)} of ${nf(i.nx)} XP to level ${i.L + 1}. Challenges`)}">`
+    + `<span class="bb-badge" aria-hidden="true">${i.L}</span><span class="bb-lvl-t" aria-hidden="true"><b>${esc(i.title)}</b>`
+    + `<i class="bb-bar"><i style="width:${i.pct.toFixed(1)}%"></i></i><small>${nf(i.into)}/${nf(i.nx)} XP</small></span></button>`;
+}
+// The three challenges, short, for a player who has run before (on a tall enough screen: the CSS)
+function chListHTML(r) {
+  const st = CH.state(r.ch, B.profileKey());
+  return `<ul class="bb-chl" aria-label="Challenges">` + st.a.map(slot => {
+    const c = CH.CATALOG[slot.id], n = CH.targetOf(slot);
+    const label = c.k === 'run' ? (slot.p ? `best ${nf(slot.p)}` : 'not yet') : `${nf(slot.p)} of ${nf(n)}`;
+    return `<li><span class="sr-only">${esc(`${CH.wordOf(slot)}: ${label}`)}</span><span class="bb-gi" aria-hidden="true">${goalIcon(slot.id)}</span>`
+      + `<span class="bb-chl-w" aria-hidden="true">${esc(CH.wordOf(slot, true))}</span><span class="bb-chl-v" aria-hidden="true">${nf(slot.p)}/${nf(n)}</span></li>`;
+  }).join('') + `</ul>`;
 }
 // The Head Start switch by the go button, while one's held: on, the next run starts with one (core/blitz-shop.js)
 function headChipHTML(r) {
@@ -122,11 +171,13 @@ function shopBody(tab, r) {
   }
   const kind = tab === 'suits' ? 'suit' : 'flame', list = kind === 'suit' ? SHOP.SUITS : SHOP.FLAMES;
   return `<ul class="bb-items">` + list.map(x => {
-    const what = `${kind}:${x.id}`, on = sh[kind] === x.id, owned = x.price === 0 || sh.own.includes(what);
+    const what = `${kind}:${x.id}`, on = sh[kind] === x.id && SHOP.owns(r, what), owned = SHOP.owns(r, what), lock = SHOP.lockOf(what);
     const act = on ? `<span class="bb-tag is-on">${ui.icon('check')}<span>On</span></span>`
       : owned ? `<button type="button" class="bb-buy is-wear" data-bb-equip="${what}" aria-label="${esc(`Put on ${x.name}`)}">${kind === 'suit' ? 'Wear' : 'Use'}</button>`
+      : lock ? `<span class="bb-tag is-lock">Level ${lock}</span>` // (levels only: never sold)
       : buyButton(what, x.name, x.price, r.coins);
-    return itemLI(what, kind === 'suit' ? jerseySVG(x.sw) : flameSVG(x), x.name, on ? (kind === 'suit' ? 'Wearing' : 'Using') : owned ? 'Yours' : `${nf(x.price)} coins`, act);
+    const line = on ? (kind === 'suit' ? 'Wearing' : 'Using') : owned ? (lock ? 'Yours: a level unlocked it' : 'Yours') : lock ? `Unlocks at level ${lock}` : `${nf(x.price)} coins`;
+    return itemLI(what, kind === 'suit' ? jerseySVG(x.sw) : flameSVG(x), x.name, line, act);
   }).join('') + `</ul>`;
 }
 // The leaderboard: Today (everyone's best run today) and the Season (everyone's best run so far)
@@ -151,8 +202,8 @@ function boardBody(tab) {
   return `<ol class="bb-rows">${rows.map(r => rowHTML(r, tab)).join('')}</ol>${foot}`;
 }
 function rowHTML(r, tab) {
-  const sub = tab === 'season' ? `${plural(r.played, 'day')} played` : plural(r.c, 'coin');
-  const label = `${ui.ordinal(r.rank)}, ${r.name}${r.me ? ', you' : ''}${r.guest ? ', guest' : ''}: ${nf(r.y)} yards. ${sub}`;
+  const sub = (r.lv >= 2 ? `Lv ${r.lv} · ` : '') + (tab === 'season' ? `${plural(r.played, 'day')} played` : plural(r.c, 'coin'));
+  const label = `${ui.ordinal(r.rank)}, ${r.name}${r.me ? ', you' : ''}${r.guest ? ', guest' : ''}${r.lv >= 2 ? `, level ${r.lv}` : ''}: ${nf(r.y)} yards. ${sub.replace(/^Lv \d+ · /, '')}`;
   return `<li class="bb-r${r.me ? ' is-me' : ''}" aria-label="${esc(label)}">`
     + `<span class="bb-r-rk${r.rank <= 3 ? ' is-r' + r.rank : ''}" aria-hidden="true">${r.rank}</span>`
     + `<span class="bb-r-av" aria-hidden="true">${ui.nickAvatar(r.name, {size: 30, managerId: r.managerId || null, you: r.me})}</span>`
@@ -167,6 +218,7 @@ function cardOver(s) {
     + `<p class="bb-kick">${esc(why)}</p>`
     + `<p class="bb-yd"><b>${nf(yd)}</b><small>YARDS</small></p>`
     + (res.newBest ? `<p class="bb-best is-new">NEW BEST</p>` : `<p class="bb-best">Best ${nf(res.rec.best)} yds</p>`)
+    + goalsBlockHTML(s)
     + `<div class="bb-stats"><span><b>${nf(run.coins)}</b><small>Coins this run</small></span><span><b>${nf(now.coins)}</b><small>Coins banked</small></span><span><b>${nf(run.vehicles)}</b><small>Rides</small></span></div>`
     + linksHTML(now)
     + `<div class="bb-row"><button type="button" class="bb-btn is-go" data-bb-play>${ui.icon('football')}<span>Run it back</span></button>`
@@ -174,11 +226,179 @@ function cardOver(s) {
     + `<button type="button" class="bb-btn${now.shop.head ? ' is-icon' : ''}" data-back aria-label="Leave">${ui.icon('chevron-left')}<span>Leave</span></button></div>`
     + `</div>`;
 }
-function cardPause() {
+function cardPause(s) {
   return `<div class="bb-card bb-pause-card" role="dialog" aria-label="Paused"><h2 class="bb-h">Paused</h2>`
     + `<div class="bb-row"><button type="button" class="bb-btn is-go" data-bb-resume>${ui.icon('play-fill')}<span>Resume</span></button>`
-    + `<button type="button" class="bb-btn" data-bb-quit>${ui.icon('close')}<span>End run</span></button></div></div>`;
+    + `<button type="button" class="bb-btn" data-bb-quit>${ui.icon('close')}<span>End run</span></button></div>`
+    + pauseGoalsHTML(s) + `</div>`;
 }
+
+// ============================================================================ Challenges (core/blitz-challenges.js)
+// a challenge's row: its mark, its words, where it stands (a value against the target and a bar, ✓ once reached, or NEW)
+function goalRowHTML(slot, {value, total, isNew, label}) {
+  const n = CH.targetOf(slot), done = !isNew && total >= n, pct = Math.min(100, total / n * 100);
+  return `<li class="bb-g${done ? ' is-done' : ''}" data-bb-g="${slot.id}"><span class="bb-gi" aria-hidden="true">${goalIcon(slot.id)}</span>`
+    + `<span class="bb-g-w" aria-hidden="true"><b>${esc(CH.wordOf(slot, true))}</b>${isNew ? '' : `<i class="bb-bar is-thin"><i style="width:${pct.toFixed(1)}%"></i></i>`}</span>`
+    + (isNew ? `<em class="bb-new" aria-hidden="true">NEW</em>` : `<span class="bb-g-v" aria-hidden="true">${done ? CHECK : ''}${nf(Math.min(total, n))}/${nf(n)}</span>`)
+    + `<span class="sr-only">${esc(label)}</span></li>`;
+}
+// the run so far against its challenges (Pause)
+function pauseGoalsHTML(s) {
+  if (!s.goals || !s.run) return '';
+  const pr = CH.progress(s.goals, B.tallyOf(s.run));
+  return `<div class="bb-pg" role="group" aria-label="Challenges this run"><p class="bb-pg-h">This run</p><ul class="bb-gl">`
+    + pr.map(p => goalRowHTML(p.slot, {value: p.value, total: p.total, label: `${CH.wordOf(p.slot)}: ${p.done ? 'done' : CH.CATALOG[p.slot.id].k === 'run' ? `${nf(p.value)} this run` : `${nf(p.total)} of ${nf(p.target)}`}.`})).join('')
+    + `</ul><p class="bb-note is-small">Challenges count when the run ends.</p></div>`;
+}
+// The run's card: the level (it opens the Challenges card), what this run finished, the three as they now stand
+function goalsBlockHTML(s) {
+  const res = s.result;
+  if (res && res.saved === false) return `<div class="bb-gr"><p class="bb-note is-small">This phone couldn’t save this run, so its coins and challenges didn’t count.</p></div>`;
+  const g = res && res.goals, key = s.resultKey || B.profileKey(), rec = B.load(key), st = CH.state(rec.ch, key), i = lvInfo(st);
+  const m = s.run ? B.tallyOf(s.run) : {}, gained = g ? g.xp - g.xp0 : 0;
+  // the bar fills from before the run to now (from nothing after a level up)
+  const from = g && g.lv === g.lv0 ? lvInfo({lv: g.lv0, xp: g.xp0}).pct : 0;
+  let h = `<div class="bb-gr" role="group" aria-label="Challenges">`
+    + `<button type="button" class="bb-gr-h" data-bb-goals aria-label="${esc(`Level ${i.L}, ${i.title}${gained ? `, ${gained} XP this run` : ''}: ${nf(i.into)} of ${nf(i.nx)} XP to level ${i.L + 1}. Challenges`)}">`
+    + `<span class="bb-badge is-s" aria-hidden="true">${i.L}</span><b aria-hidden="true">${esc(i.title)}</b>`
+    + `<small aria-hidden="true">${gained ? `+${nf(gained)} XP · ` : ''}${nf(i.into)}/${nf(i.nx)}</small>`
+    + `<i class="bb-bar" aria-hidden="true"><i data-bb-fill="${i.pct.toFixed(1)}" style="width:${(ui.RM ? i.pct : from).toFixed(1)}%"></i></i></button>`;
+  if (g && g.done.length) {
+    const sum = g.done.reduce((a, d) => a + d.xp, 0), words = g.done.map(d => d.short);
+    const vis = g.done.length === 1 ? `Done: ${words[0]}` : `${g.done.length} done: ${words.join(', ')}`;
+    h += `<p class="bb-gr-done" aria-label="${esc(`Done this run: ${g.done.map(d => d.word).join('; ')}. ${sum} XP.`)}">${CHECK}<span aria-hidden="true">${esc(vis)} · +${nf(sum)} XP</span></p>`;
+  }
+  h += `<ul class="bb-gl">` + st.a.map((slot, j) => {
+    const c = CH.CATALOG[slot.id], isNew = !g || g.fresh.includes(j) || g.start[j] !== slot.id, v = CH.valueOf(slot.id, m), n = CH.targetOf(slot);
+    const total = c.k === 'run' ? v : slot.p;
+    const label = isNew ? `New: ${CH.wordOf(slot)}.` : c.k === 'run' ? `${CH.wordOf(slot)}: ${nf(v)} this run, best ${nf(slot.p)}.` : `${CH.wordOf(slot)}: ${nf(slot.p)} of ${nf(n)}.`;
+    return goalRowHTML(slot, {value: v, total, isNew, label});
+  }).join('') + `</ul></div>`;
+  return h;
+}
+// The level-up card (before the run's card): the new level, what it paid, a look to put on, what's next
+function cardLevel(s) {
+  const g = s.result.goals, ups = g.ups, top = ups[ups.length - 1], key = s.resultKey || B.profileKey(), rec = B.load(key);
+  const sum = ups.reduce((a, u) => ({coins: a.coins + u.coins, head: a.head + u.head, wind: a.wind + u.wind}), {coins: 0, head: 0, wind: 0});
+  const items = ups.map(u => u.item).filter(Boolean), nx = CH.rewardsOf(top.l + 1);
+  const row = (sw, b, small, act = '') => `<li class="bb-item"><span class="bb-sw" aria-hidden="true">${sw}</span><span class="bb-item-nm"><b>${b}</b>${small ? `<small>${esc(small)}</small>` : ''}</span>${act}</li>`;
+  let rows = '';
+  if (sum.coins) rows += row(`<i class="bb-coin is-big"></i>`, `+${nf(sum.coins)} coins`, 'For the shop');
+  if (sum.head) rows += row(GEAR_ICON.head, `Head Start ×${sum.head}`, SHOP.ITEMS.head.line);
+  if (sum.wind) rows += row(GEAR_ICON.wind, `Second Wind ×${sum.wind}`, SHOP.ITEMS.wind.line);
+  items.forEach(what => {
+    const kind = what.split(':')[0], on = rec.shop[kind] === what.slice(kind.length + 1);
+    const x = kind === 'suit' ? SHOP.suitOf(what.slice(5)) : SHOP.flameOf(what.slice(6));
+    const act = on ? `<span class="bb-tag is-on">${ui.icon('check')}<span>On</span></span>`
+      : `<button type="button" class="bb-buy is-wear" data-bb-lvwear="${what}" aria-label="${esc(`Put on ${x.name}`)}">${kind === 'suit' ? 'Wear' : 'Use'}</button>`;
+    rows += row(kind === 'suit' ? jerseySVG(x.sw) : flameSVG(x), esc(x.name), 'Levels only', act);
+  });
+  const doneN = g.done.length;
+  return `<div class="bb-card bb-board-card bb-up" role="dialog" aria-labelledby="bb-up-h">`
+    + `<p class="bb-up-k">LEVEL UP${ups.length > 1 ? ` ×${ups.length}` : ''}</p>`
+    + `<div class="bb-up-b" aria-hidden="true"><span class="bb-badge is-xl">${top.l}</span></div>`
+    + `<h2 class="bb-h bb-up-h" id="bb-up-h">${esc(top.title)}</h2>`
+    + `<p class="bb-up-s">Level ${top.l}${doneN ? ` · ${doneN === 1 ? '1 challenge' : `${doneN} challenges`} done this run` : ''}</p>`
+    + `<ul class="bb-items bb-up-r" data-bb-uprows>${rows}</ul>`
+    + `<p class="bb-up-n">Next: Level ${top.l + 1} · ${esc(CH.titleOf(top.l + 1))} · ${nf(nx.coins)} coins</p>`
+    + `<button type="button" class="bb-btn is-go" data-bb-lvdone>${ui.icon('chevron-right')}<span>Continue</span></button>`
+    + `</div>`;
+}
+// The Challenges card: the level and its bar, then Challenges (the three, a swap a day) or Levels (every title and reward)
+const GOAL_TABS = [['goals', 'Challenges'], ['levels', 'Levels']];
+function cardGoals(s) {
+  const tab = s.goalTab === 'levels' ? 'levels' : 'goals', key = B.profileKey(), r = B.load(key), i = lvInfo(r.ch);
+  return `<div class="bb-card bb-board-card bb-goals-card" role="dialog" aria-label="Challenges">`
+    + `<div class="bb-goals-top"><span class="bb-badge" aria-hidden="true">${i.L}</span><span class="bb-goals-t"><b>${esc(i.title)}</b>`
+    + `<small>${nf(i.into)} / ${nf(i.nx)} XP to level ${i.L + 1}</small><i class="bb-bar" aria-hidden="true"><i style="width:${i.pct.toFixed(1)}%"></i></i>`
+    + `<small class="bb-goals-next">Next: ${esc(rewardWords(CH.rewardsOf(i.L + 1)))}</small></span></div>`
+    + `<div class="bb-tabs" role="tablist" aria-label="Challenges">`
+    + GOAL_TABS.map(([k, w]) => `<button type="button" role="tab" class="bb-tab" id="bb-gtab-${k}" aria-controls="bb-goalrows" aria-selected="${k === tab}" tabindex="${k === tab ? 0 : -1}" data-bb-gtab="${k}">${w}</button>`).join('')
+    + `</div><div class="bb-board" id="bb-goalrows" role="tabpanel" tabindex="0" aria-labelledby="bb-gtab-${tab}" data-bb-goalrows>${goalsBody(tab, r, key)}</div>`
+    + `<button type="button" class="bb-btn" data-bb-goals-done>${ui.icon('chevron-left')}<span>Back</span></button>`
+    + `</div>`;
+}
+function goalsBody(tab, r, key) {
+  if (tab === 'levels') {
+    const L = r.ch.lv, top = Math.max(20, L + 5);
+    return `<ol class="bb-items bb-lvls">` + Array.from({length: top}, (_, k) => {
+      const l = k + 1, w = l === 1 ? 'Where everyone starts' : rewardWords(CH.rewardsOf(l)), state = l < L ? 'is-past' : l === L ? 'is-now' : '';
+      return `<li class="bb-item ${state}" aria-label="${esc(`Level ${l}, ${CH.titleOf(l)}${l > 1 ? `, at ${nf(CH.xpAt(l))} XP: ${w}` : ''}${l < L ? '. Reached' : l === L ? '. You are here' : ''}`)}"${l === L ? ' data-bb-lvnow' : ''}>`
+        + `<span class="bb-badge is-s" aria-hidden="true">${l < L ? CHECK : l}</span><span class="bb-item-nm" aria-hidden="true"><b>${esc(CH.titleOf(l))}</b>`
+        + `<small>${l > 1 ? `${nf(CH.xpAt(l))} XP · ` : ''}${esc(w)}</small></span></li>`;
+    }).join('') + `</ol>`;
+  }
+  const st = CH.state(r.ch, key), canSwap = CH.canSwap(r.ch);
+  return `<ul class="bb-items">` + st.a.map((slot, j) => {
+    const c = CH.CATALOG[slot.id], n = CH.targetOf(slot), xp = CH.XP[slot.t - 1];
+    const where = c.k === 'run' ? (slot.p ? `Best ${nf(slot.p)} of ${nf(n)}` : 'Not yet') : `${nf(slot.p)} of ${nf(n)}`;
+    const act = canSwap ? `<button type="button" class="bb-buy is-wear bb-swap" data-bb-swap="${j}" aria-label="${esc(`Swap ${CH.wordOf(slot)} for another challenge`)}">Swap</button>`
+      : `<button type="button" class="bb-buy bb-swap" disabled aria-label="Swap: next free swap tomorrow">Swapped today</button>`;
+    return `<li class="bb-item bb-gitem" data-bb-gitem="${j}"><span class="bb-sw" aria-hidden="true">${goalIcon(slot.id)}</span>`
+      + `<span class="bb-item-nm"><b>${esc(CH.wordOf(slot))}</b><small>${esc(where)} · +${xp} XP</small><small class="bb-help">${esc(CH.helpOf(slot))}</small></span>${act}</li>`;
+  }).join('') + `</ul><p class="bb-note is-small">Three at a time; a finished one is replaced when the run ends. A Head Start’s yards, and anything during it, don’t count. One free swap a day. ${plural(r.runs, 'run')}, ${plural(r.coins, 'coin')} banked.</p>`;
+}
+function openGoals(s) { if (s.mode !== 'title' && s.mode !== 'over') return; s.goalsFrom = s.mode; setMode(s, 'goals'); }
+function closeGoals(s) { if (s.mode !== 'goals') return; s.focusBoard = 'goals'; setMode(s, s.goalsFrom === 'over' && s.run ? 'over' : 'title'); }
+function setGoalTab(s, tab, focus) {
+  if (s.mode !== 'goals' || !GOAL_TABS.some(([k]) => k === tab)) return;
+  s.goalTab = tab;
+  s.el.querySelectorAll('[data-bb-gtab]').forEach(b => { const on = b.dataset.bbGtab === tab; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; if (on && focus) b.focus(); });
+  const rows = s.el.querySelector('[data-bb-goalrows]');
+  if (rows) { rows.setAttribute('aria-labelledby', 'bb-gtab-' + tab); rows.innerHTML = goalsBody(tab, B.load(), B.profileKey()); scrollLevels(rows); }
+}
+// (Levels opens at the level you're on)
+function scrollLevels(rows) {
+  const now = rows.querySelector('[data-bb-lvnow]');
+  rows.scrollTop = now ? Math.max(0, now.offsetTop - rows.offsetTop - rows.clientHeight / 2 + now.offsetHeight / 2) : 0;
+}
+// a swap takes two taps: Swap, then Sure? (for 3 s)
+function doSwap(s, b) {
+  const i = Number(b.dataset.bbSwap);
+  if (!b.dataset.armed) {
+    b.dataset.armed = '1'; b.textContent = 'Sure?'; b.setAttribute('aria-label', 'Sure? Tap again to swap');
+    clearTimeout(s.swapT); s.swapT = setTimeout(() => { if (b.isConnected) { delete b.dataset.armed; b.textContent = 'Swap'; } }, 3000);
+    return;
+  }
+  clearTimeout(s.swapT);
+  const res = CH.swap(i, B.profileKey());
+  if (!res.ok) { ui.toast(res.why === 'storage' ? 'This phone couldn’t save that, so nothing changed.' : res.why === 'used' ? 'Your swap for today is used. Another tomorrow.' : 'That can’t be swapped.'); return; }
+  const rows = s.el.querySelector('[data-bb-goalrows]');
+  if (rows) {
+    rows.innerHTML = goalsBody('goals', res.rec, B.profileKey());
+    const li = rows.querySelector(`[data-bb-gitem="${i}"]`);
+    if (li) { li.classList.add('is-new'); li.tabIndex = -1; li.focus({preventScroll: true}); }
+  }
+  ui.announce(`Swapped. New challenge: ${CH.wordOf(res.slot)}.`);
+}
+// While he runs: each challenge reached shows once, a toast under the floor line (a preview: it counts when the run ends)
+function goalsTick(s) {
+  const run = s.run;
+  if (!s.goals || !run || run.phase !== 'run') return;
+  if (run.t - (s.goalT || 0) >= 0.25) {
+    s.goalT = run.t;
+    CH.progress(s.goals, B.tallyOf(run)).forEach((p, i) => { if (p.done && !s.goalsShown.has(i)) { s.goalsShown.add(i); s.toastQ.push(p.slot); } });
+  }
+  pumpToast(s);
+}
+function pumpToast(s) {
+  if (s.toastOn || !s.toastQ.length || s.mode !== 'play') return;
+  const slot = s.toastQ.shift(), el = s.el.querySelector('[data-bb-done]'), xp = CH.XP[slot.t - 1];
+  if (!el) return;
+  el.innerHTML = `<span class="sr-only">Challenge done: ${esc(CH.wordOf(slot))}. ${xp} XP.</span>`
+    + `<span class="bb-done-p" aria-hidden="true"><i class="bb-done-ck">${CHECK}</i><em>DONE</em><b>${esc(CH.wordOf(slot, true))}</b><strong>+${xp} XP</strong></span>`;
+  el.classList.add('is-on'); s.toastOn = true;
+  s.snd.play('goal'); buzz(s, 'success');
+  clearTimeout(s.toastT);
+  s.toastT = setTimeout(() => { el.classList.remove('is-on'); s.toastT = setTimeout(() => { s.toastOn = false; if (!s.dead) pumpToast(s); }, 450); }, 2200);
+}
+function clearToasts(s) {
+  clearTimeout(s.toastT); s.toastOn = false; s.toastQ = [];
+  const el = s.el.querySelector('[data-bb-done]');
+  if (el) { el.classList.remove('is-on'); el.textContent = ''; }
+}
+// an open challenge this run (one not reached yet): its unseen events get a cue
+const openGoal = (s, id) => !!(s.goals && s.goals.a.some((x, i) => x.id === id && !s.goalsShown.has(i)));
 
 // ============================================================================ Sizing
 function size(s) {
@@ -193,6 +413,9 @@ function size(s) {
   s.oy = Math.max(0, (Hc - B.H * s.sc) * 0.5);
   s.W = W; s.Hc = Hc; s.dpr = dpr;
   s.vw = W / s.sc;
+  // (where the floor line is, for the challenge toast under it: nothing hazardous ever goes below it)
+  s.el.style.setProperty('--bb-floor', `${(s.oy + B.FLOOR * s.sc).toFixed(1)}px`);
+  s.el.style.setProperty('--bb-hc', `${Hc}px`);
   if (s.run) s.run.vw = s.vw;
 }
 
@@ -298,7 +521,9 @@ function takeEvents(s) {
   const run = s.run, px = run.x + B.playerX(run.vw);
   for (const e of run.ev) {
     const snd = s.snd;
-    if (e.k === 'smash') { smash(s, e.x); hint(s, !run.headYd); snd.play('smash'); } // (a Head Start flies him: the banner after it says when to hold)
+    if (e.k === 'skim') { if (openGoal(s, 'skim')) { snd.play('skim'); if (!ui.RM) burst(s, 3, () => ({k: 'spark', x: px + rnd(-6, 10), y: run.p.y - 34 * B.SIZE + rnd(-6, 6), vx: rnd(-40, 80), vy: rnd(-90, 10), life: 0.3, max: 0.3, c: '#FFFFFF'})); } }
+    else if (e.k === 'sweep') { if (openGoal(s, 'sweep') && !ui.RM) burst(s, 1, () => ({k: 'ring', x: e.x, y: e.y, vx: 0, vy: 0, life: 0.45, max: 0.45, c: '#FFD23F'})); }
+    else if (e.k === 'smash') { smash(s, e.x); hint(s, !run.headYd); snd.play('smash'); } // (a Head Start flies him: the banner after it says when to hold)
     else if (e.k === 'coin') { s.coinPop = 1; snd.play('coin'); burst(s, 4, () => ({k: 'spark', x: e.x, y: e.y, vx: rnd(-60, 60), vy: rnd(-80, 30), life: 0.3, max: 0.3, c: '#FFE27A'})); }
     else if (e.k === 'land') {
       snd.play('thud', {k: Math.min(1, e.v / 900) * 0.6});
@@ -374,16 +599,25 @@ function setMode(s, m) {
   s.mode = m;
   s.root.dataset.mode = m;
   const card = s.el.querySelector('[data-bb-card]');
-  card.innerHTML = m === 'title' ? cardTitle(s) : m === 'over' ? cardOver(s) : m === 'paused' ? cardPause() : m === 'board' ? cardBoard(s) : m === 'shop' ? cardShop(s) : '';
+  card.innerHTML = m === 'title' ? cardTitle(s) : m === 'over' ? cardOver(s) : m === 'paused' ? cardPause(s) : m === 'board' ? cardBoard(s) : m === 'shop' ? cardShop(s)
+    : m === 'goals' ? cardGoals(s) : m === 'level' ? cardLevel(s) : '';
   card.hidden = !card.innerHTML;
   s.el.querySelector('[data-bb-pause]').hidden = m !== 'play';
   s.el.querySelector('[data-bb-back]').hidden = m === 'play';
-  const go = card.querySelector(m === 'board' || m === 'shop' ? '[aria-selected="true"]' : s.focusBoard ? `[data-bb-${s.focusBoard}]` : '[data-bb-play], [data-bb-resume]');
+  const go = card.querySelector(m === 'board' || m === 'shop' || m === 'goals' ? '[aria-selected="true"]' : m === 'level' ? '[data-bb-lvdone]' : s.focusBoard ? `[data-bb-${s.focusBoard}]` : '[data-bb-play], [data-bb-resume]');
+  if (m === 'goals' && s.goalTab === 'levels') { const rows = card.querySelector('[data-bb-goalrows]'); if (rows) scrollLevels(rows); }
+  if (m === 'over') fillBar(s);
   if (go && (m !== 'title' || s.focusBoard)) setTimeout(() => { if (s.mode === m) go.focus({preventScroll: true}); }, 60);
   s.focusBoard = '';
   if (m !== 'play') s.snd.engine(null, false);
   if (m === 'paused') s.snd.suspend(); else s.snd.resume();
   hud(s, true);
+}
+// the run's card's level bar fills from before the run to now
+function fillBar(s) {
+  const f = s.el.querySelector('[data-bb-fill]');
+  if (!f || ui.RM) return;
+  requestAnimationFrame(() => requestAnimationFrame(() => { if (f.isConnected) f.style.width = f.dataset.bbFill + '%'; }));
 }
 // the leaderboard opens over the title or the card, and Back goes back to it (the Leaderboard button focused)
 function openBoard(s) { if (s.mode !== 'title' && s.mode !== 'over') return; s.boardFrom = s.mode; setMode(s, 'board'); }
@@ -430,9 +664,9 @@ function doEquip(s, what) {
 // What he wears and flies with, from this profile's record: the uniform (views/blitz-sprites.js recolours his sheets) and
 // the flame style
 function looks(s) {
-  const r = B.load();
-  SP.setSuit(SHOP.suitOf(r.shop.suit));
-  s.flame = SHOP.flameOf(r.shop.flame);
+  const r = B.load(), suit = SHOP.owns(r, 'suit:' + r.shop.suit) ? r.shop.suit : 'home', flame = SHOP.owns(r, 'flame:' + r.shop.flame) ? r.shop.flame : 'classic';
+  SP.setSuit(SHOP.suitOf(suit));
+  s.flame = SHOP.flameOf(flame);
   // (the sheets loaded are recoloured one at a time, between frames, never mid-run)
   clearTimeout(s.warmT);
   let i = 0;
@@ -457,6 +691,7 @@ function start(s) {
   if (opts.head && !SHOP.useItem('head')) opts.head = 0;
   s.run = B.newRun(undefined, s.vw, opts);
   s.run.key = B.profileKey(); // (whose run it is: banked there, its Second Wind taken from there, whatever another tab does)
+  s.goals = CH.state(B.load(s.run.key).ch, s.run.key); s.goalsShown = new Set(); s.goalT = 0; clearToasts(s);
   s.zoneAt = null; s.hintUntil = 3.2; clearTimeout(s.turnT);
   s.fx = []; s.wallGone = false; s.zoneShown = 0; s.scorch = 0; s.beamAt = -9; s.result = null; s.held = false; s.keys.clear(); s.ptrs.clear();
   setMode(s, 'play');
@@ -471,11 +706,27 @@ function runKey(s) {
   try { return localStorage.getItem(B.storageKey(k)) != null ? k : now; } catch (_) { return now; }
 }
 function finish(s) {
-  s.result = B.bank(s.run, runKey(s));
+  s.resultKey = runKey(s);
+  s.result = B.bank(s.run, s.resultKey, new Date(), CH.settle);
+  clearToasts(s); hint(s, false);
   BB.autoPost().then(posted => { if (posted) boardChanged(s); });
+  const g = s.result.goals, ups = (g && g.ups) || [], sum = g ? g.done.reduce((a, d) => a + d.xp, 0) : 0;
+  const said = `${nf(B.yards(s.run))} yards, ${nf(s.run.coins)} coins${s.result.newBest ? ', a new best' : ''}.`
+    + (g && g.done.length ? ` ${g.done.length === 1 ? '1 challenge' : `${g.done.length} challenges`} done, ${nf(sum)} XP.` : '');
+  if (ups.length) {
+    // a level up: its card first, then the run's
+    const top = ups[ups.length - 1], all = ups.reduce((a, u) => ({coins: a.coins + u.coins, head: a.head + u.head, wind: a.wind + u.wind, item: u.item || a.item}), {coins: 0, head: 0, wind: 0, item: null});
+    s.snd.play('level');
+    setMode(s, 'level');
+    if (s.touch) ui.haptic('celebrate');
+    const b = s.el.querySelector('.bb-up-b');
+    if (b && !ui.RM) ui.confetti(b.getBoundingClientRect(), {colors: ['#6BE08F', '#FFD23F', '#FFFFFF'], count: 70});
+    ui.announce(`Level up! Level ${top.l}, ${top.title}. ${rewardWords(all)}. ${said}`);
+    return;
+  }
   s.snd.play('over', {best: s.result.newBest});
   setMode(s, 'over');
-  ui.announce(`${B.yards(s.run)} yards, ${s.run.coins} coins${s.result.newBest ? ', a new best' : ''}.`);
+  ui.announce(said);
 }
 function hud(s, force) {
   const run = s.run, yd = run ? B.yards(run) : 0, coins = run ? run.coins : 0;
@@ -517,6 +768,7 @@ function frame(s, now) {
     sounds(s);
     takeEvents(s);
     if (s.hintOn && s.run.t > (s.hintUntil || 3.2)) hint(s, false);
+    goalsTick(s);
     hud(s, false);
   } else if (s.mode === 'over' && s.run) {
     // the scene keeps settling behind the card
@@ -715,6 +967,12 @@ function bind(s) {
     if (e.type === 'keydown' && e.code === 'Escape' && s.mode === 'play') { pause(s); e.preventDefault(); return; }
     if (e.type === 'keydown' && e.code === 'Escape' && s.mode === 'board') { closeBoard(s); e.preventDefault(); return; }
     if (e.type === 'keydown' && e.code === 'Escape' && s.mode === 'shop') { closeShop(s); e.preventDefault(); return; }
+    if (e.type === 'keydown' && e.code === 'Escape' && s.mode === 'goals') { closeGoals(s); e.preventDefault(); return; }
+    if (e.type === 'keydown' && e.code === 'Escape' && s.mode === 'level') { setMode(s, 'over'); e.preventDefault(); return; }
+    // the Challenges card's two tabs: the arrows move between them
+    if (e.type === 'keydown' && s.mode === 'goals' && (e.code === 'ArrowLeft' || e.code === 'ArrowRight') && e.target.closest && e.target.closest('[data-bb-gtab]')) {
+      setGoalTab(s, s.goalTab === 'levels' ? 'goals' : 'levels', true); e.preventDefault(); return;
+    }
     // the shop's three tabs: the arrows move between them
     if (e.type === 'keydown' && s.mode === 'shop' && (e.code === 'ArrowLeft' || e.code === 'ArrowRight') && e.target.closest && e.target.closest('[data-bb-stab]')) {
       const i = SHOP_TABS.findIndex(([k]) => k === (s.shopTab || 'gear')), n = SHOP_TABS.length;
@@ -729,7 +987,7 @@ function bind(s) {
       // off play, a key held from the run, and any auto-repeat, is swallowed: it never presses Resume or Run it back
       if (e.type === 'keyup') { if (s.swallow.delete(e.code)) e.preventDefault(); }
       // (but the leaderboard's list scrolls with a held ↑ or Space: only a key still down from the run is swallowed there)
-      else if (s.swallow.has(e.code) || (e.repeat && !((s.mode === 'board' || s.mode === 'shop') && e.target.closest && e.target.closest('[data-bb-rows], [data-bb-shoprows]')))) e.preventDefault();
+      else if (s.swallow.has(e.code) || (e.repeat && !((s.mode === 'board' || s.mode === 'shop' || s.mode === 'goals') && e.target.closest && e.target.closest('[data-bb-rows], [data-bb-shoprows], [data-bb-goalrows]')))) e.preventDefault();
       return;
     }
     if (e.target && e.target.closest && e.target.closest('button') && e.code === 'Space') e.target.blur();
@@ -750,6 +1008,22 @@ function bind(s) {
     if (e.target.closest('[data-bb-board]')) { openBoard(s); return; }
     if (e.target.closest('[data-bb-shop]')) { openShop(s); return; }
     if (e.target.closest('[data-bb-shop-done]')) { closeShop(s); return; }
+    if (e.target.closest('[data-bb-goals-done]')) { closeGoals(s); return; }
+    if (e.target.closest('[data-bb-goals]')) { openGoals(s); return; }
+    const gtab = e.target.closest('[data-bb-gtab]');
+    if (gtab) { setGoalTab(s, gtab.dataset.bbGtab, false); return; }
+    const sw = e.target.closest('[data-bb-swap]');
+    if (sw) { doSwap(s, sw); return; }
+    if (e.target.closest('[data-bb-lvdone]')) { setMode(s, 'over'); return; }
+    const lw = e.target.closest('[data-bb-lvwear]');
+    if (lw) {
+      const what = lw.dataset.bbLvwear, res = SHOP.equip(what, s.resultKey || B.profileKey());
+      if (!res.ok) { ui.toast('This phone couldn’t save that.'); return; }
+      looks(s);
+      lw.outerHTML = `<span class="bb-tag is-on">${ui.icon('check')}<span>On</span></span>`;
+      ui.announce(`${nameOf(what)} on.`);
+      return;
+    }
     const stab = e.target.closest('[data-bb-stab]');
     if (stab) { setShopTab(s, stab.dataset.bbStab, false); return; }
     const buy = e.target.closest('[data-bb-buy]');
@@ -788,6 +1062,7 @@ export default {
       + `</div>`
       + `<div class="bb-banner" data-bb-banner aria-hidden="true"></div>`
       + `<div class="bb-hint" data-bb-hint aria-hidden="true"><span>HOLD TO FLY</span></div>`
+      + `<div class="bb-done" data-bb-done role="status" aria-live="polite"></div>`
       + `<div class="bb-cardw" data-bb-card hidden></div>`
       + `</div>`;
   },
@@ -795,7 +1070,7 @@ export default {
   mount(el, ctx) {
     const root = el.querySelector('[data-bb]');
     const s = {ctx, el: root, root, cv: root.querySelector('canvas'), run: null, fx: [], mode: 'title', held: false, keys: new Set(), ptrs: new Set(), swallow: new Set(),
-      shake: 0, flash: 0, clock: 0, last: 0, zoneShown: 0, dead: false, boardTab: 'today', snd: SFX.create()};
+      shake: 0, flash: 0, clock: 0, last: 0, zoneShown: 0, dead: false, boardTab: 'today', snd: SFX.create(), toastQ: [], goalsShown: new Set()};
     s.g = s.cv.getContext('2d');
     ST.set(ctx, s);
     document.documentElement.classList.add('is-blitz');
@@ -820,6 +1095,7 @@ export default {
     looks(s); // (another profile wears its own)
     if (s.mode === 'title') setMode(s, 'title'); // (the title card's best, coins and runs are the profile's)
     else if (s.mode === 'shop') { const rows = s.el.querySelector('[data-bb-shoprows]'); if (rows) rows.innerHTML = shopBody(s.shopTab || 'gear', B.load()); shopChanged(s, ''); }
+    else if (s.mode === 'goals') setMode(s, 'goals');
     else { hud(s, true); boardChanged(s); }
     BB.autoPost();
   },
@@ -846,7 +1122,7 @@ export default {
     if (!s) return;
     s.dead = true;
     cancelAnimationFrame(s.raf);
-    clearTimeout(s.bannerT); clearTimeout(s.warmT);
+    clearTimeout(s.bannerT); clearTimeout(s.warmT); clearTimeout(s.toastT); clearTimeout(s.swapT); clearTimeout(s.turnT);
     s.snd.close();
     s.unsubBoard && s.unsubBoard();
     s.ro && s.ro.disconnect();
