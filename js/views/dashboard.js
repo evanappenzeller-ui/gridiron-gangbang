@@ -287,8 +287,9 @@ const rowHTML = r => `<section class="dh-row" data-row="${r.id}" aria-labelledby
   + `<ul class="dh-rail" role="list" data-hscroll aria-labelledby="dh-r-${r.id}">${r.cells.map((c, i) => cellHTML(c, i ? -1 : 0)).join('')}</ul></section>`;
 const HINTS = `<p id="dh-hint-pin" class="sr-only" hidden>Opens its page. Press and hold to pin it to Favorites.</p>`
   + `<p id="dh-hint-move" class="sr-only" hidden>Opens its page. Press and hold to move it or take it out of Favorites.</p>`;
-const bodyHTML = plan => `<div class="dh-amb" aria-hidden="true"><img class="is-on" src="${esc(plan.hero.bg)}" alt="" decoding="async"><img alt="" decoding="async"></div>`
-  + heroHTML(plan.hero) + plan.rows.map(rowHTML).join('') + HINTS;
+// (no hero, model.SHOW_HERO off: no hero and no wash of its art behind the top of the page)
+const bodyHTML = plan => (plan.hero ? `<div class="dh-amb" aria-hidden="true"><img class="is-on" src="${esc(plan.hero.bg)}" alt="" decoding="async"><img alt="" decoding="async"></div>`
+  + heroHTML(plan.hero) : '') + plan.rows.map(rowHTML).join('') + HINTS;
 
 let DRAWN = null; // the plan dashHTML last drew (mountDash, called on the same markup, takes it over)
 /** Home's dashboard as it stands now: the hero and every row (mountDash keeps it up to date). */
@@ -324,14 +325,15 @@ export function mountDash(el, ctx, opts = {}) {
     if (sec) sec._meta = metaHTML(r.meta);
     r.cells.forEach(c => { const li = st.cells.get(c.key); if (li) li._sig = cellSig(c); });
   });
-  st.hero._p = heroParts(plan.hero); st.hero._h = plan.hero;
+  if (st.hero) { st.hero._p = heroParts(plan.hero); st.hero._h = plan.hero; }
 
   function rowEl(id) { return el.querySelector(`.dh-row[data-row="${id}"]`); }
   const fromHTML = html => { const t = document.createElement('template'); t.innerHTML = html; return t.content.firstElementChild; };
   const hubOpen = () => !!(st.hub && st.hub.el && st.hub.el.isConnected);
   const visible = () => st.shown && ctx.visible !== false && !document.hidden;
   const tilesOf = id => [...el.querySelectorAll('.dh-tile[data-dh-game]')].filter(t => t.dataset.dhGame === id);
-  const playBtn = () => st.hero.querySelector('[data-dh-play]');
+  // (the hero's Play; with no hero, the first tile)
+  const playBtn = () => (st.hero ? st.hero.querySelector('[data-dh-play]') : el.querySelector('.dh-tile'));
   const focusOn = t => { if (t) try { t.focus({preventScroll: true}); } catch (_) {} };
 
   // ---------------------------------------------------------------- patching what's there
@@ -396,7 +398,7 @@ export function mountDash(el, ctx, opts = {}) {
   }
   // The hero's name fits in two lines: a long one (a press conference's own title) comes down 2 px at a time to 16.
   function fitName() {
-    const h = st.hero.querySelector('.dh-hero-h');
+    const h = st.hero && st.hero.querySelector('.dh-hero-h');
     if (!h || !h.getClientRects().length) return;
     h.style.fontSize = ''; h.style.lineHeight = ''; h.style.maxHeight = '';
     let fs = parseFloat(getComputedStyle(h).fontSize) || 24;
@@ -444,7 +446,7 @@ export function mountDash(el, ctx, opts = {}) {
   // where the plan has them, new ones made, the rest taken away.
   function render(p, animate) {
     const old = st.plan;
-    if (old.hero.id !== p.hero.id) swapHero(p.hero, animate); else patchHero(p.hero);
+    if (st.hero && p.hero) { if (old.hero.id !== p.hero.id) swapHero(p.hero, animate); else patchHero(p.hero); }
     const rows = new Map(), left = new Map(st.cells), made = [];
     el.querySelectorAll('.dh-row').forEach(s => rows.set(s.dataset.row, s));
     let after = st.hero;
@@ -452,7 +454,7 @@ export function mountDash(el, ctx, opts = {}) {
       let sec = rows.get(r.id);
       if (sec) rows.delete(r.id);
       else { sec = fromHTML(rowHTML({...r, cells: []})); sec._meta = metaHTML(r.meta); made.push(sec); }
-      if (after.nextElementSibling !== sec) after.after(sec);
+      if (after ? after.nextElementSibling !== sec : el.firstElementChild !== sec) { if (after) after.after(sec); else el.prepend(sec); }
       after = sec;
       patchHead(sec, r);
       const rail = sec.querySelector('.dh-rail');
@@ -537,8 +539,8 @@ export function mountDash(el, ctx, opts = {}) {
     if (inside && !el.contains(document.activeElement)) focusOn((fid && tilesOf(fid)[0]) || playBtn());
     if (animate) {
       const said = [];
-      now.forEach((row, id) => { if (row === 'done' && was.get(id) !== 'done' && (was.has(id) || old.hero.id === id)) { const g = byId(id); if (g) said.push(`${g.name} finished: moved to Played today.`); } });
-      if (old.hero.id !== p.hero.id) said.push(p.hero.announce + '.');
+      now.forEach((row, id) => { if (row === 'done' && was.get(id) !== 'done' && (was.has(id) || (old.hero && old.hero.id === id))) { const g = byId(id); if (g) said.push(`${g.name} finished: moved to Played today.`); } });
+      if (old.hero && p.hero && old.hero.id !== p.hero.id) said.push(p.hero.announce + '.');
       if (said.length) ui.announce(said.join(' '));
     }
     arrowsSoon();
@@ -546,7 +548,7 @@ export function mountDash(el, ctx, opts = {}) {
   // The same shape: words and marks only.
   function patch(p) {
     if (st.swap) st.swap();
-    patchHero(p.hero);
+    if (st.hero && p.hero) patchHero(p.hero);
     p.rows.forEach(r => {
       const sec = rowEl(r.id);
       if (sec) patchHead(sec, r);
@@ -568,7 +570,7 @@ export function mountDash(el, ctx, opts = {}) {
         if (li && c) patchCell(li, c.key === c0.key ? c : {...c, key: c0.key, row: c0.row, hint: c0.hint, star: c0.star, label: c0.row === 'pins' ? c.label.replace(' Pinned to Favorites.', '') : c.label});
       });
     });
-    const page = p.pages[st.plan.hero.id];
+    const page = st.hero && st.plan.hero && p.pages[st.plan.hero.id];
     if (page && !st.swap) patchHero({...page, tier: st.plan.hero.tier, announce: st.plan.hero.announce});
   }
 
@@ -915,7 +917,7 @@ export function mountDash(el, ctx, opts = {}) {
     if (t.hasAttribute('data-dh-arr')) { pageRail(t); return; }
     if (t.hasAttribute('data-dh-all')) { go('media', {to: {kind: 'path', path: '/puzzles/media'}}); return; }
     if (t.hasAttribute('data-dh-tip')) { home.hideTip(); return; }
-    const hid = st.hero.dataset.dhHero;
+    const hid = st.hero ? st.hero.dataset.dhHero : '';
     if (t.hasAttribute('data-dh-play')) { if (t.getAttribute('aria-disabled') !== 'true') go(hid, {from: 'hero'}); return; }
     if (t.hasAttribute('data-dh-cover')) { const m = st.hero._h && st.hero._h.more; if (m) openPage(hid, m.kind === 'hub' ? st.hero.querySelector('.dh-more') : playBtn()); else go(hid, {from: 'hero'}); return; }
     if (t.classList.contains('dh-more')) {

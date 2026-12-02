@@ -1,5 +1,5 @@
 // Gridiron Rivals launch (Nov 10 2026): everyone plays, the preview's progress is reset. On Home (the console dashboard
-// since Dec 2 2026) Daily Puzzles leads as the hero and Rivals has its tile, which opens its page and the game (its NEW
+// since Dec 2 2026) Daily Puzzles leads as the first tile and Rivals has its tile, which opens its page and the game (its NEW
 // tag ran until December 1, 2026). Local server only; no live reads or writes. Optional --shots writes Home to
 // output/rivals-launch-*.png.
 //   CHROMIUM_PATH=/path/to/chrome node tools/dynasty/check-launch-reset.cjs [--shots]
@@ -33,8 +33,8 @@ async function shelf(page, who) {
   await page.locator('.dh [data-dh-game="dynasty"]').first().waitFor({state:'attached'});
   await page.waitForTimeout(1500); // (the dashboard settles)
   return page.evaluate(() => {
-    const hero = document.querySelector('.dh-hero'), tile = document.querySelector('.dh [data-dh-game="dynasty"]');
-    return {front: hero.dataset.dhHero, top: document.querySelector('.screen.v-puzzles').scrollTop, label: tile.getAttribute('aria-label'),
+    const first = document.querySelector('.dh .dh-row .dh-cell'), tile = document.querySelector('.dh [data-dh-game="dynasty"]');
+    return {hero: !!document.querySelector('.dh-hero'), front: first && first.dataset.key, top: document.querySelector('.screen.v-puzzles').scrollTop, label: tile.getAttribute('aria-label'),
       disabled: tile.disabled || tile.getAttribute('aria-disabled') === 'true', row: tile.closest('.dh-row').dataset.row};
   });
 }
@@ -109,7 +109,8 @@ async function shelf(page, who) {
 
     for (const who of [{me:'mason'}, {me:'evan'}, {guest:'Pat'}, {guest:'Ryan Stewart'}]) {
       const s = await shelf(page, who), name = who.me || who.guest;
-      assert.equal(s.front, 'puzzles', name + ': Daily Puzzles leads Home as the hero (Nov 11 2026; the dashboard, Dec 2 2026)');
+      assert.equal(s.hero, false, name + ': no hero on Home (Dec 2 2026)');
+      assert.equal(s.front, 'puzzles', name + ': Daily Puzzles leads Home, the first tile (Nov 11 2026; the dashboard and no hero, Dec 2 2026)');
       assert.equal(s.top, 0, name + ': Home opens at the top');
       assert.equal(s.disabled, false, name + ': its tile opens');
       assert.match(s.label, /^Gridiron Rivals/, name + ': accessible label');

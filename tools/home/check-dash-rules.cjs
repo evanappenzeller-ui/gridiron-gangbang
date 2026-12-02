@@ -91,7 +91,7 @@ async function t(area, name, fn) {
   function world(o = {}) {
     const {kinds, rec, visitor, states, ...rest} = o;
     return {games: gamesFor(visitor), states: {...pick(kinds || {}), ...(states || {})}, sigs: {}, rec: {...REC0, ...(rec || {})}, facts: {}, live: null, newDay: false,
-      now: NOW, left: LEFT, episodes: [], accent: ACCENT, ...rest};
+      now: NOW, left: LEFT, episodes: [], accent: ACCENT, hero: true, ...rest}; // (the hero's rules, switched on: SHOW_HERO is off as shipped)
   }
   const plan = o => M.arrange(world(o));
   const row = (p, id) => p.rows.find(r => r.id === id) || null;
@@ -104,17 +104,18 @@ async function t(area, name, fn) {
   function partition(p, games) {
     const where = new Map();
     p.rows.filter(r => STATUS_ROWS.includes(r.id)).forEach(r => r.cells.filter(x => x.kind === 'game').forEach(x => { where.set(x.id, [...(where.get(x.id) || []), r.id]); }));
+    const hid = p.hero ? p.hero.id : '';
     games.forEach(g => {
       const rows = where.get(g.id) || [];
       if (g.kind === 'watch') {
         // the Media Room: never the hero, never a tile; its section is its one card
-        assert.notEqual(p.hero.id, g.id, 'the Media Room never leads');
+        assert.notEqual(hid, g.id, 'the Media Room never leads');
         assert.deepEqual(rows, [], 'the Media Room is no tile');
         const w = p.rows.find(r => r.id === 'watch');
         assert.ok(w && w.cells.length === 1 && w.cells[0].kind === 'latest', 'its section is its one card');
         return;
       }
-      if (g.id === p.hero.id) return assert.deepEqual(rows, [], `the hero's game (${g.id}) is in no status row`);
+      if (g.id === hid) return assert.deepEqual(rows, [], `the hero's game (${g.id}) is in no status row`);
       assert.equal(rows.length, 1, `${g.id} is in exactly one status row: ${rows.join() || 'none'}`);
       const want = g.kind === 'daily' ? ['still', 'done'] : ['keep', 'new'];
       assert(want.includes(rows[0]), `${g.id} (${g.kind}) is in ${rows[0]}`);
@@ -165,6 +166,7 @@ async function t(area, name, fn) {
     assert.doesNotMatch(code, /Date\.now\(|new Date\(\)|Math\.random\(/, 'no clock or dice of its own');
     assert.doesNotMatch(code, /\bdata\.(me|user|guest|OWNER)\b|profileKey/, 'no profile');
     assert.equal(M.HERO_PUZZLES_ALL_DAY, false, 'Daily Puzzles leads only until it is finished');
+    assert.equal(M.SHOW_HERO, false, 'no hero at the top of Home (Dec 2 2026)');
     assert.deepEqual(M.ROWS.map(r => r.id), ['still', 'keep', 'pins', 'new', 'done', 'watch'], 'the rows, in order');
     assert.deepEqual(M.ROWS.map(r => r.title), ['Still to play today', 'Keep playing', 'Favorites', 'New', 'Played today', 'Media Room']);
     assert.deepEqual(Object.entries(M.SIG).map(([k, v]) => `${k} ${v.w} ${v.chip} ${v.tone}`),
@@ -753,13 +755,14 @@ async function t(area, name, fn) {
       const pins = IDS.filter(() => rnd() < .2).sort(() => rnd() - .5);
       const eps = Array.from({length: Math.floor(rnd() * 9)}, (_, j) => ({id: 'press:2026-w' + (12 - j), kind: 'press', title: 'T' + j, line: 'L', badge: 'WK ' + (12 - j), poster: 'p.jpg', week: 12 - j, year: 2026,
         w: one([null, null, {t: 100, d: 600, at: NOW - j * HOUR, done: false}, {t: 0, d: 600, at: NOW, done: true}])}));
-      const input = {games, states, sigs, rec: {...REC0, pins, last, n, k, tip: one([0, 1])}, facts, newDay: rnd() < .08, allDay: maybe(.1, () => true), now: NOW, left: one([LEFT, 30 * MIN, 0, DAY]),
+      const input = {games, states, sigs, rec: {...REC0, pins, last, n, k, tip: one([0, 1])}, facts, newDay: rnd() < .08, allDay: maybe(.1, () => true), hero: maybe(.5, () => true), now: NOW, left: one([LEFT, 30 * MIN, 0, DAY]),
         live: maybe(.2, () => one([{k: 'challenge', id: 'lv1', from: 'm_mason', name: 'Mason'}, {k: 'battle', id: 'lv2', o: 'm_mason', name: 'Mason'}, {k: 'nope'}])), episodes: eps, accent: ACCENT};
       let p;
       try { p = M.arrange(frozen(input)); } catch (e) { throw new Error(`world ${i} threw: ${e.stack}\n${JSON.stringify(input).slice(0, 600)}`); }
       const tag = `world ${i}`;
       try {
-        assert(p.hero && games.some(g => g.id === p.hero.id), 'a hero, one of this phone\'s games');
+        if (input.hero) assert(p.hero && games.some(g => g.id === p.hero.id), 'a hero, one of this phone\'s games');
+        else assert(p.hero === null && p.shape.startsWith('-|'), 'no hero as shipped: every game in its row');
         partition(p, games);
         // the rows: in their order, none empty, none twice
         const order = p.rows.map(r => M.ROWS.findIndex(x => x.id === r.id));
@@ -780,20 +783,23 @@ async function t(area, name, fn) {
         });
         // rule 1 holds whatever else is going on
         const pz = games.some(g => g.id === 'puzzles') ? (states.puzzles || {}).kind : null;
-        if (pz && (pz !== 'done' || input.newDay || input.allDay)) assert.equal(p.hero.id, 'puzzles', 'Daily Puzzles leads until it\'s finished');
+        if (input.hero && pz && (pz !== 'done' || input.newDay || input.allDay)) assert.equal(p.hero.id, 'puzzles', 'Daily Puzzles leads until it\'s finished');
+        if (input.hero) {
         if (p.hero.tier === 2) assert(input.live && input.live.k !== 'nope' && games.some(g => g.id === 'dynasty') && p.hero.id === 'dynasty');
         if (p.hero.tier === 3 || p.hero.tier === 5) assert(DAILY.includes(p.hero.id) && p.hero.id !== 'puzzles');
         if (p.hero.tier === 6 || p.hero.tier === 7) assert(!DAILY.includes(p.hero.id));
         // the hero's whole, and the plan is plain data with no hole in its words
         assert(p.hero.eyebrow && p.hero.name && p.hero.status.length && p.hero.play.label && p.hero.play.aria && p.hero.art && p.hero.bg !== undefined);
         assert.equal(p.hero.play.disabled, !p.hero.play.to);
+        tiers.add(p.hero.tier);
+        }
         const json = JSON.stringify(p);
         assert.doesNotMatch(json, /undefined|NaN|\[object|null yds|Infinity/, 'no hole in its words');
         assert.deepEqual(JSON.parse(json), p, 'plain data');
         assert.deepEqual(M.arrange(clone(input)), p, 'the same again');
         assert.equal(p.shape, M.shapeOf(p));
         Object.keys(p.cache).forEach(id => assert(CORE.includes(id) && !(states[id] || {}).pending && !(states[id] || {}).test, `${id} kept`));
-        tiers.add(p.hero.tier); p.rows.forEach(r => rowsSeen.add(r.id));
+        p.rows.forEach(r => rowsSeen.add(r.id));
       } catch (e) { e.message = `${tag}: ${e.message}\n  hero ${p.hero && p.hero.id}@${p.hero && p.hero.tier}; ${p.shape}\n  ${JSON.stringify({kinds, newDay: input.newDay, allDay: input.allDay, live: input.live, last, sigs}).slice(0, 700)}`; throw e; }
     }
     assert.deepEqual([...tiers].sort(), [1, 2, 3, 4, 5, 6, 7, 8], 'the worlds reached every rule');
@@ -804,10 +810,37 @@ async function t(area, name, fn) {
       const p = M.arrange(inp);
       assert.deepEqual([p.hero, p.rows.filter(r => r.id !== 'pins'), p.ids], [null, [], []]);
     });
-    const lone = M.arrange({games: [{id: 'kick', name: 'Kick It', kind: 'daily'}], now: NOW, left: LEFT});
+    const lone = M.arrange({games: [{id: 'kick', name: 'Kick It', kind: 'daily'}], now: NOW, left: LEFT, hero: true});
+    assert.deepEqual(M.arrange({games: [{id: 'kick', name: 'Kick It', kind: 'daily'}], now: NOW, left: LEFT}).rows.map(r => r.id + ':' + r.cells.map(c => c.key)), ['still:kick', 'pins:tip'], 'no hero: it\'s in its row');
     assert.deepEqual([lone.hero.id, lone.hero.tier, lone.hero.play.label], ['kick', 5, 'Play']);
     const odd = M.arrange({games: [{id: 'x', name: 'X'}, {id: 'y', name: 'Y', kind: 'daily'}], states: {y: {kind: 'done'}}, now: NOW, left: LEFT});
     partition(odd, [{id: 'x', kind: 'anytime'}, {id: 'y', kind: 'daily'}]);
+  });
+
+  await t('arrange', 'as shipped (SHOW_HERO off): no hero; Daily Puzzles is a tile in Still to play, then Played today; a live challenge is Rivals\' tile', () => {
+    const off = o => M.arrange(world({...o, hero: undefined}));
+    const p = off({});
+    assert.equal(p.hero, null); assert.equal(p.heroTile, null);
+    assert.deepEqual(keys(p, 'still'), ['puzzles', '17-0', 'drill', 'kick', 'return']);
+    assert(p.shape.startsWith('-|still:puzzles,'), p.shape);
+    partition(p, gamesFor());
+    assert.ok(p.pages.puzzles && p.pages.dynasty, 'every game still has its page');
+    const q = off({kinds: {puzzles: 'done', kick: 'started'}, live: {k: 'challenge', id: 'lv1', from: 'm_mason', name: 'Mason'}});
+    assert.deepEqual(keys(q, 'still'), ['kick', '17-0', 'drill', 'return']);
+    assert.deepEqual(keys(q, 'done'), ['puzzles']);
+    assert.equal(keys(q, 'keep')[0], 'dynasty'); assert.equal(cell(q, 'keep', 'dynasty').chip.text, 'CHALLENGE');
+    assert.equal(q.pages.dynasty.play.to.kind, 'accept', 'its page answers it');
+    partition(q, gamesFor());
+    // a new day waiting, yesterday's puzzles done: its tile says so, first in Still to play; its page loads them
+    const n = off({kinds: ALL_DONE, newDay: true});
+    assert.deepEqual(keys(n, 'still'), ['puzzles']);
+    const pz = cell(n, 'still', 'puzzles');
+    assert.deepEqual([pz.st, pz.chip], ['New puzzles are here', {text: 'NEW PUZZLES', tone: 'neutral', gold: true}]);
+    assert.equal(n.pages.puzzles.play.label, 'Load new puzzles'); assert.equal(n.pages.puzzles.play.to.kind, 'reload');
+    partition(n, gamesFor());
+    // offline: Offline on its tile, Try again on its page
+    const e = off({states: {puzzles: {kind: 'error'}}});
+    assert.equal(cell(e, 'still', 'puzzles').st, 'Offline'); assert.equal(e.pages.puzzles.play.label, 'Try again');
   });
 
   const secs = ((Date.now() - t0) / 1000).toFixed(1);

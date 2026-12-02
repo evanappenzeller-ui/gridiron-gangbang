@@ -1,4 +1,4 @@
-// A fresh day for five profiles at two sizes, and Mason at four more: the hero, the rows, no errors; screenshots.
+// A fresh day for five profiles at two sizes, and Mason at four more: no hero, the rows, no errors; screenshots.
 const assert = require('node:assert/strict'), path = require('node:path');
 const {serve, phone, boot, settle, dash, SHOTS} = require('./common.cjs');
 const WHO = {mason: {me: 'mason'}, evan: {me: 'evan'}, guest: {me: 'none', guest: 'Pat'}, user: {me: 'none', guest: 'Ryan Stewart'}, visitor: {me: null}};
@@ -20,10 +20,10 @@ const WHO = {mason: {me: 'mason'}, evan: {me: 'evan'}, guest: {me: 'none', guest
       const tag = `${r.who}-${r.w}x${r.h}`;
       const d = await dash(p);
       await ok(`${tag}: a fresh day`, async () => {
-        assert.equal(d.hero.id, 'puzzles'); assert.equal(d.hero.tier, '1');
-        assert.equal(d.hero.eyebrow, 'TODAY’S PUZZLES'); assert.equal(d.hero.play, 'Play'); assert.equal(d.hero.aria, 'Play Daily Puzzles');
+        assert.equal(d.hero, null, 'no suggested game at the top (Dec 2 2026)');
+        assert.equal(await p.evaluate(() => !!document.querySelector('.dh-hero, .dh-amb, [data-dh-play]')), false);
         const ids = Object.fromEntries(d.rows.map(x => [x.id, x.cells.map(c => c.key)]));
-        assert.deepEqual(ids.still, ['17-0', 'drill', 'kick', 'return']);
+        assert.deepEqual(ids.still, ['puzzles', '17-0', 'drill', 'kick', 'return'], 'Daily Puzzles first in Still to play');
         assert.deepEqual(ids.pins, ['tip']);
         assert.deepEqual(ids.new, r.who === 'visitor' ? ['blitz', 'keep'] : ['dynasty', 'blitz', 'keep']);
         assert.deepEqual(ids.watch, ['latest'], 'the Media Room: its own section, one card');
@@ -32,8 +32,8 @@ const WHO = {mason: {me: 'mason'}, evan: {me: 'evan'}, guest: {me: 'none', guest
         assert.deepEqual(key, [{mason: 'gg-home:m_mason:v1', evan: 'gg-home:m_evan:v1', guest: 'gg-home:g_70_61_74:v1', user: 'gg-home:u_ryan-stewart:v1', visitor: 'gg-home:visitor:v1'}[r.who]]);
         const lay = await p.evaluate(() => { const sc = document.querySelector('.screen.v-puzzles'); const dock = document.querySelector('.hm-apps').getBoundingClientRect(), app = document.getElementById('app').getBoundingClientRect();
           return {top: sc.scrollTop, home: document.documentElement.classList.contains('is-home'), dockIn: dock.top >= app.top - 1 && dock.bottom <= app.bottom + 1, rot: document.documentElement.classList.contains('is-rot'),
-            imgs: [...document.querySelectorAll('.dh-hero img, .dh-row:first-of-type img')].map(i => i.complete && i.naturalWidth > 0), nmLines: [...document.querySelectorAll('.dh-nm')].every(n => n.getBoundingClientRect().height < 18.5)}; });
-        assert.equal(lay.top, 0); assert.equal(lay.home, true); assert.equal(lay.dockIn, true); assert.ok(lay.imgs.every(Boolean), 'the hero and row 1 pictures load'); assert.equal(lay.nmLines, true);
+            imgs: [...document.querySelectorAll('.dh-row:first-of-type img')].map(i => i.complete && i.naturalWidth > 0), nmLines: [...document.querySelectorAll('.dh-nm')].every(n => n.getBoundingClientRect().height < 18.5)}; });
+        assert.equal(lay.top, 0); assert.equal(lay.home, true); assert.equal(lay.dockIn, true); assert.ok(lay.imgs.every(Boolean), 'row 1 pictures load'); assert.equal(lay.nmLines, true);
         if (r.turned) assert.equal(lay.rot, true, 'turned');
         assert.deepEqual(errors, []);
       });

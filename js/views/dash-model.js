@@ -50,10 +50,11 @@
 //             year, w}], w: core/media.js watched(id) ({t, d, at, done}) or null.
 //   accent    optional: views/games.js ACCENT ({id: '#B5452F'}); given, the hero and every tile carry it as gc.
 //   allDay    optional: overrides HERO_PUZZLES_ALL_DAY (the check's).
+//   hero      optional: overrides SHOW_HERO (the check's).
 //
 // ------------------------------------------------------------------------------------------------------ the plan
 //   {hero, rows, pages, cache, ids, shape}
-//   hero   {id, tier (the rule that chose it, 1-8), eyebrow, test (its sandbox: the eyebrow has "TEST PLAY · " and the
+//   hero   null while SHOW_HERO is off (the default since Dec 2 2026), else {id, tier (the rule that chose it, 1-8), eyebrow, test (its sandbox: the eyebrow has "TEST PLAY · " and the
 //          dot is gold), name, status: [line], foot: {bar: [{f, p}] | null, marks: ['LIVE' | 'NEW' | 'BETA' | 'TEST']},
 //          play: {label, aria, disabled, to}, more: {kind: 'hub', id, icon: 'trophy' | 'info', aria} |
 //          {kind: 'decline', id (the challenge's), icon: 'close', aria} | null,
@@ -90,6 +91,9 @@
 /** Daily Puzzles leads until it's finished, then the hero moves on (Evan, Nov 11 2026: "Make the daily puzzles the
  *  first option when launching the app"). true keeps it the hero all day, finished or not. */
 export const HERO_PUZZLES_ALL_DAY = false;
+/** The hero ("Up next", the suggested game at the top of Home). Off (Evan, Dec 2 2026: "Remove the suggested game at
+ *  the top"): the plan's hero is null and every game is in its status row, Daily Puzzles too. true brings it back. */
+export const SHOW_HERO = false;
 /** A game that goes on and was never opened by this profile wears NEW (as a game just released does). */
 export const NEW_UNOPENED = true;
 /** "Jump back in" reaches this far back. */
@@ -195,6 +199,7 @@ function contextOf(input) {
   const c = {games, ids: games.map(g => g.id), states: obj(inp.states), sigs: obj(inp.sigs), facts: obj(inp.facts),
     last: obj(rec.last), n: obj(rec.n), kept: obj(rec.k), tip: rec.tip === 1, now, left: Math.max(0, Number(inp.left) || 0),
     newDay: !!inp.newDay, accent: obj(inp.accent), allDay: inp.allDay == null ? HERO_PUZZLES_ALL_DAY : !!inp.allDay,
+    showHero: inp.hero == null ? SHOW_HERO : !!inp.hero,
     episodes: (Array.isArray(inp.episodes) ? inp.episodes : []).filter(e => e && typeof e.id === 'string')};
   c.has = id => c.ids.includes(id);
   c.game = id => games.find(g => g.id === id) || null;
@@ -235,6 +240,8 @@ function ownWords(c, g) {
     const togo = k !== 'done';
     if (s.cached) return {st: s.st || first, say: s.st || first, chip: s.chip, gold: s.gold, togo};
     if (g.id === 'puzzles') {
+      // (a new day waiting: with no hero to say so, its tile does, in Still to play; its page's Play loads them)
+      if (c.newDay) return {st: 'New puzzles are here', say: 'New puzzles are here', chip: 'NEW PUZZLES', gold: true};
       if (k === 'loading') return {st: 'Loading…', say: 'Loading'};
       if (k === 'error') return {st: 'Offline', say: 'Offline'};
       const of = Number(s.of) || 0, pts = nf(s.pts);
@@ -495,7 +502,8 @@ function gameCell(c, g, row) {
     to: g.kind === 'watch' ? {kind: 'path', path: `/puzzles/${g.id}`, id: g.id} : {kind: 'hub', id: g.id}};
 }
 function rowsOf(c, heroId) {
-  const kind = id => c.state(id).kind, order = (a, b) => c.at(a.id) - c.at(b.id);
+  // (Daily Puzzles with a new day waiting is still to play, whatever yesterday's say)
+  const kind = id => (id === 'puzzles' && c.newDay ? 'new' : c.state(id).kind), order = (a, b) => c.at(a.id) - c.at(b.id);
   const lastOf = g => Number(c.last[g.id]) || 0, weight = g => { const s = c.sig(g.id); return s ? s.w : 0; };
   const rest = c.games.filter(g => g.id !== heroId);
   // a signal puts its game first in its row, the heavier before the lighter
@@ -542,7 +550,7 @@ export function arrange(input) {
   const c = contextOf(input);
   const pages = {};
   c.games.forEach(g => { pages[g.id] = pageOf(c, g); });
-  const [hg, tier] = heroOf(c);
+  const [hg, tier] = c.showHero ? heroOf(c) : [null, 0];
   const hero = hg ? {...pages[hg.id], tier, announce: `Up next: ${pages[hg.id].name}`} : null;
   const rows = rowsOf(c, hg ? hg.id : '');
   // the four core games as they stand, for the next cold start (a sandbox's never; a core not in yet keeps what's kept)

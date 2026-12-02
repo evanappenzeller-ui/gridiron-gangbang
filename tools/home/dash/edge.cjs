@@ -1,5 +1,5 @@
 // Edges: loading and error at launch with Try again, a new day, the cached tiles on a cold start, episodes and the Media
-// Room tile, the hero's cover, the tip's cross, a drag past the rail's edge, a lift moved in another row.
+// Room's card, the tip's cross, a drag past the rail's edge, a lift moved in another row.
 const assert = require('node:assert/strict'), path = require('node:path');
 const {serve, phone, boot, settle, dash, SHOTS} = require('./common.cjs');
 (async () => {
@@ -15,29 +15,28 @@ const {serve, phone, boot, settle, dash, SHOTS} = require('./common.cjs');
       const {c, p, errors} = await phone(b, 'mason');
       let block = true, slow = 0;
       await c.route('**/data/puzzles*.json*', async r => { if (block) return r.abort(); if (slow) await new Promise(res => setTimeout(res, slow)); return r.continue(); });
-      await boot(p, url); await p.waitForSelector('.dh-hero'); await p.waitForTimeout(1500);
-      await ok('the puzzles can’t be reached: the hero says so; Try again holds on Loading, then says it still can’t', async () => {
+      await boot(p, url); await p.waitForSelector('.dh-row'); await p.waitForTimeout(1500);
+      const pzSt = () => p.$eval(tile('puzzles') + ' .dh-st', e => e.textContent);
+      const hplay = () => p.$eval('.sheet.dh-hub [data-dh-hplay]', e => e.textContent.trim());
+      await ok('the puzzles can’t be reached: Daily Puzzles’ tile says Offline; its page’s Try again loads them once they can be reached', async () => {
         let d = await dash(p);
-        assert.deepEqual([d.hero.id, d.hero.eyebrow, d.hero.status, d.hero.play], ['puzzles', 'TODAY’S PUZZLES', 'Can’t reach the puzzles. They need a connection the first time.', 'Try again']);
-        const offline = d.rows.find(x => x.id === 'still');
+        assert.equal(d.hero, null);
+        assert.equal(d.rows[0].id, 'still'); assert.equal(d.rows[0].cells[0].key, 'puzzles');
+        assert.equal(await pzSt(), 'Offline');
         await p.screenshot({path: path.join(SHOTS, 'edge-1-error.png')});
-        await p.evaluate(() => document.querySelector('.c-you-btn').focus()); await p.keyboard.press('Tab');
-        await p.keyboard.press('Enter');
-        await p.waitForTimeout(200);
-        d = await dash(p);
-        assert.deepEqual([d.hero.status, d.hero.play], ['Getting today’s puzzles…', 'Loading']);
-        assert.equal(await p.evaluate(() => { const b = document.querySelector('.dh-play'); return b.getAttribute('aria-disabled') + '|' + (document.activeElement === b); }), 'true|true', 'Loading is off, and focus stays on it');
-        await p.screenshot({path: path.join(SHOTS, 'edge-2-loading.png')});
-        await p.waitForTimeout(900);
-        d = await dash(p);
-        assert.equal(d.hero.play, 'Try again');
-        assert.equal(await p.evaluate(() => (document.querySelector('#toasts .toast-msg') || {}).textContent), 'Still can’t reach the puzzles.');
-        assert.equal(await p.evaluate(() => document.activeElement === document.querySelector('.dh-play') && !document.querySelector('.dh-play').hasAttribute('aria-disabled')), true);
+        await p.click(tile('puzzles'));
+        await p.waitForSelector('.sheet.dh-hub [data-dh-hplay]', {timeout: 5000}); await p.waitForTimeout(500);
+        assert.equal(await hplay(), 'Try again');
+        await p.screenshot({path: path.join(SHOTS, 'edge-2-error-page.png')});
         block = false;
-        await p.keyboard.press('Enter');
-        await p.waitForTimeout(1600);
-        d = await dash(p);
-        assert.deepEqual([d.hero.eyebrow, d.hero.play], ['TODAY’S PUZZLES', 'Play']);
+        await p.click('.sheet.dh-hub [data-dh-hplay]');
+        await p.waitForTimeout(1800);
+        const now = await p.evaluate(() => { const b = document.querySelector('.sheet.dh-hub [data-dh-hplay]'); return b ? b.textContent.trim() : ''; });
+        console.log('     page after Try again:', JSON.stringify(now));
+        if (now) { await p.keyboard.press('Escape'); await p.waitForTimeout(600); }
+        await p.evaluate(async () => (await import('/js/views/dashboard.js')).__dev.flush('show')); await p.waitForTimeout(900);
+        assert.notEqual(await pzSt(), 'Offline');
+        assert.match(await pzSt(), /puzzles?$/, 'the day’s puzzles');
         assert.deepEqual(errors, []);
       });
       await c.close();
@@ -59,7 +58,7 @@ const {serve, phone, boot, settle, dash, SHOTS} = require('./common.cjs');
         assert.deepEqual([rec.kick.kind, rec.kick.st, rec.kick.chip], ['done', '2 made', '2 MADE']);
         await p.addInitScript(() => { window.__first = null; new MutationObserver(() => { const dh = document.querySelector('.dh'); if (dh && !window.__first) window.__first = {shape: dh.dataset.shape, kick: (dh.querySelector('.dh-cell[data-key="kick"] .dh-st') || {}).textContent}; }).observe(document, {childList: true, subtree: true}); });
         await p.reload(); await p.waitForFunction(() => window.__ggBooted);
-        await p.waitForSelector('.dh-hero');
+        await p.waitForSelector('.dh-row');
         const first = await p.evaluate(() => window.__first);
         assert.deepEqual(first, {shape: shape0, kick: '2 made'}, 'the first paint (the Media Room\'s card is the same card before its video is in)');
         await settle(p);
@@ -87,11 +86,7 @@ const {serve, phone, boot, settle, dash, SHOTS} = require('./common.cjs');
         assert.deepEqual(w.cells.map(x => x.key), ['latest']); assert.match(w.cells[0].label, /^Latest video: /);
         assert.deepEqual(errors, []);
       });
-      await ok('the hero’s cover opens the page too; the tip’s cross puts the tip away for good', async () => {
-        await p.evaluate(() => { document.querySelector('.screen.v-puzzles').scrollTop = 0; }); await p.waitForTimeout(300);
-        await p.click('.dh-hero-art');
-        await p.waitForSelector('.sheet.dh-hub', {timeout: 4000}); await p.waitForTimeout(400);
-        await p.keyboard.press('Escape'); await p.waitForTimeout(700);
+      await ok('the tip’s cross puts the tip away for good', async () => {
         await p.evaluate(() => document.querySelector('.dh-row[data-row="pins"]').scrollIntoView({block: 'center'})); await p.waitForTimeout(300);
         await p.click('.dh-tip-x'); await p.waitForTimeout(700);
         const d = await dash(p);
@@ -142,16 +137,20 @@ const {serve, phone, boot, settle, dash, SHOTS} = require('./common.cjs');
       // a new day: the clock goes past midnight with Home open
       const {c, p, errors} = await phone(b, 'mason', {clock: new Date(2026, 11, 2, 23, 58, 30)});
       await boot(p, url); await settle(p);
-      await ok('past midnight: NEW PUZZLES ARE HERE, Load new puzzles', async () => {
+      await ok('past midnight: Daily Puzzles’ tile says New puzzles are here; its page’s Play is Load new puzzles', async () => {
         let d = await dash(p);
-        console.log('     before:', d.hero.eyebrow, '|', d.hero.status.replace(/\n/g, ' / '));
-        assert.match(d.hero.status, /[12]m to go/);
-        assert.equal(await p.evaluate(() => getComputedStyle(document.querySelector('.dh-hero [data-dh-cd]')).color), 'rgb(255, 197, 49)', 'under an hour: gold');
+        console.log('     before:', d.rows[0].cells[0].key, '|', d.rows[0].meta);
+        assert.match(d.rows.find(x => x.id === 'still').meta, /[12]m$/);
         await c.clock.fastForward(120000);
         await p.waitForTimeout(800);
+        await p.evaluate(async () => (await import('/js/views/dashboard.js')).__dev.flush('show')); await p.waitForTimeout(900);
         d = await dash(p);
-        console.log('     after:', d.hero.eyebrow, '|', d.hero.status, '|', d.hero.play);
-        assert.deepEqual([d.hero.id, d.hero.eyebrow, d.hero.status, d.hero.play], ['puzzles', 'NEW PUZZLES ARE HERE', 'Today’s puzzles are ready.', 'Load new puzzles']);
+        const pz = d.rows.find(x => x.id === 'still').cells[0];
+        console.log('     after:', pz.key, '|', pz.st, '|', pz.deco);
+        assert.deepEqual([d.hero, pz.key, pz.st], [null, 'puzzles', 'New puzzles are here']); assert.match(pz.deco, /NEW PUZZLES/);
+        await p.click(tile('puzzles'));
+        await p.waitForSelector('.sheet.dh-hub [data-dh-hplay]', {timeout: 5000}); await p.waitForTimeout(400);
+        assert.equal(await p.$eval('.sheet.dh-hub [data-dh-hplay]', e => e.textContent.trim()), 'Load new puzzles');
         await p.screenshot({path: path.join(SHOTS, 'edge-5-newday.png')});
         assert.deepEqual(errors, []);
       });

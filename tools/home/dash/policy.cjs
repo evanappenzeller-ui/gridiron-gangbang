@@ -57,10 +57,10 @@ const {serve, phone, boot, settle, dash, SHOTS} = require('./common.cjs');
         assert.deepEqual(errors, []);
       });
       await ok('with focus in Home a new shape waits; hiding and showing Home applies it', async () => {
-        // (a keyboard's focus: Tab to the hero's Play)
+        // (a keyboard's focus: Tab to the first tile, Daily Puzzles')
         await p.evaluate(() => document.querySelector('.c-you-btn').focus());
         await p.keyboard.press('Tab');
-        assert.equal(await p.evaluate(() => document.activeElement.matches('.dh-play:focus-visible')), true);
+        assert.equal(await p.evaluate(() => document.activeElement.matches('.dh-tile:focus-visible')), true);
         await p.waitForTimeout(8100);
         await p.evaluate(async () => {
           const G = await import('/js/views/games.js'), D = await import('/js/core/daily.js');
@@ -115,21 +115,22 @@ const {serve, phone, boot, settle, dash, SHOTS} = require('./common.cjs');
     {
       const {c, p, errors} = await phone(b, 'evan');
       await boot(p, url); await settle(p);
-      await ok('Evan’s Test pill: TEST on the sandboxed tiles, TEST PLAY on the hero; off again, they’re gone. Mason has no pill', async () => {
+      await ok('Evan’s Test pill: TEST on the sandboxed tiles, Daily Puzzles' page goes to the test day; off again, they’re gone. Mason has no pill', async () => {
         assert.equal(await p.evaluate(() => document.querySelectorAll('[data-gm-testall]').length), 1);
         await p.click('[data-gm-testall]'); await p.waitForTimeout(900);
         let d = await dash(p);
-        console.log('     test on:', d.hero.eyebrow, '|', d.hero.play, '|', JSON.stringify(d.rows.find(x => x.id === 'still').cells.map(x => [x.key, x.deco])));
-        assert.match(d.hero.eyebrow, /^TEST PLAY · /); assert.equal(d.hero.play, 'Test day');
+        console.log('     test on:', JSON.stringify(d.rows.find(x => x.id === 'still').cells.map(x => [x.key, x.deco])));
+        assert.equal(d.hero, null);
         assert.ok(d.rows.find(x => x.id === 'still').cells.every(x => /mark is-test:TEST/.test(x.deco)));
-        assert.equal(await p.evaluate(() => getComputedStyle(document.querySelector('.dh-eyedot')).backgroundColor), 'rgb(255, 197, 49)');
         await p.screenshot({path: path.join(SHOTS, 'policy-3-test.png')});
-        await p.click('.dh-play'); await p.waitForTimeout(900);
+        await p.click('.dh-cell[data-key="puzzles"] .dh-tile'); await p.waitForSelector('.sheet.dh-hub [data-dh-hplay]'); await p.waitForTimeout(500);
+        assert.equal(await p.$eval('.sheet.dh-hub [data-dh-hplay]', e => e.textContent.trim()), 'Test day');
+        await p.click('.sheet.dh-hub [data-dh-hplay]'); await p.waitForTimeout(900);
         assert.equal(await p.evaluate(() => location.hash), '#/puzzles/daily');
         await p.evaluate(() => history.back()); await p.waitForTimeout(900);
         await p.click('[data-gm-testall]'); await p.waitForSelector('.sheet.sh-action'); await p.click('.sheet.sh-action .as-btn >> text=End test mode'); await p.waitForTimeout(1000);
         d = await dash(p);
-        assert.equal(d.hero.eyebrow, 'TODAY’S PUZZLES');
+        assert.equal(d.hero, null);
         assert.ok(d.rows.find(x => x.id === 'still').cells.every(x => !/TEST/.test(x.deco)));
         assert.deepEqual(errors, []);
       });

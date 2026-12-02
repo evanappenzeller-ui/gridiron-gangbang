@@ -1582,21 +1582,21 @@ export async function runChecks() {
   });
 
   // Home's console dashboard (Dec 2 2026, Evan: "Console dashboard (PlayStation 5, Xbox, Netflix)"; it replaced the shelf
-  // of game cases): one hero, rows of tiles, each game in the hero or exactly one status row; its boards read the board
-  // as this phone may see it (THE RULE, CLAUDE.md).
-  check('Home dashboard: a hero ("Up next") with one Play, and rows of tiles (each row its own sideways scroll, not the tabs\'); every game this phone has is the hero or in exactly one status row, each tile its own art (GAMES\' tile) and its own page; the record knows the same games; the season boards are there for every board game; nothing in it reads every board doc or asks who the owner is', async () => {
+  // of game cases): rows of tiles, each game in exactly one status row (no hero since Dec 2 2026, Evan: "Remove the
+  // suggested game at the top"); its boards read the board as this phone may see it (THE RULE, CLAUDE.md).
+  check('Home dashboard: no hero ("Up next") and no Play on Home, rows of tiles (each row its own sideways scroll, not the tabs\'); every game this phone has but the Media Room (its own section\'s card) is in exactly one status row, each tile its own art (GAMES\' tile) and its own page; the record knows the same games; the season boards are there for every board game; nothing in it reads every board doc or asks who the owner is', async () => {
     const [{dashHTML}, home] = await Promise.all([import('../views/dashboard.js'), import('./home-record.js')]);
     const host = document.createElement('div');
     host.innerHTML = dashHTML();
     const visibleGames = gamesFor(), want = visibleGames.map(g => g.id);
     const hero = host.querySelectorAll('.dh-hero[data-dh-hero]'), heroId = hero.length === 1 ? hero[0].dataset.dhHero : '';
-    const onePlay = host.querySelectorAll('.dh-hero [data-dh-play]').length === 1 && host.querySelectorAll('[data-dh-play]').length === 1;
+    const onePlay = !host.querySelector('[data-dh-play], .dh-amb'); // (no hero, no Play of its own, no wash of its art)
     const rows = [...host.querySelectorAll('.dh-row[data-row]')];
     const rails = [...host.querySelectorAll('.dh-rail')], swipe = rails.length > 0 && rails.every(r => r.hasAttribute('data-hscroll'));
     // each game once outside Favorites (pins repeat a game there), or it's the hero
     const tiles = [...host.querySelectorAll('.dh-tile[data-dh-game]')].filter(t => !t.closest('.dh-row[data-row="pins"]'));
     const ids = tiles.map(t => t.dataset.dhGame);
-    const once = new Set(ids).size === ids.length && want.every(id => ids.includes(id) || id === heroId) && ids.every(id => want.includes(id));
+    const once = new Set(ids).size === ids.length && want.every(id => ids.includes(id) || id === 'media') && ids.every(id => want.includes(id));
     const art = tiles.every(t => (t.querySelector('.dh-art img') || {}).getAttribute?.('src') === (GAMES.find(g => g.id === t.dataset.dhGame) || {}).tile);
     const own = new Set(GAMES.map(g => g.tile)).size === GAMES.length && GAMES.every(g => /^img\/games\/tiles\/[a-z0-9]+-v\d+\.webp$/.test(g.tile) && /^img\/games\/tiles\/[a-z0-9]+-bg-v\d+\.webp$/.test(g.bg));
     const loads = await Promise.all(visibleGames.flatMap(g => [g.tile, g.bg]).map(f => fetch(new URL('../../' + f, import.meta.url)).then(r => r.ok && /image/.test(r.headers.get('content-type') || '')).catch(() => false)));
@@ -1610,9 +1610,9 @@ export async function runChecks() {
     const all = srcs.some(t => !t || code(t).some(l => /LB\.all\b/.test(l))), owner = srcs.some(t => code(t).some(l => /isOwner\(/.test(l)));
     const [dr, kk, rm] = await Promise.all(['./drill.js', './kick.js', './return.js'].map(f => import(f)));
     const season = /daily\.boardRows\('season'\)/.test(srcs[0]) && /boardRows\('all'\)/.test(srcs[0]) && [dr, kk, rm].every(m => typeof m.seasonRows === 'function');
-    const pass = hero.length === 1 && want.includes(heroId) && onePlay && rows.length > 0 && swipe && once && art && own && loads.every(Boolean)
+    const pass = hero.length === 0 && onePlay && rows.length > 0 && swipe && once && art && own && loads.every(Boolean)
       && pages === wantPages && record && !all && !owner && season;
-    return {pass, detail: `hero ${heroId || 'none'}${onePlay ? ', one Play' : ' (Play buttons wrong)'}; ${rails.length} rows${swipe ? '' : ' (not their own scroll)'}; tiles ${ids.join()}${once ? '' : ' (not each game once)'}; tile art ${art}${own ? '' : ' (not each its own)'}, ${loads.filter(Boolean).length}/${loads.length} load; pages ${pages}; record ids ${record}; season boards ${season}; ${all ? 'reads LB.all' : 'no LB.all reads'}; ${owner ? 'asks isOwner' : 'no owner rule'}`};
+    return {pass, detail: `hero ${heroId || 'none'}${onePlay ? ', no Play' : ' (a Play or wash on Home)'}; ${rails.length} rows${swipe ? '' : ' (not their own scroll)'}; tiles ${ids.join()}${once ? '' : ' (not each game once)'}; tile art ${art}${own ? '' : ' (not each its own)'}, ${loads.filter(Boolean).length}/${loads.length} load; pages ${pages}; record ids ${record}; season boards ${season}; ${all ? 'reads LB.all' : 'no LB.all reads'}; ${owner ? 'asks isOwner' : 'no owner rule'}`};
   });
 
   check('The Lay live tracking reads the league\'s kinds of legs and scores them against a game (never another K. Williams\'s)', () => {

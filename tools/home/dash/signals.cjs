@@ -27,32 +27,40 @@ const {serve, phone, boot, settle, dash, SHOTS} = require('./common.cjs');
       await boot(p, url); await settle(p);
       const now = Date.now();
       const side = {k: 'u_ryan-stewart', on: 1, at: now, b: '', i: {id: 'lvtest12345', to: 'm_mason', at: now, d: [], e: []}, r: null, m: null};
-      await ok('a live challenge with puzzles to play: the hero stays Daily Puzzles, Rivals leads Keep playing with CHALLENGE', async () => {
+      const pagePlay = async key => {
+        await p.evaluate(() => { document.querySelector('.screen.v-puzzles').scrollTop = 0; });
+        await p.click(`.dh-cell[data-key="${key}"] .dh-tile`);
+        await p.waitForSelector('.sheet.dh-hub [data-dh-hplay]', {timeout: 5000}); await p.waitForTimeout(500);
+        const o = await p.$eval('.sheet.dh-hub [data-dh-hplay]', e => [e.textContent.trim(), e.getAttribute('aria-label')]);
+        await p.keyboard.press('Escape'); await p.waitForTimeout(700);
+        return o;
+      };
+      await ok('a live challenge with puzzles to play: no hero, Rivals leads Keep playing with CHALLENGE', async () => {
         await board(p, {raw: [{id: 'doc-rs', nick: 'Ryan S', rlv: side}]});
         await p.waitForTimeout(500); await flush(p);
         const d = await dash(p);
-        assert.equal(d.hero.id, 'puzzles');
+        assert.equal(d.hero, null);
         const r = cell(d, 'dynasty');
         assert.deepEqual([r.row, r.i, r.st], ['keep', 0, 'Challenge from Ryan S']);
         assert.match(r.deco, /dot is-live/); assert.match(r.deco, /chip is-live:CHALLENGE/);
         assert.equal(d.live.k, 'challenge');
         await p.screenshot({path: path.join(SHOTS, 'sig-1-challenge-tile.png')});
       });
-      await ok('once the puzzles are done, Rivals is the hero: Accept, and Decline where More was', async () => {
+      await ok('once the puzzles are done, still no hero: Rivals first in Keep playing, its page Accepts', async () => {
         await board(p, {pz: 640, raw: [{id: 'doc-rs', nick: 'Ryan S', rlv: side}]});
         await p.waitForTimeout(500); await flush(p);
         const d = await dash(p);
-        assert.deepEqual([d.hero.id, d.hero.tier, d.hero.eyebrow, d.hero.name, d.hero.status, d.hero.play, d.hero.aria, d.hero.more],
-          ['dynasty', '2', 'LIVE CHALLENGE', 'Gridiron Rivals', 'Ryan S challenged you to a live battle', 'Accept', 'Accept Ryan S’s live challenge', 'Decline Ryan S’s live challenge']);
-        assert.equal(await p.evaluate(() => document.querySelector('.dh-more').dataset.kind), 'decline');
-        assert.equal(await p.evaluate(() => document.querySelector('.dh-hero-foot').textContent), 'LIVENEW');
-        await p.screenshot({path: path.join(SHOTS, 'sig-2-challenge-hero.png')});
+        assert.equal(d.hero, null);
+        const r = cell(d, 'dynasty');
+        assert.deepEqual([r.row, r.i, r.st], ['keep', 0, 'Challenge from Ryan S']);
+        assert.deepEqual(await pagePlay('dynasty'), ['Accept', 'Accept Ryan S’s live challenge']);
+        await p.screenshot({path: path.join(SHOTS, 'sig-2-challenge-tile.png')});
       });
-      await ok('Decline answers it and the hero moves on', async () => {
-        await p.click('.dh-more');
+      await ok('declined (the challenge’s own notice): the tile lets it go', async () => {
+        await p.evaluate(async () => (await import('/js/core/rivals-live.js')).answer('lvtest12345', false));
         await p.waitForTimeout(400); await flush(p);
         const d = await dash(p);
-        assert.notEqual(d.hero.id, 'dynasty'); assert.equal(d.live, null);
+        assert.equal(d.hero, null); assert.equal(d.live, null); assert.doesNotMatch(cell(d, 'dynasty').deco, /CHALLENGE/);
         const me = await p.evaluate(async () => { const L = await import('/js/core/rivals-live.js'); return JSON.parse(localStorage.getItem('gg-rlv-m_mason') || '{}').r; });
         assert.deepEqual([me.id, me.ok], ['lvtest12345', 0]);
       });
@@ -62,8 +70,11 @@ const {serve, phone, boot, settle, dash, SHOTS} = require('./common.cjs');
         await board(p, {pz: 640});
         await p.waitForTimeout(600); await flush(p);
         const d = await dash(p);
-        assert.deepEqual([d.hero.id, d.hero.eyebrow, d.hero.status, d.hero.play], ['dynasty', 'LIVE BATTLE', 'You vs Ryan S', 'Back to the table']);
-        await p.screenshot({path: path.join(SHOTS, 'sig-3-battle-hero.png')});
+        assert.equal(d.hero, null);
+        const r = cell(d, 'dynasty');
+        assert.deepEqual([r.row, r.i], ['keep', 0]); assert.match(r.deco, /chip is-live:BATTLE/);
+        assert.equal((await pagePlay('dynasty'))[0], 'Back to the table');
+        await p.screenshot({path: path.join(SHOTS, 'sig-3-battle-tile.png')});
       });
       console.log('errors:', JSON.stringify(errors));
       await c.close();
@@ -116,7 +127,7 @@ const {serve, phone, boot, settle, dash, SHOTS} = require('./common.cjs');
         const d = await dash(p);
         assert.equal(cell(d, 'keep').st, 'Upgrade done'); assert.equal(d.sigs.keep.k, 'upgrade');
       });
-      await ok('a raid on the board as shown: RAIDED, first in Keep playing; the hero once the dailies are done', async () => {
+      await ok('a raid on the board as shown: RAIDED, first in Keep playing, the dailies done or not', async () => {
         await board(p, {raw: [raider(Date.now() - 2 * 3600e3)]});
         await p.waitForTimeout(600); await flush(p);
         let d = await dash(p);
@@ -136,10 +147,12 @@ const {serve, phone, boot, settle, dash, SHOTS} = require('./common.cjs');
         await board(p, {pz: 640, raw: [raider(Date.now() - 2 * 3600e3)]});
         await p.waitForTimeout(600); await flush(p);
         d = await dash(p);
-        assert.deepEqual([d.hero.id, d.hero.tier, d.hero.eyebrow, d.hero.status, d.hero.play], ['keep', '4', 'WAITING FOR YOU', 'Raided by Evan 2 h ago', 'See your realm']);
+        assert.equal(d.hero, null);
+        assert.deepEqual([cell(d, 'keep').row, cell(d, 'keep').i, cell(d, 'keep').st], ['keep', 0, 'Raided by Evan']);
+        assert.equal((await pagePlay('keep'))[0], 'See your realm');
         assert.deepEqual(d.rows.find(x => x.id === 'done').cells.map(x => x.key), ['puzzles', '17-0', 'drill', 'kick', 'return']);
         await p.evaluate(() => { document.querySelector('.screen.v-puzzles').scrollTop = 0; }); await p.waitForTimeout(200);
-        await p.screenshot({path: path.join(SHOTS, 'sig-6-raid-hero.png')});
+        await p.screenshot({path: path.join(SHOTS, 'sig-6-raid-done.png')});
         await p.evaluate(() => document.querySelector('.dh-row[data-row="done"]').scrollIntoView({block: 'center'})); await p.waitForTimeout(300);
         await p.screenshot({path: path.join(SHOTS, 'sig-7-all-done.png')});
       });
@@ -185,7 +198,7 @@ const {serve, phone, boot, settle, dash, SHOTS} = require('./common.cjs');
         d = await dash(p);
         const k = cell(d, 'kick');
         assert.deepEqual([k.row, k.i, k.st], ['done', 0, 'Evan passed you']); assert.match(k.deco, /chip is-wait:PASSED/);
-        assert.equal(d.hero.id, 'puzzles', 'being passed on a one-a-day game never takes the hero');
+        assert.equal(d.hero, null);
         await p.evaluate(() => document.querySelector('.dh-row[data-row="done"]').scrollIntoView({block: 'center'})); await p.waitForTimeout(300);
         await p.screenshot({path: path.join(SHOTS, 'sig-8-passed.png')});
       });
@@ -196,7 +209,7 @@ const {serve, phone, boot, settle, dash, SHOTS} = require('./common.cjs');
         const d = await dash(p);
         assert.equal(cell(d, 'kick').st, '7 made · 2nd of 2');
       });
-      await ok('the press conference never takes the hero, everything daily done or not; its card goes to its title page', async () => {
+      await ok('the press conference: NEW VIDEO on the Media Room’s card (no hero); its card goes to its title page', async () => {
         await p.evaluate(async () => {
           const G = await import('/js/views/games.js'), C = G.__dev.cores, D = await import('/js/core/daily.js');
           const base = {todayNumber: () => 9, testing: () => false, boardState: () => 'ready', setTest() {}, seasonRows: () => []};
@@ -210,8 +223,7 @@ const {serve, phone, boot, settle, dash, SHOTS} = require('./common.cjs');
         });
         await p.waitForTimeout(500); await flush(p);
         const d = await dash(p);
-        console.log('     hero:', JSON.stringify(d.hero));
-        assert.notEqual(d.hero.id, 'media');
+        assert.equal(d.hero, null);
         assert.equal(await eyebrow(), 'NEW VIDEO');
         await p.evaluate(() => document.querySelector('.dh-row[data-row="watch"]').scrollIntoView({block: 'center'})); await p.waitForTimeout(600);
         await p.screenshot({path: path.join(SHOTS, 'sig-9-presser-card.png')});

@@ -24,16 +24,14 @@ const rgb = s => s.match(/[\d.]+/g).slice(0, 3).map(Number);
       const o = await p.evaluate(() => {
         const cs = e => getComputedStyle(e), q = s => document.querySelector(s);
         return {bg: cs(q('.screen.v-puzzles')).backgroundColor, nm: cs(q('.dh-nm')).color, st: cs(q('.dh-st')).color, hot: (q('.dh-st.is-hot') ? cs(q('.dh-st.is-hot')).color : ''), rh: cs(q('.dh-rh h2')).color, rm: cs(q('.dh-rm')).color,
-          amb: cs(q('.dh-amb')).display, heroR: cs(q('.dh-hero')).borderRadius, artR: cs(q('.dh-art')).borderRadius, coverR: cs(q('.dh-hero-art img')).borderRadius, hFont: cs(q('.dh-hero-h')).fontFamily.split(',')[0], heroColor: cs(q('.dh-hero-h')).color,
-          light: document.documentElement.hasAttribute('data-light'), eyedot: cs(q('.dh-eyedot')).backgroundColor};
+          hero: !!q('.dh-hero, .dh-amb'), artR: cs(q('.dh-art')).borderRadius, light: document.documentElement.hasAttribute('data-light')};
       });
       const R = {nm: ratio(rgb(o.nm), rgb(o.bg)), st: ratio(rgb(o.st), rgb(o.bg)), hot: o.hot ? ratio(rgb(o.hot), rgb(o.bg)) : null, rm: ratio(rgb(o.rm), rgb(o.bg))};
       console.log(skin, JSON.stringify(o), '\n   contrast on the page:', JSON.stringify(Object.fromEntries(Object.entries(R).map(([k, v]) => [k, v && +v.toFixed(2)]))));
       try {
         assert.ok(R.nm >= 4.5 && R.st >= 4.5 && R.rm >= 4.5 && (!R.hot || R.hot >= 4.5), 'tile text at least 4.5:1');
-        assert.equal(o.amb, o.light ? 'none' : 'block'); assert.equal(o.heroColor, 'rgb(255, 255, 255)');
-        if (skin === 'future') assert.deepEqual([o.heroR, o.artR, o.coverR], ['4px', '3px', '2px']);
-        if (skin === 'oldschool') assert.equal(o.hFont, 'Georgia'); else assert.equal(o.hFont, '"Barlow Condensed"');
+        assert.equal(o.hero, false, 'no hero and no wash of its art (Dec 2 2026)');
+        if (skin === 'future') assert.equal(o.artR, '3px');
         assert.deepEqual(errors, []);
         console.log('ok   ' + skin);
       } catch (e) { fails++; console.log('FAIL ' + skin + ' ' + e.message); }

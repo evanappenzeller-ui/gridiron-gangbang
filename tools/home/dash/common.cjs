@@ -46,7 +46,7 @@ exports.phone = async (b, me, {w = 390, h = 844, guest, user, touch = true, mobi
 };
 exports.boot = async (p, url, hash = '#/puzzles') => { await p.goto(url + '/' + hash); await p.waitForFunction(() => window.__ggBooted, null, {timeout: 30000}); };
 exports.settle = async p => {
-  await p.waitForSelector('.dh .dh-hero', {timeout: 15000});
+  await p.waitForSelector('.dh .dh-row', {timeout: 15000});
   await p.waitForFunction(async () => (await import('/js/views/games.js')).coresSettled(), null, {timeout: 20000}).catch(() => {});
   await p.waitForTimeout(900);
 };
@@ -56,7 +56,9 @@ exports.dash = p => p.evaluate(async () => {
   const rows = [...document.querySelectorAll('.dh .dh-row')].map(r => ({id: r.dataset.row, title: r.querySelector('h2').textContent, meta: r.querySelector('.dh-rm').textContent,
     cells: [...r.querySelectorAll('.dh-cell')].map(c => { const t = c.querySelector('.dh-tile'); return t ? {key: c.dataset.key, nm: c.querySelector('.dh-nm, .dh-lv-nm').textContent, st: c.querySelector('.dh-st, .dh-lv-st').textContent, label: t.getAttribute('aria-label'), tab: t.tabIndex, deco: [...c.querySelectorAll('.dh-art > i')].map(i => i.className.replace('dh-', '') + (i.textContent ? ':' + i.textContent : '')).join(' ')} : {key: c.dataset.key, tip: c.textContent}; })}));
   const h = document.querySelector('.dh-hero');
-  return {shape: s.plan.shape, pending: s.pending && s.pending.shape, settled: s.settled, hero: {id: h.dataset.dhHero, tier: h.dataset.tier, eyebrow: h.querySelector('.dh-eyebrow').textContent, name: h.querySelector('[data-dh-nm]').textContent,
+  // (no hero since Dec 2 2026: hero is null; cell(d, row, key) finds a tile)
+  return {shape: s.plan.shape, pending: s.pending && s.pending.shape, settled: s.settled, hero: h && {id: h.dataset.dhHero, tier: h.dataset.tier, eyebrow: h.querySelector('.dh-eyebrow').textContent, name: h.querySelector('[data-dh-nm]').textContent,
     status: h.querySelector('[data-dh-st]').innerText, foot: h.querySelector('[data-dh-ft]').innerHTML.length, play: h.querySelector('.dh-play').textContent, aria: h.querySelector('.dh-play').getAttribute('aria-label'), more: h.querySelector('.dh-more').getAttribute('aria-label'), moreHidden: h.querySelector('.dh-more').hidden},
+    rowOf: Object.fromEntries(rows.flatMap(r => r.cells.filter(c => r.id !== 'pins').map(c => [c.key, r.id]))),
     rows, sigs: s.sigs, facts: s.facts, live: s.live, pins: s.rec && s.rec.pins};
 });

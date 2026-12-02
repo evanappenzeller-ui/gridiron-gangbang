@@ -12,15 +12,17 @@ const {serve, phone, boot, settle, dash, SHOTS} = require('./common.cjs');
   try {
     const {c, p, errors} = await phone(b, 'mason');
     await boot(p, url); await settle(p);
-    await ok('Play goes into the puzzles; back keeps the hero', async () => {
-      await p.click('.dh-play');
+    await ok('Daily Puzzles\' tile opens its page, whose Play goes into the puzzles; back is Home, its tile first in Still to play', async () => {
+      await p.click('.dh-cell[data-key="puzzles"] .dh-tile');
+      await p.waitForSelector('.sheet.dh-hub [data-dh-hplay]', {timeout: 5000}); await p.waitForTimeout(500);
+      await p.click('.sheet.dh-hub [data-dh-hplay]');
       await p.waitForFunction(() => /^#\/puzzles\/play\//.test(location.hash), null, {timeout: 5000});
       await p.waitForTimeout(900);
       await p.screenshot({path: path.join(SHOTS, 'flow-1-run.png')});
       await back(p);
       assert.equal(await hash(p), '#/puzzles');
       const d = await dash(p);
-      assert.equal(d.hero.id, 'puzzles'); assert.equal(d.hero.play, 'Play');
+      assert.equal(d.hero, null); assert.equal(d.rows[0].id, 'still'); assert.equal(d.rows[0].cells[0].key, 'puzzles');
       assert.equal(await p.evaluate(() => document.querySelector('.screen.v-puzzles').scrollTop), 0);
       const rec = await p.evaluate(() => JSON.parse(localStorage.getItem('gg-home:m_mason:v1')));
       assert.equal(rec.n.puzzles, 1, 'the open was counted');
@@ -34,7 +36,7 @@ const {serve, phone, boot, settle, dash, SHOTS} = require('./common.cjs');
       if (o.sheet) { await p.keyboard.press('Escape'); await p.waitForTimeout(600); }
       else if (o.hash !== '#/puzzles') await back(p);
     });
-    await ok('Kick It finished: back on Home it moves to Played today, the hero stays Daily Puzzles', async () => {
+    await ok('Kick It finished: back on Home it moves to Played today', async () => {
       await p.evaluate(() => { location.hash = '#/puzzles/kick'; });
       await p.waitForFunction(() => location.hash === '#/puzzles/kick'); await p.waitForTimeout(900);
       await p.evaluate(async () => {
@@ -50,12 +52,12 @@ const {serve, phone, boot, settle, dash, SHOTS} = require('./common.cjs');
       await p.waitForTimeout(900);
       const d = await dash(p);
       const ids = Object.fromEntries(d.rows.map(x => [x.id, x.cells.map(c => c.key)]));
-      assert.deepEqual(ids.still, ['17-0', 'drill', 'return']);
+      assert.deepEqual(ids.still, ['puzzles', '17-0', 'drill', 'return']);
       assert.deepEqual(ids.done, ['kick']);
       const kick = d.rows.find(x => x.id === 'done').cells[0];
       assert.equal(kick.st, `${made} made`); assert.match(kick.deco, new RegExp(`chip is-neutral:${made} MADE`));
       assert.match(kick.label, /^Kick It\. Played today: \d+ made\.$/);
-      assert.equal(d.hero.id, 'puzzles');
+      assert.equal(d.hero, null);
       assert.deepEqual(d.rows.map(x => x.id), ['still', 'pins', 'new', 'done', 'watch']);
       assert.equal(d.rows.find(x => x.id === 'done').meta.replace(/\d+h \d+m|\d+m/, 'T'), 'New games in T');
       await p.screenshot({path: path.join(SHOTS, 'flow-4-kick-done.png')});
@@ -64,7 +66,7 @@ const {serve, phone, boot, settle, dash, SHOTS} = require('./common.cjs');
       await p.screenshot({path: path.join(SHOTS, 'flow-5-played-row.png')});
       await p.evaluate(() => { document.querySelector('.screen.v-puzzles').scrollTop = 0; });
     });
-    await ok('a stand-in board: places on the tiles, the hero moves on once Daily Puzzles is on the board', async () => {
+    await ok('a stand-in board: places on the tiles, Daily Puzzles to Played today once it\'s on the board', async () => {
       await p.evaluate(async () => {
         const D = await import('/js/core/daily.js'), K = await import('/js/core/kick.js'), n = K.todayNumber();
         const entry = {...D.boardEntry(), p: 640, r: D.relOf(D.PNUM)};
@@ -78,7 +80,7 @@ const {serve, phone, boot, settle, dash, SHOTS} = require('./common.cjs');
       });
       await p.waitForTimeout(700);
       let d = await dash(p);
-      console.log('     after the board:', d.shape, '| pending:', d.pending, '| hero', d.hero.id, d.hero.status.replace(/\n/g, ' / '));
+      console.log('     after the board:', d.shape, '| pending:', d.pending, '| hero', d.hero);
       // (Home is quiet here: nothing touched for 8 s? the last touch was the tile's click: so the new shape may wait)
       await p.evaluate(async () => { const s = (await import('/js/views/dashboard.js')).__dev; s.flush('show'); });
       await p.waitForTimeout(900);
@@ -86,8 +88,7 @@ const {serve, phone, boot, settle, dash, SHOTS} = require('./common.cjs');
       const done = d.rows.find(x => x.id === 'done').cells;
       console.log('     played today:', JSON.stringify(done.map(c => [c.key, c.st, c.deco])));
       assert.equal(done[0].key, 'puzzles'); assert.equal(done[0].st, '640 pts · other phone');
-      assert.notEqual(d.hero.id, 'puzzles', 'the hero moved on');
-      console.log('     hero:', d.hero.id, d.hero.tier, d.hero.eyebrow, '|', d.hero.status.replace(/\n/g, ' / '), '|', d.hero.play);
+      assert.equal(d.rowOf.puzzles, 'done', 'Daily Puzzles moved to Played today'); assert.equal(d.hero, null);
       await p.screenshot({path: path.join(SHOTS, 'flow-6-board.png')});
     });
     console.log('errors:', JSON.stringify(errors));
