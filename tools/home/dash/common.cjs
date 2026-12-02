@@ -30,7 +30,10 @@ exports.phone = async (b, me, {w = 390, h = 844, guest, user, touch = true, mobi
     if (guest) localStorage.setItem('gg-guest', guest);
     if (user) localStorage.setItem('gg-user', user);
     localStorage.setItem('gg-welcome', '1');
-    ['evan', 'mason', 'jayton', 'visitor', me || 'visitor'].forEach(k => localStorage.setItem('gg-release-3.0:' + k, '1'));
+    // (core/release.js: the v3.0 sheet has been seen, whoever this phone is: a member's id, 'user:<id>', 'guest:<name>', 'visitor';
+    //  unseen, it opens over Home for a guest or an app user)
+    ['evan', 'mason', 'jayton', 'visitor', me || 'visitor', 'user:ryan-stewart', 'user:ryan-dow', 'user:ryan-younggreen', ...(guest ? ['guest:' + guest] : []), ...(user ? ['user:' + user] : [])]
+      .forEach(k => localStorage.setItem('gg-release-3.0:' + encodeURIComponent(k), '1'));
     sessionStorage.setItem('gg-skip-title', '1');
     if (skin) { localStorage.setItem('gg-skin-prime', '1'); localStorage.setItem('gg-skin', skin); }
   }, [me, guest, user, skin]);

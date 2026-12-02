@@ -58,7 +58,9 @@ async function shelf(page, who) {
         });
       }
       localStorage.setItem('gg-welcome', '1'); sessionStorage.setItem('gg-skip-title', '1');
-      ['evan', 'jayton', 'mason', 'visitor', 'user%3Aryan-stewart', 'user%3Aryan-younggreen', 'Pat'].forEach(k => localStorage.setItem('gg-release-3.0:' + k, '1'));
+      // (core/release.js keys: a member's id, 'user:<id>', 'guest:<name>', 'visitor'; unseen, the v3.0 sheet would open on a profile switch
+      //  and push a history entry just as this check reloads)
+      ['evan', 'jayton', 'mason', 'visitor', 'user%3Aryan-stewart', 'user%3Aryan-younggreen', 'guest%3APat'].forEach(k => localStorage.setItem('gg-release-3.0:' + k, '1'));
     }, {PREVIEW, SOLO});
     const page = await context.newPage(), errors = [];
     page.on('pageerror', e => errors.push(e.message));

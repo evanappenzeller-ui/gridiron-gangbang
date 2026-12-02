@@ -64,7 +64,10 @@ pill). Three designs (the player, the code, the screens) were judged into one sp
   `tools/blitz/check-blitz.cjs`, `tools/media/check-media-room.cjs`, `tools/dynasty/check-launch-reset.cjs`,
   `node --experimental-vm-modules tools/dynasty/check-preview.cjs` (Rivals' tile, NEW only while new or unopened),
   `tools/puzzles/check-home-browser.cjs`, `check-home-transition.cjs`; the kit's "Home dashboard: …" and "Return Man on
-  Home …" replace its shelf checks. `tools/puzzles/check-case-flip.cjs` and `tools/games/check-launch.cjs` are retired.
+  Home …" replace its shelf checks. `tools/puzzles/check-case-flip.cjs` and `tools/games/check-launch.cjs` are retired. A check's phone marks
+  `core/release.js`'s v3.0 sheet seen under that profile's own key (`gg-release-3.0:` + a member's id, `user%3A<id>`,
+  `guest%3A<name>` or `visitor`): unseen, it opens over Home (which is idle at once now), and a reload landing on its history
+  entry leaves the page.
 - **The shelf's code is gone**: `views/games.js` is the catalogue, each game's state and the boards' rows only (no
   `listHTML`/`mountList`/`miniRows`, no case-only state fields: `meta`, `actions`, `turns`, `again`, `sticker`);
   `views/game-case.js`, `views/game-launch.js` and `css/views/game-case-owner.css`, `game-case-controls.css`,

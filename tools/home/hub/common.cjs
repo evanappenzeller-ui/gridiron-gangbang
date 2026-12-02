@@ -41,7 +41,9 @@ exports.phone = async (url, me, {w = 390, h = 844, guest, skin, ls = {}, rm = fa
     if (me) localStorage.setItem('gg-me', me);
     if (guest) localStorage.setItem('gg-guest', guest);
     localStorage.setItem('gg-welcome', '1'); localStorage.setItem('gg-release-3.0:' + (me || 'visitor'), '1');
-    ['evan', 'mason', 'jayton', 'visitor'].forEach(k => localStorage.setItem('gg-release-3.0:' + k, '1'));
+    // (core/release.js's keys: a member's id, 'user:<id>', 'guest:<name>', 'visitor'; unseen, the v3.0 sheet opens over Home)
+    ['evan', 'mason', 'jayton', 'visitor', 'user:ryan-stewart', 'user:ryan-dow', 'user:ryan-younggreen', ...(guest ? ['guest:' + guest] : [])]
+      .forEach(k => localStorage.setItem('gg-release-3.0:' + encodeURIComponent(k), '1'));
     localStorage.setItem('gg-skin-prime', '1');
     if (skin) localStorage.setItem('gg-skin', skin);
     Object.entries(ls).forEach(([k, v]) => localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v)));
