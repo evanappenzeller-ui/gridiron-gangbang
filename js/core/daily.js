@@ -164,11 +164,10 @@ export const RERELEASED = {4: 1};
 // From MIX_FROM (Nov 28 2026) each day's list changed (3-4 a day, the word puzzles mixed in): those days carry release 1,
 // so a score or save made by a build from before, which built another list for the day, never counts for it.
 export const MIX_FROM = 62;
-// From WHEEL3_DAY (Wed Dec 9 2026) a Word Wheel is a three-word crossword (trivia-v9.json, views/bonus.js): a Word Wheel
-// day from then on carries release 2, so a score or save made by a build from before, which played a list of words
-// there (trivia-v8.json), never counts for it.
-export const WHEEL3_DAY = 73;
-export const relOf = pnum => (pnum >= MIX_FROM ? (pnum >= WHEEL3_DAY && mixOf(pnum).includes('wheel') ? 2 : 1) : RERELEASED[pnum] || 0);
+export const relOf = pnum => (pnum >= MIX_FROM ? 1 : RERELEASED[pnum] || 0);
+// (From Dec 9 2026, puzzle day 73, a Word Wheel is a three-word crossword: trivia-v9.json. A build from before plays a list
+// of words there (trivia-v8.json); only that step differs, so the day keeps release 1: views/bonus.js lets a finished list
+// stand, read only, and starts one under way over on the crossword.)
 
 function readDS(key, day, pnum) {
   let raw = {};

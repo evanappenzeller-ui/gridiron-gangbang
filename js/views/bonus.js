@@ -212,6 +212,8 @@ export function wheelReal(w, level) {
   const w5 = w.length === 5 && daily.TV && daily.TV.w5; // (a level without its list: an older bank)
   return !!w5 && (' ' + w5 + ' ').includes(' ' + w + ' ');
 }
+/** Has a wheel save any progress (a word, an extra word, a miss)? */
+export const wheelBegun = s => !!s && !!(s.done || (s.got || []).length || (s.extra || []).length || s.miss);
 /** A crossword level's squares: [{ch, r, c, ws: the words through it}], and its size. */
 export function wheelGrid(xw) {
   const cells = new Map(); let rows = 0, cols = 0;
@@ -225,16 +227,19 @@ export function wheelGrid(xw) {
 }
 function wheelMount(box, api) {
   const level = daily.DAY.bx.d, [letters, targets, extras] = level, xw = Array.isArray(level[6]) ? level[6] : null;
+  // a wheel under way on this day by a build from before (no x: it played a list here) starts over on the crossword (a
+  // finished one stands, read only: bonusModule.mount)
+  if (xw) { const was = stateOf(); if (!was.x && wheelBegun(was) && !was.done) bsave({w: 2, x: 1}, api); }
   const MISSES = wheelMisses(level);
   let order = letters.split(''), path = [], drag = null, taps = false, held = 0;
   // a wheel begun (or finished) before double words, saved with no `w`, keeps flat scoring so its points never drop; so
   // does a level without its lists (an older bank answering from a cache)
-  const s0 = stateOf(), flat = !Array.isArray(level[5]) || s0.w === 1 || (!s0.w && (!!s0.done || (s0.got || []).length > 0));
+  const s0 = stateOf(), flat = !xw && (!Array.isArray(level[5]) || s0.w === 1 || (!s0.w && (!!s0.done || (s0.got || []).length > 0)));
   const W = flat ? 1 : 2, total = targets.length, fb = w => wheelWeight(w, level, flat) === 2, anyFb = targets.some(fb);
   const grid = xw ? wheelGrid(xw) : null, last = xw ? (([w, r, c]) => `${r}-${c + w.length - 1}`)(xw[0]) : '';
   const missOf = s => Math.min(MISSES, Math.max(0, s.miss | 0));
   const eyebrow = n => `WORD WHEEL · ${n} OF ${total}`, count = n => `${n} OF ${total} WORDS`; // (the run's header names it while it's played)
-  const wsave = next => bsave({...next, w: W}, api);
+  const wsave = next => bsave({...next, w: W, ...(xw ? {x: 1} : null)}, api);
   function slotHTML(w, s, got) {
     const have = got.has(w), show = have || s.done;
     return `<span class="tv-word${have ? ' is-got' : s.done ? ' is-missed' : ''}${fb(w) ? ' is-fb' : ''}" data-word="${w}">${w.split('').map(c => `<i>${show ? c : ''}</i>`).join('')}`
@@ -353,6 +358,8 @@ function wheelMount(box, api) {
       if (all) setTimeout(() => { if (box.isConnected) end(); }, 1100);
       return;
     }
+    // every letter, a real word, but not the football word (OUTERS on ROUTES): free, and the display says so
+    if (xw && w.length === level[3].length && (extras.includes(w) || wheelReal(w, level))) { nothing(ww, 'Not the football word'); return; }
     if (extras.includes(w)) {
       const ex = [...(s.extra || []), w];
       if (!wsave({...s, extra: ex})) return;
@@ -654,7 +661,9 @@ export const bonusModule = {
     box.classList.add('tv-b-' + daily.DAY.bx.kind);
     // progress saved for another kind of bonus (a phone that ran an older build that day): its result stands, read only
     const was = daily.DS && daily.DS.bonus;
-    if (was && was.kind && was.kind !== daily.DAY.bx.kind) {
+    if (was && was.kind && (was.kind !== daily.DAY.bx.kind
+      // (or a wheel finished as a list by a build from before, on a day that's a crossword now: no x)
+      || (was.kind === 'wheel' && Array.isArray(daily.DAY.bx.d[6]) && !was.x && was.done))) {
       box.innerHTML = tvHead('PUZZLE', 'Today’s puzzle is played', `${was.pts || 0} points · ${was.line || 'Done'}`);
       return {unmount() {}};
     }

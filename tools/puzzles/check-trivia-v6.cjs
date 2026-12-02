@@ -15,8 +15,9 @@
 //   6. the Word Wheel as a three-word crossword (Dec 2 2026; Evan: "Make it at the top of the screen with the words below
 //      it. Make a 3 word crossword puzzle and the user has to get it without 3 misses. Bonus words do not get any points"):
 //      from day 73 (Dec 9) the wheel sits at the top, the crossword below, all of it between the run's bars at 375x667 and
-//      390x844; the football word (every letter) 100, the two crossing words 50, extra words 0; three non-words end it; a
-//      reload keeps it; those days carry release 2; every level of trivia-v9.json is sound (levels 0-1 as in v8).
+//      390x844; the football word (every letter) 100, the two crossing words 50, extra words 0, another word of every letter
+//      "Not the football word"; three non-words end it; a reload keeps it; an older build's list there stands when finished
+//      and starts over when not; the finished grid fits 320 px; every level of trivia-v9.json is sound (levels 0-1 as v8).
 // Usage: node tools/puzzles/check-trivia-v6.cjs [--shots=<dir>]
 const fs = require('fs'), path = require('path'), http = require('http'), assert = require('assert/strict');
 const root = path.resolve(__dirname, '../..'), pw = require('playwright');
@@ -426,7 +427,7 @@ async function playBonus(page, day) {
     const toPlay = await (async () => {
       const {context, page} = await open(browser, url, 61);
       const ks = await page.evaluate(async () => { const d = await import('/js/core/daily.js'); return Array.from({length: 14}, (_, k) => d.bonusKindOf(62 + k)); });
-      const d73 = await page.evaluate(async () => (await import('/js/core/daily.js')).WHEEL3_DAY);
+      const d73 = await page.evaluate(() => (async () => { const d = await import('/js/core/daily.js'); for (let p = 62; p < 200; p++) { const x = d.dayFor(p); if (x.bx && x.bx.kind === 'wheel' && x.bx.d[6]) return p; } return 0; })());
       await context.close();
       const first = k => 62 + ks.indexOf(k);
       return [61, 60, first('scramble'), first('cross'), first('score'), first(null), d73];
@@ -514,7 +515,11 @@ async function playBonus(page, day) {
         if (all.size !== tg.length + ex.length + okw.length) bad.push(i + ' overlap');
         if (tg.filter(w => w !== b).some(w => !ENABLE.has(w.toLowerCase()) || b.includes(w) || w.length < 4)) bad.push(i + ' a crossing word: ' + tg);
         if (ex.some(w => !ENABLE.has(w.toLowerCase()))) bad.push(i + ' an extra word that is not a word');
-        if (bases.has(b)) bad.push(i + ' a base twice'); bases.add(b);
+        const fam = b.toLowerCase().replace('linemen', 'lineman').replace(/(ings|ing|ers|er|ed|es|s)$/, m => (b.length - m.length >= 4 ? '' : m)).replace(/e$/, '');
+        if (bases.has(fam)) bad.push(i + ' a family twice: ' + b); bases.add(fam);
+        const pair = tg.filter(w => w !== b).sort().join('+');
+        if (bases.has(pair)) bad.push(i + ' a crossing pair twice: ' + pair); bases.add(pair);
+        if (!ENABLE.has(b.toLowerCase())) bad.push(i + ' a base not in the dictionary: ' + b);
         // the grid: the three words where xw puts them, crossings agree, no two letters side by side but in a word
         if (xw.length !== 3 || xw.map(e => e[0]).sort().join() !== tg.slice().sort().join() || xw.filter(e => e[3] === 'a').length !== 1 || xw.find(e => e[3] === 'a')[0] !== b) return bad.push(i + ' xw words');
         const g = {}, own = {};
@@ -602,12 +607,12 @@ async function playBonus(page, day) {
     // a repeat and a real word (free), three non-words ending it, what wasn't found shown, a reload; release 2 on those days;
     // reduced motion at 320x568 (the display and the wheel between the bars, every message fitting the display)
     {
-      const WD = await (async () => { const {context, page} = await open(browser, url, 61); const n = await page.evaluate(async () => (await import('/js/core/daily.js')).WHEEL3_DAY); await context.close(); return n; })();
+      const WD = await (async () => { const {context, page} = await open(browser, url, 61); const n = await page.evaluate(() => (async () => { const d = await import('/js/core/daily.js'); for (let p = 62; p < 200; p++) { const x = d.dayFor(p); if (x.bx && x.bx.kind === 'wheel' && x.bx.d[6]) return p; } return 0; })()); await context.close(); return n; })();
       const {context, page, errors} = await open(browser, url, WD);
       const D0 = await dayOf(page), lv = D0.bx.d, [letters, targets, extras, base] = lv;
       assert.deepEqual({kind: D0.bx.kind, n: D0.bx.n, grid: Array.isArray(lv[6]), t: D0.t.length}, {kind: 'wheel', n: 2, grid: true, t: 3}, `day ${WD} is the third Word Wheel, the first crossword`);
       const rel = await page.evaluate(async () => { const d = await import('/js/core/daily.js'); return [61, 66, 72, 73, 74, 80, 87].map(d.relOf); });
-      assert.deepEqual(rel, [0, 1, 1, 2, 1, 2, 2], 'the crossword wheel days carry release 2, the rest as they were');
+      assert.deepEqual(rel, [0, 1, 1, 1, 1, 1, 1], 'the crossword wheel days keep release 1 (only the word puzzle changed)');
       const P = await page.evaluate(async lv => { const b = await import('/js/views/bonus.js'); return {one: lv[1].map(w => b.wheelPts(lv, [w])), all: b.wheelPts(lv, lv[1]), M: b.wheelMisses(lv), list: b.wheelMisses(['', [], [], '', [], []])}; }, lv);
       assert.deepEqual(P, {one: targets.map(w => (w === base ? 100 : 50)), all: 200, M: 3, list: 5}, 'the football word 100, the others 50; three misses (a list keeps five)');
       await go(page, 'bonus');
@@ -637,8 +642,10 @@ async function playBonus(page, day) {
       assert.equal(await said(), 'Extra word · 0 pts');
       assert.match(await page.locator('.tv-bonus [data-wextra]').innerText(), new RegExp(ex));
       await page.waitForTimeout(1200); await tap(downs[0]); assert.equal(await said(), 'Already found');
-      const real = lv[4].find(w => w.length >= 3);
-      if (real) { await page.waitForTimeout(1200); await tap(real); assert.equal(await said(), 'Not on this wheel'); }
+      const real = lv[4].find(w => w.length >= 3 && w.length < base.length);
+      if (real) { await page.waitForTimeout(1200); await tap(real); assert.equal(await said(), real.length === base.length ? 'Not the football word' : 'Not on this wheel'); }
+      const every = [...extras, ...lv[4]].find(w => w.length === base.length);
+      if (every) { await page.waitForTimeout(1200); await tap(every); assert.equal(await said(), 'Not the football word', `${every} uses every letter: not the football word, free`); }
       let s = await ds(page, 'bonus');
       assert.deepEqual({pts: s.pts, miss: s.miss || 0, extra: s.extra}, {pts: 50, miss: 0, extra: [ex]}, 'extra words score nothing and cost nothing');
       // three non-words end it, the words not found shown
@@ -660,16 +667,41 @@ async function playBonus(page, day) {
       assert.equal(await page.locator('.tv-bonus .tv-xc.is-missed').count(), cells - downs[0].length);
       assert.deepEqual(errors, []);
       await context.close();
-      // a save and a board entry from a build before (a list of words that day, release 1) never count
-      {
+      // a build from before played a list here (no x): finished, it stands read only and its entry counts; under way, it
+      // starts over on the crossword
+      for (const done of [true, false]) {
         const ctx = await browser.newContext({viewport: {width: 390, height: 844}, serviceWorkers: 'block'});
         await ctx.route('**/*', r => (new URL(r.request().url()).origin === url ? r.continue() : r.abort()));
-        await ctx.addInitScript(d => { localStorage.setItem('gg-me', 'evan'); localStorage.setItem('gg-welcome', '1'); localStorage.setItem('gg-release-3.0:evan', '1'); sessionStorage.setItem('gg-skip-title', '1');
-          if (!sessionStorage.getItem('seeded')) { localStorage.setItem('gg-v3-daily-' + d, JSON.stringify({v: 5, r: 1, bonus: {kind: 'wheel', got: ['PARADE'], pts: 30, line: '1 of 14 words', w: 2}})); sessionStorage.setItem('seeded', '1'); } }, WD);
-        const pg = await ctx.newPage();
+        await ctx.addInitScript(([d, done]) => { localStorage.setItem('gg-me', 'evan'); localStorage.setItem('gg-welcome', '1'); localStorage.setItem('gg-release-3.0:evan', '1'); sessionStorage.setItem('gg-skip-title', '1');
+          if (!sessionStorage.getItem('seeded')) { localStorage.setItem('gg-v3-daily-' + d, JSON.stringify({v: 5, r: 1, bonus: {kind: 'wheel', got: ['PARADE', 'READ'], pts: 30, line: '2 of 14 words', w: 2, done}})); sessionStorage.setItem('seeded', '1'); } }, [WD, done]);
+        const pg = await ctx.newPage(), er = [];
+        pg.on('pageerror', e => er.push(e.message));
         await pg.goto(`${url}/?day=${WD}#/puzzles/daily`); await pg.waitForFunction(() => window.__ggBooted); await ready(pg);
-        const st = await pg.evaluate(async d => { const x = await import('/js/core/daily.js'); return {r: x.DS.r, bonus: x.DS.bonus || null, old: x.entryFor({days: {[d]: {v: 5, p: 430, r: 1}}}, d), now: !!x.entryFor({days: {[d]: {v: 5, p: 600, r: 2}}}, d)}; }, WD);
-        assert.deepEqual(st, {r: 2, bonus: null, old: null, now: true}, 'an older build\'s save and entry for the day never count');
+        const st = await pg.evaluate(async d => { const x = await import('/js/core/daily.js'); return {pts: x.STEPS.find(q => q.id === 'bonus').pts(), entry: !!x.entryFor({days: {[d]: {v: 5, p: 430, r: 1}}}, d)}; }, WD);
+        assert.deepEqual(st, {pts: 30, entry: true}, 'an older build\'s list on the day keeps its points and its board entry counts');
+        await go(pg, 'bonus');
+        if (done) {
+          assert.match(await pg.locator('.tv-bonus .tv-title').innerText(), /played/i, 'a list finished by an older build stands, read only');
+          assert.equal(await pg.locator('.tv-bonus [data-wheel]').count(), 0);
+        } else {
+          const b = await ds(pg, 'bonus');
+          assert.deepEqual({got: b.got || [], x: b.x, pts: b.pts || 0, cells: await pg.locator('.tv-bonus .tv-xc').count() > 0, filled: await pg.locator('.tv-bonus .tv-xc.is-got').count()}, {got: [], x: 1, pts: 0, cells: true, filled: 0}, 'a list under way starts over on the crossword');
+        }
+        assert.deepEqual(er, []);
+        await ctx.close();
+      }
+      // every phone from 375x667 up fits the wheel and a 5-row crossword between the run's bars, a home-screen iPhone's
+      // notch and home bar too (insets simulated); the desktop and an 800-tall Android too
+      for (const [w, h, st, sb] of [[375, 667, 0, 0], [375, 667, 20, 0], [390, 844, 47, 34], [375, 812, 50, 34], [430, 932, 59, 34], [360, 740, 0, 0], [360, 800, 0, 0], [1280, 800, 0, 0]]) {
+        const ctx = await browser.newContext({viewport: {width: w, height: h}, serviceWorkers: 'block'});
+        await ctx.route('**/*', r => (new URL(r.request().url()).origin === url ? r.continue() : r.abort()));
+        await ctx.addInitScript(([st, sb]) => { localStorage.setItem('gg-me', 'evan'); localStorage.setItem('gg-welcome', '1'); localStorage.setItem('gg-release-3.0:evan', '1'); sessionStorage.setItem('gg-skip-title', '1');
+          document.addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = `:root { --sa-t: ${st}px !important; --sa-b: ${sb}px !important; --safe-top: ${st}px !important; --safe-bottom: ${sb}px !important; }`; document.head.appendChild(s); }); }, [st, sb]);
+        const pg = await ctx.newPage();
+        await pg.goto(`${url}/?day=${WD}#/puzzles/play/bonus`); await pg.waitForFunction(() => window.__ggBooted); await ready(pg);
+        await pg.locator('.tv-bonus [data-wheel]').waitFor(); await pg.waitForTimeout(300);
+        const g = await pg.evaluate(() => { const q = x => document.querySelector('.tv-bonus ' + x).getBoundingClientRect(); return {rows: +getComputedStyle(document.querySelector('.tv-bonus .tv-xw')).getPropertyValue('--xr'), head: document.querySelector('.rn-head').getBoundingClientRect().bottom, bar: q('.tv-wbar').top, wheel: q('[data-wheel]').width, words: q('[data-words]').bottom, foot: document.querySelector('.rn-bottom').getBoundingClientRect().top}; });
+        assert.ok(g.rows === 5 && g.bar >= g.head - 1 && g.words <= g.foot + 1 && g.wheel >= 150, `${w}x${h} (insets ${st}/${sb}): the wheel and the crossword between the bars: ` + JSON.stringify(g));
         await ctx.close();
       }
       // reduced motion, 320x568: the display and the wheel between the bars; every message fits the display
@@ -692,10 +724,14 @@ async function playBonus(page, day) {
       for (const w of [base, extras.slice().sort((a, b) => b.length - a.length)[0], real || wrong[0], wrong[0]]) { await tap2(w); msgs.push(await fitsMsg()); await p2.waitForTimeout(1200); }
       assert.ok(msgs.every(m => m.over <= 0 && m.op === '1' && m.text), 'every message fits the display at 320: ' + JSON.stringify(msgs));
       assert.equal(msgs[0].text, `${base} +100`);
+      // finished at 320: the whole crossword inside the card, the ×2 too
+      const fin = p2.locator('.tv-bonus [data-finish]'); await fin.evaluate(el => el.click()); await fin.evaluate(el => el.click()); await p2.waitForTimeout(500);
+      const gw = await p2.evaluate(() => { const c = document.querySelector('.tv-bonus').getBoundingClientRect(), xs = [...document.querySelectorAll('.tv-bonus .tv-xc, .tv-bonus .tv-x2')].map(e => e.getBoundingClientRect()); return {cols: +getComputedStyle(document.querySelector('.tv-bonus .tv-xw')).getPropertyValue('--xc'), left: Math.min(...xs.map(r => r.left)) - c.left, right: c.right - Math.max(...xs.map(r => r.right)), cell: Math.round(xs[0].width)}; });
+      assert.ok(gw.left >= 0 && gw.right >= 0 && gw.cell >= 24, 'the finished crossword fits the card at 320: ' + JSON.stringify(gw));
       if (shots) await p2.screenshot({path: path.join(shots, 'wheel3-320-rm.png')});
       assert.deepEqual(e2, []);
       await ctx2.close();
-      console.log(`PASS the crossword wheel on day ${WD} (${targets.join(', ')}): points, ×2, a word in place, extra words 0, three misses, reload, release 2, 320x568`);
+      console.log(`PASS the crossword wheel on day ${WD} (${targets.join(', ')}): points, ×2, a word in place, extra words 0, every letter not the football word, three misses, reload, an older build's list, 320x568 finished`);
     }
     // 4. a game in progress survives a reload (Connections mid-way) and Test Play previews the fresh days
     {

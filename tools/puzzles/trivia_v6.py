@@ -387,17 +387,28 @@ def upgrade_wheel(levels):
 # double: 100 of the 200, the others 50 each), extras every other common word the letters spell (found: no points),
 # ok the rarer real words (no points, no miss), xw the grid: [[word, row, col, 'a' | 'd'], ...].
 WHEEL3_FROM = 2  # levels 0 (TACKLES, Nov 27) and 1 (CONTEST, Dec 2) were played as lists of slots: they stay as they were
-WHEEL3_SKIP = {'tackl', 'conte'}  # bases already played (by their first five letters)
+def wheel_stem(w):
+    """A base's family: SCORED, SCORES and SCORING are one (one level a family)."""
+    w = w.lower().replace('linemen', 'lineman')
+    for suf in ('ings', 'ing', 'ers', 'er', 'ed', 'es', 's'):
+        if w.endswith(suf) and len(w) - len(suf) >= 4: w = w[:-len(suf)]; break
+    return w.rstrip('e')
+WHEEL3_SKIP = {wheel_stem('tackles'), wheel_stem('contest')}  # families already played as lists
+# football words that are no wheel's across word: a name (LAMBEAU), two words (ENDZONE), and words whose football sense a fan
+# wouldn't think of first (SHUTTLE, ILLEGAL); every across word is also in ENABLE
+WHEEL3_NOT_BASE = {'lambeau', 'endzone', 'shuttle', 'illegal'}
+WHEEL3_FIRST = ['shotgun', 'fumbles', 'helmets', 'blitzes']
 WORD_BAD = {'sex', 'gay', 'nazi', 'slut', 'cum', 'tit', 'tits', 'damn', 'hell', 'ass', 'arse', 'piss', 'crap', 'shit', 'dick', 'cock', 'whore',
             'rape', 'raped', 'rapes', 'kill', 'drug', 'drugs', 'gun', 'guns', 'porn', 'nude', 'jap', 'fag', 'homo', 'negro', 'coon', 'spic', 'kike',
             'pussy', 'bitch', 'bastard', 'slave', 'dildo', 'anal', 'anus', 'pee', 'poop', 'sexy', 'teat', 'tat', 'goddam', 'bra', 'nipple', 'sucks',
-            'suck', 'fart', 'farted', 'nazis', 'kills', 'died', 'dies', 'dead', 'death', 'slay'}
-# names and places web2 also spells in lower case, and a few odd words (POLY, FIFE, ANTI): never a crossing word
-WORD_NAMEY = set("""poly fife anti honda jess cos sol chin china dena dean lena leon nina ross sean seth tess cole lord earl ann anne todd dell bell dale
+            'suck', 'fart', 'farted', 'nazis', 'kills', 'died', 'dies', 'dead', 'death', 'slay', 'gunshot', 'gunshots'}
+# names and places web2 also spells in lower case, and a few odd words (POLY, FIFE, ANTI): never a crossing or an extra word
+WORD_NAMEY = set("""eros maud mott whit lear scot mina ting cain alma sis beck mil lin ana kirk mon sri ken welsh rick ted tho lewis don ben
+lee tom sept ave shea vera tate brock mel mae alba linn hong ers ret poly fife anti honda jess cos sol chin china dena dean lena leon nina ross sean seth tess cole lord earl ann anne todd dell bell dale
 gene glen ruth rose jack jean john joan mark mike pete otto hank hans karl kent lane lyle neal noel owen paul rene tina toni tony troy
 wade ward webb wolf arab asia euro inca soviet latin congo cuba peru iran iraq rome sion tokyo texas utah ohio iowa""".split())
 
-def build_wheel3(rng):
+def build_wheel3(rng, skip=frozenset()):
     from collections import Counter
     from wordfreq import zipf_frequency as Z
     from english_words import get_english_words_set
@@ -430,24 +441,26 @@ def build_wheel3(rng):
         return out
 
     best = {}
-    for B in sorted(w for w in WHEEL_DOUBLE if 6 <= len(w) <= 7 and w.isalpha() and sum(c in 'aeiou' for c in w) >= 2):
-        if B[:5] in WHEEL3_SKIP: continue
+    for B in sorted(w for w in WHEEL_DOUBLE if 6 <= len(w) <= 7 and w in enable and w not in WHEEL3_NOT_BASE and sum(c in 'aeiou' for c in w) >= 2):
+        f = wheel_stem(B)
+        if f in WHEEL3_SKIP or f in skip: continue
         ls = layouts(B)
         if not ls: continue
-        if B[:5] not in best or ls[0][0] > best[B[:5]][0]: best[B[:5]] = (ls[0][0], B, ls)
+        if f not in best or ls[0][0] > best[f][0]: best[f] = (ls[0][0], B, ls)
+    fam = {B: f for f, (_, B, _) in best.items()}
     bases = [B for _, (_, B, _) in sorted(best.items())]
     rng.shuffle(bases)
-    # the first few weeks open with the best-known football words; then any order
-    first = {B for B in bases[:12] if Z(B, 'en') >= 3.5}
-    bases.sort(key=lambda B: B not in first)
-    levels, used = [], Counter()
+    # the first weeks open with words no fan can miss (SHOTGUN on Dec 9 2026); then any order
+    bases.sort(key=lambda B: WHEEL3_FIRST.index(B) if B in WHEEL3_FIRST else len(WHEEL3_FIRST))
+    levels, used, pairs = [], Counter(), set()
     for B in bases:
-        ls = best[B[:5]][2]
-        # a crossing word already on another level counts against a layout
-        re = sorted(((sc - 1.5 * (used[w1] + used[w2]), w1, k1, c1, w2, k2, c2, top)
-                     for sc, w1, k1, c1, w2, k2, c2, top in ls[:200]), reverse=True)
+        ls = best[fam[B]][2]
+        # a crossing word already on another level counts against a layout; a pair already played never comes again
+        re = sorted(((sc - 2 * (used[w1] + used[w2]), w1, k1, c1, w2, k2, c2, top)
+                     for sc, w1, k1, c1, w2, k2, c2, top in ls[:300] if frozenset((w1, w2)) not in pairs), reverse=True)
+        if not re: continue
         sc, w1, k1, c1, w2, k2, c2, top = rng.choice(re[:3])
-        used[w1] += 1; used[w2] += 1
+        used[w1] += 1; used[w2] += 1; pairs.add(frozenset((w1, w2)))
         C = Counter(B)
         targets = [x.upper() for x in (w1, w2, B)]
         lt = list(B.upper())
@@ -462,10 +475,9 @@ def build_wheel3(rng):
 
 def wheel_bank(old):
     """The wheel's levels: the ones already in the bank up to WHEEL3_FROM as they were, every crossword level already in
-    it in its place, then the new ones (a level is known by its base word)."""
+    it in its place, then new ones of the families not in it yet (a level is known by its base word's family)."""
     keep = [l for i, l in enumerate(old) if i < WHEEL3_FROM or len(l) >= 7]
-    seen = {l[3] for l in keep}
-    return keep + [l for l in build_wheel3(random.Random(612)) if l[3] not in seen]
+    return keep + build_wheel3(random.Random(612), frozenset(wheel_stem(l[3]) for l in keep))
 
 # ------------------------------------------------------------------------------------------------ Bonus: crossword
 CITY = {'Cardinals': 'Arizona', 'Falcons': 'Atlanta', 'Ravens': 'Baltimore', 'Bills': 'Buffalo', 'Panthers': 'Carolina', 'Bears': 'Chicago',

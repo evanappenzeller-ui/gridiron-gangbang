@@ -171,7 +171,10 @@
 /* the wheel at the top, the words below (Dec 2 2026, Evan: "Make it at the top of the screen with the words below it ...
    it should be played quickly"): one line with the count and the misses, the word being spelled between ⌫ and ✓, the
    wheel, then the words (a three-word crossword from Dec 9 2026, a list's slots before); all of it between the run's bars */
-.tv.tv-b-wheel { padding-top: 12px; }
+.tv.tv-b-wheel { padding-top: 12px; container-type: inline-size; /* (the crossword's squares fit its width: cqw) */
+  /* the room between the run's bars under the word display (the notch and the home bar too), shared by the wheel and a
+     5-row crossword: its squares first (26-40 px), the wheel the rest (150-280 px) */
+  --wa: calc(100svh - var(--sa-t) - var(--sa-b) - 330px); --xcell: clamp(26px, calc(var(--wa) * .1), 40px); }
 .tv-wtop { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 2px 6px; }
 .tv-wtop .tv-eyebrow { margin: 0; padding: 3px 9px; font-size: 10px; box-shadow: none; white-space: nowrap; }
 .tv-wtop .tv-lives { margin: 0; gap: 6px; font-size: 10px; }
@@ -186,15 +189,15 @@
 .tv-wkey.is-go { border-color: transparent; color: #04160A; background: linear-gradient(135deg, #9BFF6E, #3FD96B 55%, #22C1A6); box-shadow: 0 6px 18px rgba(63,217,107,.4), inset 0 1px 0 rgba(255,255,255,.5); }
 .tv-wkey:active { transform: scale(.92); }
 .tv-wkey:focus-visible { outline: 3px solid var(--tv-cyan); outline-offset: 3px; }
-/* sized by the screen's height so the wheel and the crossword below it fit between the run's bars (a 5-row grid at
-   375 x 667; a 320 x 568 phone scrolls a little); its letters by the wheel (cqw) */
-.tv-b-wheel .tv-wheel { width: clamp(160px, calc(100svh - 490px), min(80vw, 280px)); container-type: inline-size; }
+/* sized by the screen's height so the wheel and the crossword below it fit between the run's bars (a 5-row grid from
+   375 x 667 up, home-screen iPhones too; a 320 x 568 phone scrolls a little); its letters by the wheel (cqw) */
+.tv-b-wheel .tv-wheel { width: clamp(150px, calc(var(--wa) - 5 * var(--xcell)), min(80vw, 280px)); container-type: inline-size; }
 .tv-b-wheel .tv-wl { --d: min(58px, 25cqw); width: var(--d); height: var(--d); margin: calc(var(--d) / -2) 0 0 calc(var(--d) / -2); font-size: min(28px, 12.5cqw); }
 .tv-b-wheel .tv-wheel-mid { --d: min(52px, 21cqw); width: var(--d); height: var(--d); margin: calc(var(--d) / -2) 0 0 calc(var(--d) / -2); font-size: min(24px, 10cqw); }
 .tv-b-wheel .tv-wheel + .tv-slots { margin: 14px 0 0; }
-.tv-xw { --cell: clamp(24px, calc((100svh - 667px) * .1 + 30px), 40px); display: grid; grid-template-columns: repeat(var(--xc), var(--cell)); grid-template-rows: repeat(var(--xr), var(--cell));
+.tv-xw { --fit: calc((100cqw - (var(--xc) - 1) * 3px) / var(--xc)); --cell: min(var(--fit), var(--xcell)); display: grid; grid-template-columns: repeat(var(--xc), var(--cell)); grid-template-rows: repeat(var(--xr), var(--cell));
   gap: 3px; justify-content: center; margin: 12px auto 0; }
-.tv-head + .tv-xw { --cell: 40px; margin-top: 4px; }
+.tv-head + .tv-xw { --cell: min(var(--fit), 40px); margin-top: 4px; }
 .tv-xc { position: relative; display: grid; place-items: center; border-radius: 7px; font: 800 calc(var(--cell) * .58)/1 "Barlow Condensed", sans-serif; font-style: normal; color: #fff;
   background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.16); }
 .tv-xc.is-fb { border-color: rgba(255,216,77,.6); box-shadow: inset 0 0 8px rgba(255,216,77,.14); }
