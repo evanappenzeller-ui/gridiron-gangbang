@@ -1,5 +1,22 @@
 # Gridiron Gangbang: rules for working on this app
 
+## Blitz Breakout: boosted runs tagged on the leaderboard (December 2, 2026)
+
+Evan: "Tag boosted runs on the leaderboard." Everyone. A run is boosted when it began with a Head Start or a Second Wind saved
+it (`core/blitz.js` `BOOST` {head: 1, wind: 2}, `boostOf(run)`: the bits; a Second Wind held but never used is no boost,
+nor is the Coin Magnet, which only pulls coins). The day's best on the phone keeps its run's `b` (`bank`; `cleanDays` keeps
+1-3, drops anything else; a longer plain run that beats it takes the day without one), and it posts with the day:
+`bb1.<profile key>.<day>.b` (`core/blitz-board.js` `entryOf` reads 1-3; older builds ignore it). Ranking is unchanged: a
+boosted run counts like any other; it's only tagged. A person's day best across their phones carries its own run's tag, and
+the Season row its best day's. The rows (`views/blitz.js` `rowHTML`) show the boost's marks by the yards (the shop's rocket
+for a Head Start, shield for a Second Wind, in a small cyan pill), the row's words add "boosted with a Head Start" (or "a
+Second Wind", or both), and a key under the list explains them whenever one shows. The run's card says "Boosted: tagged on
+the leaderboard" (with the marks; read out with which boost). Runs posted before the tags (Dec 1-2 2026, the shop's first
+day) carry none: the phone never kept what boosted them. Verify `node tools/blitz/check-challenges.cjs` (boost: the bits, a
+day's best keeping, losing and replacing its tag, garbage dropped, entryOf, a person's best across docs and the season, the
+post) and `node tools/blitz/check-blitz.cjs` (a Head Start and Second Wind run: the card's note, the post's b 3, the row's
+two marks and words, the key, an untagged plain row; a plain run: no tag, no note, no key).
+
 ## Blitz Breakout: challenges to level up (December 1, 2026)
 
 Evan: "Add challenges to level up." Everyone. Our own (no Jetpack Joyride names or texts: no "missions", "stars" or ranks).
@@ -45,7 +62,8 @@ and a review (each finding checked by a second agent).
   its own card first (the badge, the title, what it paid, Wear/Use for an unlocked look, what's next; sound `level`,
   confetti, read out), Continue or Escape to the run's card. The Challenges card: the level and what the next pays, then
   Challenges (each with its words, where it stands, its XP and help, Swap) or Levels (every title and its rewards, opened at
-  yours). At 600 px tall or less the run's card drops its stats row; at 520 its rows (the header and what was done stay).
+  yours). At 660 px tall or less the run's card drops its stats row (since the boost tags, below: they repeat the HUD's and
+  the Shop's coins); at 520 its rows (the header and what was done stay).
 - **A review** (each finding checked by a second agent) fixed: the line dealt from level 3 sat unmoved for dozens of runs
   (now from 7, lower targets); a volley blinked through counted; a stored id like 'constructor' passed for a challenge and
   broke the title and every bank (own keys only); a swap's reset kept "Sure?" for screen readers, and arming a second slot
