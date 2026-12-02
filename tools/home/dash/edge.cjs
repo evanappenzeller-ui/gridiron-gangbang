@@ -53,7 +53,7 @@ const {serve, phone, boot, settle, dash, SHOTS} = require('./common.cjs');
       await p.waitForTimeout(900);
       const shape0 = (await dash(p)).shape;
       await ok('a cold start draws the tiles as they last stood today (the cache), and the first cores change nothing', async () => {
-        assert.match(shape0, /daily:17-0,drill,return,blitz,kick\|/); // (played: at the end of Daily games)
+        assert.match(shape0, /daily:puzzles,17-0,drill,return,blitz,kick\|/); // (played: at the end of Daily games)
         const rec = await p.evaluate(() => JSON.parse(localStorage.getItem('gg-home:m_mason:v1')).k);
         assert.deepEqual([rec.kick.kind, rec.kick.st, rec.kick.chip], ['done', '2 made', '2 MADE']);
         await p.addInitScript(() => { window.__first = null; new MutationObserver(() => { const dh = document.querySelector('.dh'); if (dh && !window.__first) window.__first = {shape: dh.dataset.shape, kick: ((dh.querySelector('.dh-cell[data-key="kick"] .dh-tile') || {getAttribute: () => ''}).getAttribute('aria-label').match(/\d+ made/) || [''])[0]}; }).observe(document, {childList: true, subtree: true}); });
