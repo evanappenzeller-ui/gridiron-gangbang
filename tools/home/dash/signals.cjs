@@ -9,6 +9,14 @@ const {serve, phone, boot, settle, dash, SHOTS} = require('./common.cjs');
   let fails = 0;
   const ok = async (name, fn) => { try { await fn(); console.log('ok   ' + name); } catch (e) { fails++; console.log('FAIL ' + name + '\n  ' + String(e && e.stack || e).split('\n').slice(0, 8).join('\n  ')); } };
   const flush = async (p, why = 'show') => { await p.evaluate(async why => { (await import('/js/views/dashboard.js')).__dev.flush(why); }, why); await p.waitForTimeout(700); };
+  const pagePlay = async (p, key) => {
+    await p.evaluate(() => { document.querySelector('.screen.v-puzzles').scrollTop = 0; });
+    await p.click(`.dh-cell[data-key="${key}"] .dh-tile`);
+    await p.waitForSelector('.sheet.dh-hub [data-dh-hplay]', {timeout: 5000}); await p.waitForTimeout(500);
+    const o = await p.$eval('.sheet.dh-hub [data-dh-hplay]', e => [e.textContent.trim(), e.getAttribute('aria-label')]);
+    await p.keyboard.press('Escape'); await p.waitForTimeout(700);
+    return o;
+  };
   const cell = (d, key) => { for (const r of d.rows) for (const c of r.cells) if (c.key === key) return {...c, row: r.id, i: r.cells.indexOf(c)}; return null; };
   // a stand-in board: Mason's own doc and others; docs: extra fields a doc
   const board = (p, o = {}) => p.evaluate(async o => {
@@ -27,14 +35,6 @@ const {serve, phone, boot, settle, dash, SHOTS} = require('./common.cjs');
       await boot(p, url); await settle(p);
       const now = Date.now();
       const side = {k: 'u_ryan-stewart', on: 1, at: now, b: '', i: {id: 'lvtest12345', to: 'm_mason', at: now, d: [], e: []}, r: null, m: null};
-      const pagePlay = async key => {
-        await p.evaluate(() => { document.querySelector('.screen.v-puzzles').scrollTop = 0; });
-        await p.click(`.dh-cell[data-key="${key}"] .dh-tile`);
-        await p.waitForSelector('.sheet.dh-hub [data-dh-hplay]', {timeout: 5000}); await p.waitForTimeout(500);
-        const o = await p.$eval('.sheet.dh-hub [data-dh-hplay]', e => [e.textContent.trim(), e.getAttribute('aria-label')]);
-        await p.keyboard.press('Escape'); await p.waitForTimeout(700);
-        return o;
-      };
       await ok('a live challenge with puzzles to play: no hero, Rivals leads Keep playing with CHALLENGE', async () => {
         await board(p, {raw: [{id: 'doc-rs', nick: 'Ryan S', rlv: side}]});
         await p.waitForTimeout(500); await flush(p);
@@ -53,7 +53,7 @@ const {serve, phone, boot, settle, dash, SHOTS} = require('./common.cjs');
         assert.equal(d.hero, null);
         const r = cell(d, 'dynasty');
         assert.deepEqual([r.row, r.i, r.st], ['keep', 0, 'Challenge from Ryan S']);
-        assert.deepEqual(await pagePlay('dynasty'), ['Accept', 'Accept Ryan S’s live challenge']);
+        assert.deepEqual(await pagePlay(p, 'dynasty'), ['Accept', 'Accept Ryan S’s live challenge']);
         await p.screenshot({path: path.join(SHOTS, 'sig-2-challenge-tile.png')});
       });
       await ok('declined (the challenge’s own notice): the tile lets it go', async () => {
@@ -73,7 +73,7 @@ const {serve, phone, boot, settle, dash, SHOTS} = require('./common.cjs');
         assert.equal(d.hero, null);
         const r = cell(d, 'dynasty');
         assert.deepEqual([r.row, r.i], ['keep', 0]); assert.match(r.deco, /chip is-live:BATTLE/);
-        assert.equal((await pagePlay('dynasty'))[0], 'Back to the table');
+        assert.equal((await pagePlay(p, 'dynasty'))[0], 'Back to the table');
         await p.screenshot({path: path.join(SHOTS, 'sig-3-battle-tile.png')});
       });
       console.log('errors:', JSON.stringify(errors));
@@ -149,7 +149,7 @@ const {serve, phone, boot, settle, dash, SHOTS} = require('./common.cjs');
         d = await dash(p);
         assert.equal(d.hero, null);
         assert.deepEqual([cell(d, 'keep').row, cell(d, 'keep').i, cell(d, 'keep').st], ['keep', 0, 'Raided by Evan']);
-        assert.equal((await pagePlay('keep'))[0], 'See your realm');
+        assert.equal((await pagePlay(p, 'keep'))[0], 'See your realm');
         assert.deepEqual(d.rows.find(x => x.id === 'done').cells.map(x => x.key), ['puzzles', '17-0', 'drill', 'kick', 'return']);
         await p.evaluate(() => { document.querySelector('.screen.v-puzzles').scrollTop = 0; }); await p.waitForTimeout(200);
         await p.screenshot({path: path.join(SHOTS, 'sig-6-raid-done.png')});

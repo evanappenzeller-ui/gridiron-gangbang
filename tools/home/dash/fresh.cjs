@@ -32,8 +32,8 @@ const WHO = {mason: {me: 'mason'}, evan: {me: 'evan'}, guest: {me: 'none', guest
         assert.deepEqual(key, [{mason: 'gg-home:m_mason:v1', evan: 'gg-home:m_evan:v1', guest: 'gg-home:g_70_61_74:v1', user: 'gg-home:u_ryan-stewart:v1', visitor: 'gg-home:visitor:v1'}[r.who]]);
         const lay = await p.evaluate(() => { const sc = document.querySelector('.screen.v-puzzles'); const dock = document.querySelector('.hm-apps').getBoundingClientRect(), app = document.getElementById('app').getBoundingClientRect();
           return {top: sc.scrollTop, home: document.documentElement.classList.contains('is-home'), dockIn: dock.top >= app.top - 1 && dock.bottom <= app.bottom + 1, rot: document.documentElement.classList.contains('is-rot'),
-            imgs: [...document.querySelectorAll('.dh-row:first-of-type img')].map(i => i.complete && i.naturalWidth > 0), nmLines: [...document.querySelectorAll('.dh-nm')].every(n => n.getBoundingClientRect().height < 18.5)}; });
-        assert.equal(lay.top, 0); assert.equal(lay.home, true); assert.equal(lay.dockIn, true); assert.ok(lay.imgs.every(Boolean), 'row 1 pictures load'); assert.equal(lay.nmLines, true);
+            imgs: [...document.querySelectorAll('.dh-row:first-of-type .dh-cell:nth-child(-n+4) img')].map(i => i.complete && i.naturalWidth > 0), nmLines: [...document.querySelectorAll('.dh-nm')].every(n => n.getBoundingClientRect().height < 18.5)}; });
+        assert.equal(lay.top, 0); assert.equal(lay.home, true); assert.equal(lay.dockIn, true); assert.ok(lay.imgs.every(Boolean), 'row 1’s first four pictures load (eagerly)'); assert.equal(lay.nmLines, true);
         if (r.turned) assert.equal(lay.rot, true, 'turned');
         assert.deepEqual(errors, []);
       });

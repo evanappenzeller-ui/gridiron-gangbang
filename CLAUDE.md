@@ -1,5 +1,24 @@
 # Gridiron Gangbang: rules for working on this app
 
+## Home: no suggested game at the top (December 2, 2026)
+
+Evan, with Home showing Return Man as "Up next": "Remove the suggested game at the top". Everyone. Home is the date, then
+the rows (Still to play today first) and the dock: no hero, no wash of its art behind the top, no Play on Home.
+`dash-model.js` `SHOW_HERO = false` (true brings it back; `arrange`'s input `hero: true` turns it on for the checks, as
+`allDay` does): the plan's `hero` and `heroTile` are null and every game is in its status row, Daily Puzzles too (first
+in Still to play on a fresh day, then Played today). `dashboard.js` draws and patches without it (a null hero is guarded
+everywhere; focus falls back to the first tile). A tile opens its game's page as before, and the page's Play is the one
+the hero had: Try again while the puzzles can't be reached (the tile says Offline), Load new puzzles on a new day (the
+tile says "New puzzles are here" with a gold NEW PUZZLES chip and sits in Still to play: `ownWords`, `rowsOf`), Accept for
+a live Rivals challenge (declined from the challenge's own notice, which drops in on any screen), Back to the table, See
+your realm. Signals still put their game first in its row with a chip and gold words. A check fixed with it: the "wobbled
+hold" in `tools/home/dash/pins.cjs` can open the page as a tap would, and with the first row now where the page's Play
+lands, the next test's tap pressed Play; it shuts the page first. Verify `node tools/home/check-dash-rules.cjs` (the hero
+rules with the switch on, the shipped Home with it off, 3000 random worlds of each), `node tools/home/check-home-record.cjs`,
+`node tools/home/check-dashboard.cjs`, `tools/media/check-media-room.cjs`, `tools/dynasty/check-launch-reset.cjs`,
+`tools/puzzles/check-home-browser.cjs`, `check-home-transition.cjs`. This supersedes "The hero" in the console dashboard
+section below and the Media Room section's note on the hero.
+
 ## Home: the Media Room is its own section, the newest video only (December 2, 2026)
 
 Evan: "Make the media room its own section on the home page and only preview the latest video upload. The rest can be

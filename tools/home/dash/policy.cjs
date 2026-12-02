@@ -115,7 +115,7 @@ const {serve, phone, boot, settle, dash, SHOTS} = require('./common.cjs');
     {
       const {c, p, errors} = await phone(b, 'evan');
       await boot(p, url); await settle(p);
-      await ok('Evan’s Test pill: TEST on the sandboxed tiles, Daily Puzzles' page goes to the test day; off again, they’re gone. Mason has no pill', async () => {
+      await ok('Evan’s Test pill: TEST on the sandboxed tiles, Daily Puzzles’ page goes to the test day; off again, they’re gone. Mason has no pill', async () => {
         assert.equal(await p.evaluate(() => document.querySelectorAll('[data-gm-testall]').length), 1);
         await p.click('[data-gm-testall]'); await p.waitForTimeout(900);
         let d = await dash(p);

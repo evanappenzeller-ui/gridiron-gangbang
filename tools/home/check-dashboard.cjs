@@ -1,10 +1,10 @@
 // Home's console dashboard (js/views/dashboard.js, dash-hub.js, dash-model.js, core/home-record.js; Dec 2 2026), in a real
 // browser, Firebase off, nothing off-site. It runs the scripts in tools/home/dash/ and tools/home/hub/:
 //   dash/fresh    a fresh day for a member, Evan, a guest, an app user and an unselected phone at 390 x 844 and 320 x 568,
-//                 and a member at 375 x 667, 430 x 932, a turned phone and a desktop window: Daily Puzzles is the hero, the
+//                 and a member at 375 x 667, 430 x 932, a turned phone and a desktop window: no hero, Daily Puzzles the first tile, the
 //                 rows and who is in them, each profile's own record key, the dock inside the frame, pictures loaded
-//   dash/geom     the hero, tiles and dock against the design's tables at eight widths (to a pixel)
-//   dash/flow     Play into the puzzles and back; a daily game finished moves to Played today; a tile opens its page; places
+//   dash/geom     the first row under the date, tiles and dock against the design's tables at eight widths (to a pixel)
+//   dash/flow     Daily Puzzles' page's Play into the puzzles and back; a daily game finished moves to Played today; a tile opens its page; places
 //   dash/pins     hold to pin (touch), Undo, a wobble scrolls instead, the menu on a pinned tile, drag to reorder, right-click,
 //                 the keyboard (roving focus, arrows, the menu), storage that refuses, pins per profile
 //   dash/policy   nothing moves under a finger; quiet for 8 s, or on coming back, it glides into place; Test play

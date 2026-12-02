@@ -53,12 +53,16 @@ const {serve, phone, boot, settle, dash, SHOTS} = require('./common.cjs');
       await hold(tile('17-0'), 620, {x: 10, y: 0});
       assert.equal(await pinsOf(p), '');
       assert.equal(await p.evaluate(() => location.hash), '#/puzzles');
+      // (the lift's click can open the page, as a tap would: shut it, so the next tap starts on Home)
+      if (await p.evaluate(() => document.querySelectorAll('.sheet').length)) { await p.keyboard.press('Escape'); await p.waitForTimeout(600); }
     });
     await ok('a tap still opens the page', async () => {
+      assert.equal(await p.evaluate(() => document.querySelectorAll('.sheet').length), 0, 'Home, nothing open');
       const q = await center(p, tile('17-0'));
       await touch('touchStart', [q]); await p.waitForTimeout(60); await touch('touchEnd', []);
       await p.waitForSelector('.sheet.dh-hub', {timeout: 4000});
       await p.waitForTimeout(500);
+      assert.equal(await p.evaluate(() => location.hash), '#/puzzles', 'the page, not the game');
       await p.keyboard.press('Escape'); await p.waitForTimeout(600);
       assert.equal(await p.evaluate(() => document.querySelectorAll('.sheet').length), 0);
     });
@@ -132,27 +136,28 @@ const {serve, phone, boot, settle, dash, SHOTS} = require('./common.cjs');
     const q = K.p;
     await boot(q, url); await settle(q);
     const focus = () => q.evaluate(() => { const a = document.activeElement; if (!a) return ''; const c = a.closest('.dh-cell'); return c ? c.dataset.key : a.matches('.dh-play') ? 'PLAY' : a.matches('.dh-more') ? 'MORE' : a.matches('.hm-app') ? 'DOCK:' + a.dataset.goTab : a.className || a.tagName; });
-    await ok('Tab: the title’s buttons, Play, More, one stop a row, the dock', async () => {
+    await ok('Tab: the title’s buttons, one stop a row (no hero), the dock', async () => {
       await q.evaluate(() => { document.activeElement && document.activeElement.blur(); });
       const seen = [];
       for (let i = 0; i < 14; i++) { await q.keyboard.press('Tab'); seen.push(await focus()); }
       console.log('     tab order:', seen.join(' → '));
-      const i = seen.indexOf('PLAY');
+      const i = seen.indexOf('puzzles');
       assert.ok(i >= 1, 'the title’s buttons come first');
+      assert.ok(!seen.includes('PLAY') && !seen.includes('MORE'), 'no hero');
       // (the Media Room's section: its See all, then its one card)
-      assert.deepEqual(seen.slice(i, i + 9), ['PLAY', 'MORE', '17-0', 'fav:kick', 'dynasty', 'dh-all', 'latest', 'DOCK:pickem', 'DOCK:lay']);
+      assert.deepEqual(seen.slice(i, i + 7), ['puzzles', 'fav:kick', 'dynasty', 'dh-all', 'latest', 'DOCK:pickem', 'DOCK:lay']);
     });
     await ok('arrows, Home and End along a row; up and down between rows', async () => {
       await q.focus('.dh-cell[data-key="17-0"] .dh-tile');
       await q.keyboard.press('ArrowRight'); assert.equal(await focus(), 'drill');
       await q.keyboard.press('End'); assert.equal(await focus(), 'return');
-      await q.keyboard.press('Home'); assert.equal(await focus(), '17-0');
-      await q.keyboard.press('ArrowLeft'); assert.equal(await focus(), '17-0');
+      await q.keyboard.press('Home'); assert.equal(await focus(), 'puzzles');
+      await q.keyboard.press('ArrowLeft'); assert.equal(await focus(), 'puzzles');
       await q.keyboard.press('ArrowRight'); await q.keyboard.press('ArrowDown'); assert.equal(await focus(), 'fav:keep');
       await q.keyboard.press('ArrowDown'); assert.equal(await focus(), 'blitz');
-      await q.keyboard.press('ArrowUp'); await q.keyboard.press('ArrowUp'); assert.equal(await focus(), 'drill');
+      await q.keyboard.press('ArrowUp'); await q.keyboard.press('ArrowUp'); assert.equal(await focus(), '17-0');
       // (the row's stop is now the tile focused there last)
-      assert.equal(await q.evaluate(() => [...document.querySelectorAll('.dh-row[data-row="still"] .dh-tile')].map(t => t.tabIndex).join()), '-1,0,-1,-1');
+      assert.equal(await q.evaluate(() => [...document.querySelectorAll('.dh-row[data-row="still"] .dh-tile')].map(t => t.tabIndex).join()), '-1,0,-1,-1,-1');
     });
     await ok('Enter opens the page with focus on its Play; Escape returns focus to the tile', async () => {
       await q.focus('.dh-cell[data-key="drill"] .dh-tile');
