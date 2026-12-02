@@ -81,7 +81,7 @@ const PUZZLES_URL = new URL('../../data/puzzles-v4.json', import.meta.url).href;
 // double lists, Nov 27 2026), never new content under the old
 // name: the service worker may answer a slow request from an older cache, and new code must never meet old levels.
 // data/trivia-v6.json and v7 stay as they were for phones still running the builds before.
-const TRIVIA_URL = new URL('../../data/trivia-v8.json', import.meta.url).href;
+const TRIVIA_URL = new URL('../../data/trivia-v9.json', import.meta.url).href;
 export let TV = null;
 
 // ---------------------------------------------------------------------------
@@ -164,7 +164,11 @@ export const RERELEASED = {4: 1};
 // From MIX_FROM (Nov 28 2026) each day's list changed (3-4 a day, the word puzzles mixed in): those days carry release 1,
 // so a score or save made by a build from before, which built another list for the day, never counts for it.
 export const MIX_FROM = 62;
-export const relOf = pnum => (pnum >= MIX_FROM ? 1 : RERELEASED[pnum] || 0);
+// From WHEEL3_DAY (Wed Dec 9 2026) a Word Wheel is a three-word crossword (trivia-v9.json, views/bonus.js): a Word Wheel
+// day from then on carries release 2, so a score or save made by a build from before, which played a list of words
+// there (trivia-v8.json), never counts for it.
+export const WHEEL3_DAY = 73;
+export const relOf = pnum => (pnum >= MIX_FROM ? (pnum >= WHEEL3_DAY && mixOf(pnum).includes('wheel') ? 2 : 1) : RERELEASED[pnum] || 0);
 
 function readDS(key, day, pnum) {
   let raw = {};

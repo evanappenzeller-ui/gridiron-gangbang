@@ -377,6 +377,96 @@ def upgrade_wheel(levels):
         out.append([letters, targets, extras, base, ok, double])
     return out
 
+# Word Wheel, Dec 2 2026 (Evan: "Make it at the top of the screen with the words below it. Make a 3 word crossword puzzle
+# and the user has to get it without 3 misses. Bonus words do not get any points. The way it is currently laid out is too
+# time consuming and it should be played quickly. The longest word should contain all the letters on the wheel and should
+# be the football related word"): from level WHEEL3_FROM a level is three words in a little crossword: the football word
+# (a WHEEL_DOUBLE word of 6-7 letters, every letter on the wheel) across, two common 4-5 letter words its letters spell
+# crossing it downwards (never one inside it, two columns apart at least, the grid at most 5 rows). A level is
+# [letters, targets, extras, base, ok, double, xw] (trivia-v9.json): targets the three words, double [base] (it counts
+# double: 100 of the 200, the others 50 each), extras every other common word the letters spell (found: no points),
+# ok the rarer real words (no points, no miss), xw the grid: [[word, row, col, 'a' | 'd'], ...].
+WHEEL3_FROM = 2  # levels 0 (TACKLES, Nov 27) and 1 (CONTEST, Dec 2) were played as lists of slots: they stay as they were
+WHEEL3_SKIP = {'tackl', 'conte'}  # bases already played (by their first five letters)
+WORD_BAD = {'sex', 'gay', 'nazi', 'slut', 'cum', 'tit', 'tits', 'damn', 'hell', 'ass', 'arse', 'piss', 'crap', 'shit', 'dick', 'cock', 'whore',
+            'rape', 'raped', 'rapes', 'kill', 'drug', 'drugs', 'gun', 'guns', 'porn', 'nude', 'jap', 'fag', 'homo', 'negro', 'coon', 'spic', 'kike',
+            'pussy', 'bitch', 'bastard', 'slave', 'dildo', 'anal', 'anus', 'pee', 'poop', 'sexy', 'teat', 'tat', 'goddam', 'bra', 'nipple', 'sucks',
+            'suck', 'fart', 'farted', 'nazis', 'kills', 'died', 'dies', 'dead', 'death', 'slay'}
+# names and places web2 also spells in lower case, and a few odd words (POLY, FIFE, ANTI): never a crossing word
+WORD_NAMEY = set("""poly fife anti honda jess cos sol chin china dena dean lena leon nina ross sean seth tess cole lord earl ann anne todd dell bell dale
+gene glen ruth rose jack jean john joan mark mike pete otto hank hans karl kent lane lyle neal noel owen paul rene tina toni tony troy
+wade ward webb wolf arab asia euro inca soviet latin congo cuba peru iran iraq rome sion tokyo texas utah ohio iowa""".split())
+
+def build_wheel3(rng):
+    from collections import Counter
+    from wordfreq import zipf_frequency as Z
+    from english_words import get_english_words_set
+    here = os.path.dirname(os.path.abspath(__file__))
+    enable = {w.strip() for w in open(os.path.join(here, 'enable1.txt'))}
+    web2 = {w for w in get_english_words_set(['web2'], lower=False, alpha=True) if w.islower()}
+    clean = lambda w: w not in WORD_BAD and w not in WORD_NAMEY
+    cross = sorted(w for w in (web2 & enable) if 4 <= len(w) <= 5 and Z(w, 'en') >= 3.3 and clean(w))
+    common = {w for w in (web2 & enable) if 3 <= len(w) <= 7 and Z(w, 'en') >= (3.6 if len(w) == 3 else 3.0) and clean(w)}  # (ERS, RET: ok)
+    pool = real_words()
+    fits = lambda w, C: not (Counter(w) - C)
+
+    def layouts(B):
+        L, C = len(B), Counter(B)
+        cands = [w for w in cross if fits(w, C) and w not in B]
+        out = []
+        for c1 in range(L):
+            for c2 in range(c1 + 2, L):
+                A = [(w, k) for w in cands for k, ch in enumerate(w) if ch == B[c1]]
+                D = [(w, k) for w in cands for k, ch in enumerate(w) if ch == B[c2]]
+                for w1, k1 in A:
+                    for w2, k2 in D:
+                        if w1 == w2 or w1.rstrip('s') == w2.rstrip('s') or sorted(w1) == sorted(w2): continue  # (anagrams: DIET, TIED)
+                        top = max(k1, k2); h = top + max(len(w1) - k1, len(w2) - k2)
+                        if h > 5: continue
+                        sc = (Z(w1, 'en') + Z(w2, 'en') + .6 * (len(w1) + len(w2)) - (1.5 if w1.endswith('s') and w2.endswith('s') else 0)
+                              - (.8 if k1 == 0 and k2 == 0 else 0))
+                        out.append((sc, w1, k1, c1, w2, k2, c2, top))
+        out.sort(reverse=True)
+        return out
+
+    best = {}
+    for B in sorted(w for w in WHEEL_DOUBLE if 6 <= len(w) <= 7 and w.isalpha() and sum(c in 'aeiou' for c in w) >= 2):
+        if B[:5] in WHEEL3_SKIP: continue
+        ls = layouts(B)
+        if not ls: continue
+        if B[:5] not in best or ls[0][0] > best[B[:5]][0]: best[B[:5]] = (ls[0][0], B, ls)
+    bases = [B for _, (_, B, _) in sorted(best.items())]
+    rng.shuffle(bases)
+    # the first few weeks open with the best-known football words; then any order
+    first = {B for B in bases[:12] if Z(B, 'en') >= 3.5}
+    bases.sort(key=lambda B: B not in first)
+    levels, used = [], Counter()
+    for B in bases:
+        ls = best[B[:5]][2]
+        # a crossing word already on another level counts against a layout
+        re = sorted(((sc - 1.5 * (used[w1] + used[w2]), w1, k1, c1, w2, k2, c2, top)
+                     for sc, w1, k1, c1, w2, k2, c2, top in ls[:200]), reverse=True)
+        sc, w1, k1, c1, w2, k2, c2, top = rng.choice(re[:3])
+        used[w1] += 1; used[w2] += 1
+        C = Counter(B)
+        targets = [x.upper() for x in (w1, w2, B)]
+        lt = list(B.upper())
+        while True:
+            rng.shuffle(lt)
+            if ''.join(lt)[:3] != B.upper()[:3]: break
+        extras = sorted((w.upper() for w in common if fits(w, C) and w.upper() not in targets), key=lambda w: (len(w), w))
+        ok = sorted(w.upper() for w in pool if 3 <= len(w) and fits(w, C) and w.upper() not in targets and w.upper() not in extras)
+        xw = [[B.upper(), top, 0, 'a'], [w1.upper(), top - k1, c1, 'd'], [w2.upper(), top - k2, c2, 'd']]
+        levels.append([''.join(lt), targets, extras, B.upper(), ok, [B.upper()], xw])
+    return levels
+
+def wheel_bank(old):
+    """The wheel's levels: the ones already in the bank up to WHEEL3_FROM as they were, every crossword level already in
+    it in its place, then the new ones (a level is known by its base word)."""
+    keep = [l for i, l in enumerate(old) if i < WHEEL3_FROM or len(l) >= 7]
+    seen = {l[3] for l in keep}
+    return keep + [l for l in build_wheel3(random.Random(612)) if l[3] not in seen]
+
 # ------------------------------------------------------------------------------------------------ Bonus: crossword
 CITY = {'Cardinals': 'Arizona', 'Falcons': 'Atlanta', 'Ravens': 'Baltimore', 'Bills': 'Buffalo', 'Panthers': 'Carolina', 'Bears': 'Chicago',
         'Bengals': 'Cincinnati', 'Browns': 'Cleveland', 'Cowboys': 'Dallas', 'Broncos': 'Denver', 'Lions': 'Detroit', 'Packers': 'Green Bay',
@@ -605,10 +695,11 @@ def build_classic():
     return out
 
 def upgrade_only():
-    """`trivia_v6.py --wheel`: the bank as it stands (v8, else v7) with its wheel levels upgraded, nothing rebuilt."""
-    path = os.path.join(ROOT, 'data/trivia-v8.json')
-    bank = json.load(open(path if os.path.exists(path) else os.path.join(ROOT, 'data/trivia-v7.json')))
-    bank['bonus']['wheel'] = upgrade_wheel(bank['bonus']['wheel'])
+    """`trivia_v6.py --wheel`: the bank as it stands (v9, else v8) with its wheel levels made into crosswords from
+    WHEEL3_FROM on (wheel_bank), nothing else rebuilt."""
+    path = os.path.join(ROOT, 'data/trivia-v9.json')
+    bank = json.load(open(path if os.path.exists(path) else os.path.join(ROOT, 'data/trivia-v8.json')))
+    bank['bonus']['wheel'] = wheel_bank(bank['bonus']['wheel'])
     json.dump(bank, open(path, 'w'), separators=(',', ':'), ensure_ascii=False)
     print(path, os.path.getsize(path), 'bytes')
 
@@ -618,13 +709,14 @@ def main():
     bank = {'v': 1, 'from': '2026-11-26',
             'hl': build_hl(random.Random(601)), 'conn': build_conn(random.Random(602)), 'num': build_num(random.Random(603)),
             'w5': build_w5(),
-            'bonus': {'gridword': build_gridword(random.Random(608)), 'wheel': build_wheel(random.Random(604)), 'cross': build_cross(random.Random(605)),
+            'bonus': {'gridword': build_gridword(random.Random(608)), 'wheel': [], 'cross': build_cross(random.Random(605)),
                       'scramble': build_scramble(random.Random(606)), 'score': build_scores(random.Random(607), espn) if espn else []},
             'classic': build_classic()}
-    # v8 (Nov 27 2026): the Word Wheel's levels gain their real-word and double lists (upgrade_wheel). v7 (Gridword) and v6
-    # (before it) stay as they were for older builds; a first run here starts from v7's levels.
-    path = os.path.join(ROOT, 'data/trivia-v8.json')
-    prev = path if os.path.exists(path) else os.path.join(ROOT, 'data/trivia-v7.json')
+    # v9 (Dec 2 2026): the Word Wheel's levels from WHEEL3_FROM on are three-word crosswords (wheel_bank). v8 (the wheel's
+    # real-word and double lists, Nov 27 2026), v7 (Gridword) and v6 stay as they were for older builds; a first run here
+    # starts from v8's levels. (build_wheel and upgrade_wheel made v7's and v8's wheels: kept for the record.)
+    path = os.path.join(ROOT, 'data/trivia-v9.json')
+    prev = path if os.path.exists(path) else os.path.join(ROOT, 'data/trivia-v8.json')
     # Append-only: a level once in the file keeps its place (days already played never change); a rerun (say with
     # more weeks of scores) only adds the new levels after them. A wheel level is known by its base word.
     if os.path.exists(prev):
@@ -638,7 +730,7 @@ def main():
         if old.get('bonus', {}).get('score') and espn:  # only games not in a score set yet make new sets
             used = {(g[0], g[3], g[7]) for st in old['bonus']['score'] for g in st}
             bank['bonus']['score'] = old['bonus']['score'] + build_scores(random.Random(607 + len(used)), espn, used)
-    bank['bonus']['wheel'] = upgrade_wheel(bank['bonus']['wheel'])
+    bank['bonus']['wheel'] = wheel_bank(bank['bonus']['wheel'])
     json.dump(bank, open(path, 'w'), separators=(',', ':'), ensure_ascii=False)
     print(path, os.path.getsize(path), 'bytes')
     print({k: len(v) for k, v in bank.items() if isinstance(v, list)}, {k: len(v) for k, v in bank['bonus'].items()}, {k: len(v) for k, v in bank['classic'].items()})
