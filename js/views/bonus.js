@@ -5,9 +5,11 @@
 // puzzles. They should just be mixed in the rotation"). Inside the app still the 'bonus' step: up to 200 points; its kind
 // comes from the day's list (daily.bonusKindOf), its level is daily.DAY.bx.d, its progress daily.DS.bonus ({done, pts, line,
 // ...the kind's own}); on screen it is only ever its name:
-//   wheel     A letter wheel: drag a finger across the letters (or tap them, then ✓) to spell words; every common word in
-//             the letters fills its slot, football words (×2) worth double. got: the words found; extra: extra finds, no
-//             points; miss: wrong words (bad: the last few), WHEEL_MISSES of them end the wheel; w: 2 (1: flat scoring).
+//   wheel     A letter wheel at the top: drag a finger across the letters (or tap them, then ✓) to spell words. From Dec 9
+//             2026 three words in a little crossword under it: the football word that takes every letter (×2: 100) and two
+//             crossing it (50 each); XW_MISSES non-words end it. Before, every common word in the letters had its slot,
+//             football words (×2) double, WHEEL_MISSES. got: the words found; extra: extra finds, no points; miss: wrong
+//             words (bad: the last few); w: 2 (1: flat scoring).
 //   scramble  Four words to spell from their letters (a player, a team, a coach, a player), each with its clue: tap the
 //             tiles (or type), 50 a word, three tries each, Skip reveals it. i, ok.
 //   cross     A criss-cross mini crossword: tap a square or a clue, type on the keyboard below; a word right turns green
@@ -182,11 +184,21 @@ function gridwordMount(box, api, ctx) {
 // ============================================================================ Word Wheel
 // Word Wheel follow-up (Evan, Nov 27 2026: "the letters need to be centered on the bubbles. There should be a limited
 // number of attempts. Football themed words gain double points. After each word, the screen keeps moving to the top"):
-// WHEEL_MISSES wrong words end the wheel; a level's football words (its `double` list, tools/puzzles/trivia_v6.py
-// WHEEL_DOUBLE) weigh double, the wheel still worth 200 in all; a found word patches its slot in place (the board is never
-// rebuilt mid-game). A level is [letters, targets, extras, base, ok, double] (trivia-v8.json): a real word that is neither a
-// slot nor a bonus word (ok, or any 5-letter word in TV.w5) costs nothing; only a non-word is a miss, and only once.
+// a level's football words (its `double` list, tools/puzzles/trivia_v6.py WHEEL_DOUBLE) weigh double, the wheel still
+// worth 200 in all; a found word fills its place in place (the board is never rebuilt mid-game). A real word the wheel
+// doesn't ask for (ok, or any 5-letter word in TV.w5) costs nothing; only a non-word is a miss, and only once.
+// Three words, quickly (Evan, Dec 2 2026: "Make it at the top of the screen with the words below it. Make a 3 word
+// crossword puzzle and the user has to get it without 3 misses. Bonus words do not get any points. The way it is currently
+// laid out is too time consuming and it should be played quickly. The longest word should contain all the letters on the
+// wheel and should be the football related word"): the wheel sits at the top (the word being spelled between ⌫ and ✓
+// over it), the words below. A level with its grid (trivia-v9.json from level 2, Dec 9 2026 on: [letters, targets, extras,
+// base, ok, double, xw]) is a little crossword: the football word across, every letter on the wheel (double: 100 of the
+// 200), two words crossing it (50 each), XW_MISSES non-words end it, extra words score nothing. A level without one (the
+// lists played Nov 27 and Dec 2 2026) keeps its slots and WHEEL_MISSES.
 export const WHEEL_MISSES = 5;
+export const XW_MISSES = 3;
+/** How many non-words end a level: a crossword's three, a list's five. */
+export const wheelMisses = level => (Array.isArray(level[6]) ? XW_MISSES : WHEEL_MISSES);
 /** A wheel word's weight: the level's football words count double (flat: a save begun before double words, all 1). */
 export const wheelWeight = (w, level, flat = false) => (!flat && (level[5] || []).includes(w) ? 2 : 1);
 /** The points for the words found on a wheel level: 200 for all of them. */
@@ -200,16 +212,34 @@ export function wheelReal(w, level) {
   const w5 = w.length === 5 && daily.TV && daily.TV.w5; // (a level without its list: an older bank)
   return !!w5 && (' ' + w5 + ' ').includes(' ' + w + ' ');
 }
+/** Has a wheel save any progress (a word, an extra word, a miss)? */
+export const wheelBegun = s => !!s && !!(s.done || (s.got || []).length || (s.extra || []).length || s.miss);
+/** A crossword level's squares: [{ch, r, c, ws: the words through it}], and its size. */
+export function wheelGrid(xw) {
+  const cells = new Map(); let rows = 0, cols = 0;
+  xw.forEach(([w, r, c, d]) => [...w].forEach((ch, k) => {
+    const rr = d === 'd' ? r + k : r, cc = d === 'd' ? c : c + k, key = `${rr}-${cc}`;
+    const x = cells.get(key) || {ch, r: rr, c: cc, ws: []};
+    x.ws.push(w); cells.set(key, x);
+    rows = Math.max(rows, rr + 1); cols = Math.max(cols, cc + 1);
+  }));
+  return {cells: [...cells.values()], rows, cols};
+}
 function wheelMount(box, api) {
-  const level = daily.DAY.bx.d, [letters, targets, extras] = level;
+  const level = daily.DAY.bx.d, [letters, targets, extras] = level, xw = Array.isArray(level[6]) ? level[6] : null;
+  // a wheel under way on this day by a build from before (no x: it played a list here) starts over on the crossword (a
+  // finished one stands, read only: bonusModule.mount)
+  if (xw) { const was = stateOf(); if (!was.x && wheelBegun(was) && !was.done) bsave({w: 2, x: 1}, api); }
+  const MISSES = wheelMisses(level);
   let order = letters.split(''), path = [], drag = null, taps = false, held = 0;
   // a wheel begun (or finished) before double words, saved with no `w`, keeps flat scoring so its points never drop; so
   // does a level without its lists (an older bank answering from a cache)
-  const s0 = stateOf(), flat = !Array.isArray(level[5]) || s0.w === 1 || (!s0.w && (!!s0.done || (s0.got || []).length > 0));
+  const s0 = stateOf(), flat = !xw && (!Array.isArray(level[5]) || s0.w === 1 || (!s0.w && (!!s0.done || (s0.got || []).length > 0)));
   const W = flat ? 1 : 2, total = targets.length, fb = w => wheelWeight(w, level, flat) === 2, anyFb = targets.some(fb);
-  const missOf = s => Math.min(WHEEL_MISSES, Math.max(0, s.miss | 0));
-  const eyebrow = n => `WORD WHEEL · ${n} OF ${total}`;
-  const wsave = next => bsave({...next, w: W}, api);
+  const grid = xw ? wheelGrid(xw) : null, last = xw ? (([w, r, c]) => `${r}-${c + w.length - 1}`)(xw[0]) : '';
+  const missOf = s => Math.min(MISSES, Math.max(0, s.miss | 0));
+  const eyebrow = n => `WORD WHEEL · ${n} OF ${total}`, count = n => `${n} OF ${total} WORDS`; // (the run's header names it while it's played)
+  const wsave = next => bsave({...next, w: W, ...(xw ? {x: 1} : null)}, api);
   function slotHTML(w, s, got) {
     const have = got.has(w), show = have || s.done;
     return `<span class="tv-word${have ? ' is-got' : s.done ? ' is-missed' : ''}${fb(w) ? ' is-fb' : ''}" data-word="${w}">${w.split('').map(c => `<i>${show ? c : ''}</i>`).join('')}`
@@ -218,28 +248,43 @@ function wheelMount(box, api) {
   function slotsHTML(s) {
     const got = new Set(s.got || []);
     const lens = [...new Set(targets.map(w => w.length))];
-    return `<div class="tv-slots">${lens.map(L => `<div class="tv-slot-row">${targets.filter(w => w.length === L).map(w => slotHTML(w, s, got)).join('')}</div>`).join('')}</div>`;
+    return `<div class="tv-slots" data-words>${lens.map(L => `<div class="tv-slot-row">${targets.filter(w => w.length === L).map(w => slotHTML(w, s, got)).join('')}</div>`).join('')}</div>`;
   }
-  const leftText = miss => `${WHEEL_MISSES - miss} ${WHEEL_MISSES - miss === 1 ? 'miss' : 'misses'} left`;
-  const leftShort = miss => `${WHEEL_MISSES - miss} left`;
-  const livesHTML = miss => `<span aria-hidden="true">Misses left</span>${[...Array(WHEEL_MISSES).keys()].map(k => `<span class="tv-life${k < WHEEL_MISSES - miss ? '' : ' is-gone'}" aria-hidden="true"></span>`).join('')}<span class="sr-only" data-wleft>${leftText(miss)}</span>`;
+  /** What the crossword holds, for screen readers (its squares are pictures of it). */
+  const xwLabel = s => (s.done ? `The words: ${targets.join(', ')}` : `Crossword: ${(s.got || []).length} of ${total} words found${(s.got || []).length ? ': ' + s.got.join(', ') : ''}`);
+  function xwHTML(s) {
+    const got = new Set(s.got || []);
+    return `<div class="tv-xw" data-words role="img" aria-label="${esc(xwLabel(s))}" style="--xr:${grid.rows};--xc:${grid.cols}">${grid.cells.map(x => {
+      const have = x.ws.some(w => got.has(w)), show = have || s.done, key = `${x.r}-${x.c}`;
+      return `<i class="tv-xc${have ? ' is-got' : s.done ? ' is-missed' : ''}${x.ws.some(fb) ? ' is-fb' : ''}" data-xc="${key}" style="grid-row:${x.r + 1};grid-column:${x.c + 1}">`
+        + `<span>${show ? x.ch : ''}</span>${anyFb && key === last ? '<b class="tv-x2">×2</b>' : ''}</i>`;
+    }).join('')}</div>`;
+  }
+  const leftText = miss => `${MISSES - miss} ${MISSES - miss === 1 ? 'miss' : 'misses'} left`;
+  const leftShort = miss => `${MISSES - miss} left`;
+  const livesHTML = miss => `<span aria-hidden="true">Misses</span>${[...Array(MISSES).keys()].map(k => `<span class="tv-life${k < MISSES - miss ? '' : ' is-gone'}" aria-hidden="true"></span>`).join('')}<span class="sr-only" data-wleft>${leftText(miss)}</span>`;
   const lettersHTML = () => order.map((c, i) => { const a = -Math.PI / 2 + i * 2 * Math.PI / order.length, R = 38; return `<button type="button" class="tv-wl" data-wl="${i}" style="left:${50 + R * Math.cos(a)}%;top:${50 + R * Math.sin(a)}%" aria-label="${c}">${c}</button>`; }).join('');
   const wheelHTML = () => `<div class="tv-wheel" data-wheel><svg class="tv-wheel-line" viewBox="0 0 100 100" preserveAspectRatio="none"><polyline points="" data-line/></svg>`
     + lettersHTML() + `<button type="button" class="tv-wheel-mid" data-wshuffle aria-label="Shuffle letters">⟲</button></div>`;
-  const extraText = s => ((s.extra || []).length ? `Extra words: ${(s.extra || []).join(', ')}` : '');
-  const titleOf = s => ((s.got || []).length === total ? 'Every word found!' : missOf(s) >= WHEEL_MISSES ? 'Out of tries' : 'Wheel finished');
-  /** The whole board: on opening, and once the wheel ends. Mid-game changes patch it in place (no jump in the scroll). */
+  const extraText = s => ((s.extra || []).length ? `Extra words (no points): ${(s.extra || []).join(', ')}` : '');
+  const titleOf = s => ((s.got || []).length === total ? (xw ? 'All three words!' : 'Every word found!') : missOf(s) >= MISSES ? 'Out of tries' : 'Wheel finished');
+  const hint = xw ? `Spell the ${total} words: the longest uses every letter and is a football word${anyFb ? ' (×2)' : ''}. Extra words score nothing.`
+    : `Drag across the letters without lifting, or tap them and press ✓.${anyFb ? ' Football words (×2) score double.' : ''}`;
+  /** The whole board: on opening, and once the wheel ends. Mid-game changes patch it in place (no jump in the scroll).
+   *  While it's played: the wheel at the top, the word being spelled between ⌫ and ✓ over it, the words below. */
   function draw() {
     if (!ok()) return;
-    const s = stateOf(), got = s.got || [], miss = missOf(s);
-    const sub = s.done ? `${s.pts || 0} points · ${got.length} of ${total} words` : `Drag across the letters without lifting, or tap them and press ✓.${anyFb ? ' Football words (×2) score double.' : ''}`;
-    box.innerHTML = tvHead(eyebrow(got.length), s.done ? titleOf(s) : 'Swipe the letters to spell words', sub)
-      + slotsHTML(s)
-      + (s.done ? '' : `<div class="tv-lives" data-wlives>${livesHTML(miss)}</div>`
-        + `<div class="tv-wword" data-wword aria-live="polite"><span data-wtext></span></div>${wheelHTML()}<div class="tv-row"><button type="button" class="tv-btn tv-btn-ghost" data-wclear>⌫ Clear</button><button type="button" class="tv-btn tv-btn-go" data-wsubmit>✓ Enter</button><button type="button" class="tv-btn tv-btn-ghost" data-finish>Finish</button></div>`)
-      + `<p class="tv-fact" data-wextra${extraText(s) ? '' : ' hidden'}>${esc(extraText(s))}</p>`;
+    const s = stateOf(), got = s.got || [], miss = missOf(s), words = xw ? xwHTML(s) : slotsHTML(s);
+    const extra = `<p class="tv-fact tv-wextra" data-wextra${extraText(s) ? '' : ' hidden'}>${esc(extraText(s))}</p>`;
+    if (s.done) { box.innerHTML = tvHead(eyebrow(got.length), titleOf(s), `${s.pts || 0} points · ${got.length} of ${total} words`) + words + extra; return; }
+    box.innerHTML = `<h2 class="sr-only">Word Wheel</h2><div class="tv-wtop"><p class="tv-eyebrow">${count(got.length)}</p><div class="tv-lives" data-wlives>${livesHTML(miss)}</div></div>`
+      + `<div class="tv-wbar"><button type="button" class="tv-wkey" data-wclear aria-label="Clear">⌫</button>`
+      + `<div class="tv-wword" data-wword aria-live="polite"><span data-wtext></span></div>`
+      + `<button type="button" class="tv-wkey is-go" data-wsubmit aria-label="Enter">✓</button></div>`
+      + wheelHTML() + words + extra
+      + `<div class="tv-wfoot"><p>${esc(hint)}</p><button type="button" class="tv-btn tv-btn-ghost" data-finish>Finish</button></div>`;
   }
-  /** What became of a word, said in the word display by the wheel (always in view while playing, whatever the motion
+  /** What became of a word, said in the word display over the wheel (always in view while playing, whatever the motion
    *  setting): gold for a found word and its points, blue for no cost, red for a miss; it clears once a new word starts. */
   function say(text, tone, ms = 1100) {
     const ww = box.querySelector('[data-wword]'); if (!ww) return;
@@ -247,31 +292,39 @@ function wheelMount(box, api) {
     ww.className = `tv-wword is-msg is-${tone}`;
     hold(ms);
   }
-  /** A word found: its slot flips in, and the word display says it with its points; nothing else on the page moves. */
+  /** A word found: its squares (or slot) fill in, and the word display says it with its points; nothing else moves. */
   function found(w, gain) {
-    const s = stateOf(), el = box.querySelector(`[data-word="${w}"]`);
-    const eb = box.querySelector('.tv-eyebrow'); if (eb) eb.textContent = eyebrow((s.got || []).length);
-    if (el) {
-      el.classList.add('is-got');
-      el.querySelectorAll('i').forEach((c, k) => { c.textContent = w[k]; ui.animate(c, [{transform: 'scale(.2)', opacity: 0}, {transform: 'none', opacity: 1}], {duration: 300, delay: k * 50, fill: 'backwards'}); });
+    const s = stateOf(), eb = box.querySelector('.tv-wtop .tv-eyebrow'); if (eb) eb.textContent = count((s.got || []).length);
+    const fill = (el, ch, k) => {
+      const t = el.querySelector('span') || el, was = el.classList.contains('is-got');
+      el.classList.add('is-got'); t.textContent = ch;
+      if (!was) ui.animate(el, [{transform: 'scale(.2)', opacity: 0}, {transform: 'none', opacity: 1}], {duration: 300, delay: k * 50, fill: 'backwards'});
+    };
+    if (xw) {
+      const [, r, c, d] = xw.find(e => e[0] === w);
+      [...w].forEach((ch, k) => { const el = box.querySelector(`[data-xc="${d === 'd' ? r + k : r}-${d === 'd' ? c : c + k}"]`); if (el) fill(el, ch, k); });
+      const g = box.querySelector('.tv-xw'); if (g) g.setAttribute('aria-label', xwLabel(s));
+    } else {
+      const el = box.querySelector(`[data-word="${w}"]`);
+      if (el) { el.classList.add('is-got'); el.querySelectorAll('i').forEach((c, k) => { c.textContent = w[k]; ui.animate(c, [{transform: 'scale(.2)', opacity: 0}, {transform: 'none', opacity: 1}], {duration: 300, delay: k * 50, fill: 'backwards'}); }); }
     }
-    say(`${w} +${gain}${fb(w) ? ' · DOUBLE' : ''}`, 'got');
+    say(`${w} +${gain}${fb(w) && !xw ? ' · DOUBLE' : ''}`, 'got');
   }
   /** Keep the word display as it is for ms, unless a new word starts. */
   function hold(ms) { const k = ++held; setTimeout(() => { if (k === held && !path.length) paint(); }, ms); }
   function lives(miss) {
     const l = box.querySelector('[data-wlives]'); if (!l) return;
-    l.querySelectorAll('.tv-life').forEach((d, k) => d.classList.toggle('is-gone', k >= WHEEL_MISSES - miss));
+    l.querySelectorAll('.tv-life').forEach((d, k) => d.classList.toggle('is-gone', k >= MISSES - miss));
     const t = l.querySelector('[data-wleft]'); if (t) t.textContent = leftText(miss);
   }
-  /** The wheel ends (every word, out of tries or Finish): the board shows every word, the slots come into view, focus stays. */
+  /** The wheel ends (every word, out of tries or Finish): the board shows every word, they come into view, focus stays. */
   function end() {
     const had = box.contains(document.activeElement);
     draw();
     if (had) { try { box.focus({preventScroll: true}); } catch (_) {} }
-    api.reveal([box.querySelector('.tv-head'), box.querySelector('.tv-slots')]);
+    api.reveal([box.querySelector('.tv-head'), box.querySelector('[data-words]')]);
     const s = stateOf();
-    ui.announce(`${titleOf(s).replace(/[.!]$/, '')}. ${s.pts || 0} points, ${(s.got || []).length} of ${total} words.`);
+    ui.announce(`${titleOf(s).replace(/[.!]$/, '')}. ${s.pts || 0} points, ${(s.got || []).length} of ${total} words.${xw ? ' ' + xwLabel(s) + '.' : ''}`);
   }
   const word = () => path.map(i => order[i]).join('');
   /** The wheel's lit letters and line, and (unless wheelOnly: a word just sent stays up a moment) the word being spelled.
@@ -300,23 +353,25 @@ function wheelMount(box, api) {
     if (targets.includes(w)) {
       const ng = [...got, w], pts = wheelPts(level, ng, flat), all = ng.length === total;
       if (!wsave({...s, got: ng, pts, line: `${ng.length} of ${total} words`, done: all})) return;
-      ui.haptic('success'); ui.announce(`${w}${fb(w) ? ', a football word, double points' : ''}. ${ng.length} of ${total}.`);
+      ui.haptic('success'); ui.announce(`${w}${fb(w) ? (xw ? ', the football word, double points' : ', a football word, double points') : ''}. ${ng.length} of ${total}.`);
       found(w, pts - wheelPts(level, got, flat));
       if (all) setTimeout(() => { if (box.isConnected) end(); }, 1100);
       return;
     }
+    // every letter, a real word, but not the football word (OUTERS on ROUTES): free, and the display says so
+    if (xw && w.length === level[3].length && (extras.includes(w) || wheelReal(w, level))) { nothing(ww, 'Not the football word'); return; }
     if (extras.includes(w)) {
       const ex = [...(s.extra || []), w];
       if (!wsave({...s, extra: ex})) return;
-      ui.haptic('light'); say(`${w}: extra word!`, 'note'); ui.announce(`${w}, an extra word.`);
+      ui.haptic('light'); say('Extra word · 0 pts', 'note'); ui.announce(`${w}, an extra word, no points.`);
       const p = box.querySelector('[data-wextra]'); if (p) { p.textContent = extraText({extra: ex}); p.hidden = false; }
       return;
     }
-    if (wheelReal(w, level)) { nothing(ww, 'Not on this wheel', 'is-blue'); return; }
+    if (wheelReal(w, level)) { nothing(ww, 'Not on this wheel'); return; }
     if ((s.bad || []).includes(w)) { nothing(ww, 'Already tried'); return; }
-    // a miss: one of WHEEL_MISSES gone; the last ends the wheel with the words found so far
-    const miss = missOf(s) + 1, out = miss >= WHEEL_MISSES;
-    if (!wsave({...s, miss, bad: [...(s.bad || []), w].slice(-WHEEL_MISSES), got, pts: wheelPts(level, got, flat), line: `${got.length} of ${total} words`, done: out})) return;
+    // a miss: one of MISSES gone; the last ends the wheel with the words found so far
+    const miss = missOf(s) + 1, out = miss >= MISSES;
+    if (!wsave({...s, miss, bad: [...(s.bad || []), w].slice(-MISSES), got, pts: wheelPts(level, got, flat), line: `${got.length} of ${total} words`, done: out})) return;
     ui.haptic('error'); shake(ww); lives(miss);
     say(out ? 'Out of tries' : `Not a word · ${leftShort(miss)}`, 'bad');
     ui.announce(out ? 'Not a word. Out of tries.' : `Not a word. ${leftText(miss)}.`);
@@ -606,7 +661,9 @@ export const bonusModule = {
     box.classList.add('tv-b-' + daily.DAY.bx.kind);
     // progress saved for another kind of bonus (a phone that ran an older build that day): its result stands, read only
     const was = daily.DS && daily.DS.bonus;
-    if (was && was.kind && was.kind !== daily.DAY.bx.kind) {
+    if (was && was.kind && (was.kind !== daily.DAY.bx.kind
+      // (or a wheel finished as a list by a build from before, on a day that's a crossword now: no x)
+      || (was.kind === 'wheel' && Array.isArray(daily.DAY.bx.d[6]) && !was.x && was.done))) {
       box.innerHTML = tvHead('PUZZLE', 'Today’s puzzle is played', `${was.pts || 0} points · ${was.line || 'Done'}`);
       return {unmount() {}};
     }

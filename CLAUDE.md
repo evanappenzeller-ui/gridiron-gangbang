@@ -66,6 +66,44 @@ pill). Three designs (the player, the code, the screens) were judged into one sp
 The sections below that describe the shelf, the cases, "Daily Puzzles leads the shelf", the case scoreboard controls and
 the Home screen's app grid are history where they differ from this one.
 
+## Word Wheel: three words in a crossword, the wheel on top (December 2, 2026)
+
+Evan, with today's Word Wheel (CONTEST, 14 slots): "Make it at the top of the screen with the words below it. Make a 3 word
+crossword puzzle and the user has to get it without 3 misses. Bonus words do not get any points. The way it is currently
+laid out is too time consuming and it should be played quickly. The longest word should contain all the letters on the wheel
+and should be the football related word." Everyone. The screen (`views/bonus.js` `wheelMount`, `css/views/trivia.css`): a
+line with the count ("1 OF 3 WORDS") and the misses, the word being spelled between ⌫ and ✓ ("Swipe the letters" while
+empty; one fixed height, so the wheel never moves mid-swipe), the wheel, then the words, the hint and Finish; finished, the
+head with the result over the words. Sizing: `--wa`, the room between the run's bars less the notch and home bar, goes to a
+5-row crossword's squares first (`--xcell`, 26-40 px, never wider than the card: `cqw`) and the wheel the rest (150-280 px,
+its letters by the wheel: `cqw`), so from 375 x 667 up (home-screen iPhones too) the wheel and the whole crossword show
+together; 320 x 568 scrolls a little. From the next Word Wheel (puzzle day 73, Wed Dec 9 2026; wheel level 2) a level is a
+little crossword (`data/trivia-v9.json`, `[letters, targets, extras, base, ok, double, xw]`, `xw` = `[[word, row, col, 'a' |
+'d']]`, `wheelGrid`): the football word across (every letter on the wheel; double: 100 of the 200, tagged ×2, edged gold)
+and two common 4-5 letter words crossing it downwards (50 each); a found word fills its squares in place; `XW_MISSES` (3)
+non-words end it ("Out of tries", the squares not found in red); an extra word says "Extra word · 0 pts" and is listed, never
+scored; another word of every letter (GUNSHOT on SHOTGUN, OUTERS on ROUTES) says "Not the football word"; a real word the
+wheel doesn't ask for and a repeat cost nothing. Today's wheel (day 66, CONTEST) and Nov 27's keep their lists and five
+misses (`wheelMisses`), now under the wheel. A build from before plays v8's list on a crossword day (only that step differs,
+so the day keeps release 1): crossword saves carry `x: 1`; a list finished there stands, read only ("Today's puzzle is
+played", its points and board entry kept); one under way starts over on the crossword. Data: `tools/puzzles/trivia_v6.py`
+`build_wheel3` (`--wheel` or a full run; `wheel_bank` keeps levels 0-1 and every crossword level already in the bank in
+place, then appends new families only): across words from `WHEEL_DOUBLE`, 6-7 letters, in ENABLE, not `WHEEL3_NOT_BASE`
+(LAMBEAU, ENDZONE, SHUTTLE, ILLEGAL), one a family (`wheel_stem`: SCORED, SCORES and SCORING are one; TACKLES and CONTEST,
+played, skipped); crossing words from web2 ∩ ENABLE (zipf 3.3+, no names: `WORD_NAMEY`, nothing in `WORD_BAD`), never inside
+the across word, never anagrams of each other, two columns apart, at most 5 rows, never a pair used before, a word used
+before counting against a layout; `WHEEL3_FIRST` opens with SHOTGUN (SOUTH, SONG), FUMBLES, HELMETS, BLITZES; extras the
+common words (3 letters zipf 3.6+, longer 3.0+, no names), the rest `ok`. 63 levels (61 crosswords: 14 months of weekly
+wheels). v8 and v7 stay as deployed. A review (one agent's findings checked by hand; its verifiers hit a usage limit) fixed:
+the finished grid ran past the card at 320 (40 px squares), a word of every letter was "Not on this wheel", names and
+GUNSHOT among the extras, near-repeats (SCORED and SCORING, the same crossing pair twice), a rerun's dedupe, and a release
+stamp that would have voided a whole day played on an older build. Verify `node tools/puzzles/check-trivia-v6.cjs` (now
+also: day 73 played through by drags at 375 x 667; the crossword's points, ×2, a word filling its squares in place, an extra
+word 0, a word of every letter, three misses, a reload, an older build's list finished and under way, eight screens with
+simulated insets fitting the wheel and a 5-row crossword, reduced motion at 320 x 568 with every message fitting and the
+finished grid inside the card; every v9 level a sound crossword, families and pairs unique, levels 0-1 as in v8, v7 and v8
+as deployed).
+
 ## Blitz Breakout: boosted runs tagged on the leaderboard (December 2, 2026)
 
 Evan: "Tag boosted runs on the leaderboard." Everyone. A run is boosted when it began with a Head Start or a Second Wind saved

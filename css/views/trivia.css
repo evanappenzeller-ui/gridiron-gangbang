@@ -159,9 +159,6 @@
 .tv-wheel { position: relative; width: min(84vw, 290px, max(210px, calc(100svh - 330px))); aspect-ratio: 1; margin: 0 auto; border-radius: 50%; touch-action: none; user-select: none; -webkit-user-select: none;
   background: radial-gradient(circle at 50% 40%, rgba(255,255,255,.14), rgba(255,255,255,.03) 60%), #0E1A40; border: 1px solid var(--tv-edge);
   box-shadow: 0 16px 40px rgba(0,0,0,.45), inset 0 0 40px rgba(62,232,255,.12), 0 0 0 6px rgba(255,255,255,.03); }
-/* the wheel's buttons share the row; Clear and Enter keep their icon beside the word */
-.tv-b-wheel .tv-row .tv-btn { flex: 1 1 0; min-width: 0; padding: 12px 8px; }
-.tv-b-wheel [data-wclear], .tv-b-wheel [data-wsubmit] { white-space: nowrap; }
 .tv-wheel-line { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
 .tv-wheel-line polyline { fill: none; stroke: var(--tv-cyan); stroke-width: 8; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; opacity: .85; filter: drop-shadow(0 0 6px rgba(62,232,255,.9)); }
 .tv-wl { position: absolute; display: grid; place-items: center; padding: 0; text-align: center; width: 58px; height: 58px; margin: -29px 0 0 -29px; border-radius: 50%; border: 0; cursor: pointer;
@@ -170,6 +167,48 @@
 .tv-wl.is-on { transform: scale(1.14); color: #fff; background: linear-gradient(180deg, #5FF2FF, #2A9BFF); box-shadow: 0 0 0 3px rgba(255,255,255,.7), 0 0 24px rgba(62,232,255,.9); }
 .tv-wheel-mid { position: absolute; display: grid; place-items: center; padding: 0; text-align: center; line-height: 1; left: 50%; top: 50%; width: 52px; height: 52px; margin: -26px 0 0 -26px; border-radius: 50%; border: 1px solid var(--tv-edge);
   background: rgba(255,255,255,.06); color: var(--tv-ink-2); font-size: 24px; cursor: pointer; }
+
+/* the wheel at the top, the words below (Dec 2 2026, Evan: "Make it at the top of the screen with the words below it ...
+   it should be played quickly"): one line with the count and the misses, the word being spelled between ⌫ and ✓, the
+   wheel, then the words (a three-word crossword from Dec 9 2026, a list's slots before); all of it between the run's bars */
+.tv.tv-b-wheel { padding-top: 12px; container-type: inline-size; /* (the crossword's squares fit its width: cqw) */
+  /* the room between the run's bars under the word display (the notch and the home bar too), shared by the wheel and a
+     5-row crossword: its squares first (26-40 px), the wheel the rest (150-280 px) */
+  --wa: calc(100svh - var(--sa-t) - var(--sa-b) - 330px); --xcell: clamp(26px, calc(var(--wa) * .1), 40px); }
+.tv-wtop { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 2px 6px; }
+.tv-wtop .tv-eyebrow { margin: 0; padding: 3px 9px; font-size: 10px; box-shadow: none; white-space: nowrap; }
+.tv-wtop .tv-lives { margin: 0; gap: 6px; font-size: 10px; }
+.tv-wtop .tv-life { width: 10px; height: 10px; }
+.tv-wbar { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; gap: 8px; margin: 0 0 6px; }
+/* one height whatever it shows (the hint, a word, a message), so the wheel under it never moves mid-swipe */
+.tv-wbar .tv-wword { display: flex; align-items: center; justify-content: center; height: 44px; margin: 0; min-width: 0; overflow: hidden; }
+.tv-wbar .tv-wword.is-msg { font-size: min(19px, 4.6vw); }
+.tv-wword [data-wtext]:empty::before { content: 'Swipe the letters'; font: 700 15px/1 var(--font-text); letter-spacing: .04em; vertical-align: middle; color: var(--tv-ink-3); text-shadow: none; }
+.tv-wkey { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 14px; border: 1px solid var(--tv-edge); background: var(--tv-glass); color: var(--tv-ink);
+  font: 800 20px/1 var(--font-text); cursor: pointer; touch-action: manipulation; box-shadow: 0 6px 16px rgba(0,0,0,.3), inset 0 1px 0 rgba(255,255,255,.12); transition: transform .14s cubic-bezier(.22,1,.36,1); }
+.tv-wkey.is-go { border-color: transparent; color: #04160A; background: linear-gradient(135deg, #9BFF6E, #3FD96B 55%, #22C1A6); box-shadow: 0 6px 18px rgba(63,217,107,.4), inset 0 1px 0 rgba(255,255,255,.5); }
+.tv-wkey:active { transform: scale(.92); }
+.tv-wkey:focus-visible { outline: 3px solid var(--tv-cyan); outline-offset: 3px; }
+/* sized by the screen's height so the wheel and the crossword below it fit between the run's bars (a 5-row grid from
+   375 x 667 up, home-screen iPhones too; a 320 x 568 phone scrolls a little); its letters by the wheel (cqw) */
+.tv-b-wheel .tv-wheel { width: clamp(150px, calc(var(--wa) - 5 * var(--xcell)), min(80vw, 280px)); container-type: inline-size; }
+.tv-b-wheel .tv-wl { --d: min(58px, 25cqw); width: var(--d); height: var(--d); margin: calc(var(--d) / -2) 0 0 calc(var(--d) / -2); font-size: min(28px, 12.5cqw); }
+.tv-b-wheel .tv-wheel-mid { --d: min(52px, 21cqw); width: var(--d); height: var(--d); margin: calc(var(--d) / -2) 0 0 calc(var(--d) / -2); font-size: min(24px, 10cqw); }
+.tv-b-wheel .tv-wheel + .tv-slots { margin: 14px 0 0; }
+.tv-xw { --fit: calc((100cqw - (var(--xc) - 1) * 3px) / var(--xc)); --cell: min(var(--fit), var(--xcell)); display: grid; grid-template-columns: repeat(var(--xc), var(--cell)); grid-template-rows: repeat(var(--xr), var(--cell));
+  gap: 3px; justify-content: center; margin: 12px auto 0; }
+.tv-head + .tv-xw { --cell: min(var(--fit), 40px); margin-top: 4px; }
+.tv-xc { position: relative; display: grid; place-items: center; border-radius: 7px; font: 800 calc(var(--cell) * .58)/1 "Barlow Condensed", sans-serif; font-style: normal; color: #fff;
+  background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.16); }
+.tv-xc.is-fb { border-color: rgba(255,216,77,.6); box-shadow: inset 0 0 8px rgba(255,216,77,.14); }
+.tv-xc.is-got { color: #2A1700; background: linear-gradient(180deg, #FFE69A, #FFC23D); border-color: transparent; box-shadow: 0 0 10px rgba(255,194,61,.45); }
+.tv-xc.is-fb.is-got { background: linear-gradient(180deg, #FFF0B8, #FFB020); box-shadow: 0 0 12px rgba(255,176,32,.6); }
+.tv-xc.is-missed { color: #FF9AAB; background: rgba(255,84,112,.12); border-color: rgba(255,84,112,.35); }
+.tv-xc .tv-x2 { top: -9px; right: -9px; }
+.tv-wextra { margin: 10px 4px 0; font-size: 12px; }
+.tv-wfoot { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+.tv-wfoot p { flex: 1; margin: 0; color: var(--tv-ink-3); font: 500 12px/1.4 var(--font-text); }
+.tv-wfoot .tv-btn { flex: 0 0 auto; min-height: 44px; padding: 10px 14px; font-size: 13px; }
 
 /* ---------------------------------------------------------------- Bonus: Unscramble */
 .tv-clue { margin: 0 0 16px; padding: 12px 14px; border-radius: 14px; text-align: center; font: 600 14px/1.45 var(--font-text); color: var(--tv-ink); background: var(--tv-glass); border: 1px solid var(--tv-edge); }
