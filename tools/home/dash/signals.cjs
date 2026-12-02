@@ -154,14 +154,15 @@ const {serve, phone, boot, settle, dash, SHOTS} = require('./common.cjs');
       }});
       await boot(p, url); await settle(p);
       await p.waitForTimeout(2500); // (the press conferences come in at idle)
-      await ok('a press conference newer than the one this phone knew: NEW VIDEO on the Media Room', async () => {
+      const eyebrow = () => p.$eval('.dh-row[data-row="watch"] .dh-lv-eb', e => e.textContent);
+      await ok('a press conference newer than the one this phone knew: NEW VIDEO on the Media Room’s card', async () => {
         await flush(p);
         const d = await dash(p);
-        const m = cell(d, 'media');
+        const m = cell(d, 'latest');
         console.log('     media:', JSON.stringify(m), '| sig', JSON.stringify(d.sigs.media && d.sigs.media.item));
-        assert.equal(m.st, 'New press conference'); assert.match(m.deco, /chip is-wait:NEW VIDEO/);
-        assert.match(m.label, /^Media Room \(new\)\. New press conference: Evan Faces the Media\.$/);
-        assert.ok(!d.rows.find(x => x.id === 'watch').cells.some(x => /Lv|undefined/.test(x.st)));
+        assert.deepEqual([m.row, m.nm, m.st, await eyebrow()], ['watch', 'Evan Faces the Media', 'Week 10', 'NEW VIDEO']); assert.match(m.deco, /dot is-wait/);
+        assert.match(m.label, /^New video: Evan Faces the Media\. Week 10\./);
+        assert.deepEqual(d.rows.find(x => x.id === 'watch').cells.map(x => x.key), ['latest'], 'the newest video alone');
       });
       await ok('passed on a daily board: first seen 1st, then Evan goes ahead: PASSED, front of Played today', async () => {
         const kickDoc = (m, t) => ({kk1: {[1]: {}}, __m: m, __t: t});
@@ -195,7 +196,7 @@ const {serve, phone, boot, settle, dash, SHOTS} = require('./common.cjs');
         const d = await dash(p);
         assert.equal(cell(d, 'kick').st, '7 made · 2nd of 2');
       });
-      await ok('the press conference as the hero once everything daily is done; Watch goes to its title page', async () => {
+      await ok('the press conference never takes the hero, everything daily done or not; its card goes to its title page', async () => {
         await p.evaluate(async () => {
           const G = await import('/js/views/games.js'), C = G.__dev.cores, D = await import('/js/core/daily.js');
           const base = {todayNumber: () => 9, testing: () => false, boardState: () => 'ready', setTest() {}, seasonRows: () => []};
@@ -210,14 +211,11 @@ const {serve, phone, boot, settle, dash, SHOTS} = require('./common.cjs');
         await p.waitForTimeout(500); await flush(p);
         const d = await dash(p);
         console.log('     hero:', JSON.stringify(d.hero));
-        assert.deepEqual([d.hero.id, d.hero.tier, d.hero.eyebrow, d.hero.name, d.hero.play, d.hero.moreHidden], ['media', '4', 'NEW PRESS CONFERENCE', 'Evan Faces the Media', 'Watch', true]);
-        assert.ok(!d.rows.find(x => x.id === 'watch').cells.some(x => x.key === 'ep:press:2026-w10'), 'its episode isn’t shown twice');
-        await p.evaluate(() => { document.querySelector('.screen.v-puzzles').scrollTop = 0; }); await p.waitForTimeout(600);
-        await p.screenshot({path: path.join(SHOTS, 'sig-9-presser-hero.png')});
-        const art = await p.evaluate(() => { const i = document.querySelector('.dh-hero-art img'); return {src: i.getAttribute('src'), ok: i.complete && i.naturalWidth > 0, fb: i.dataset.fb || ''}; });
-        console.log('     cover:', JSON.stringify(art));
-        assert.ok(art.ok, 'the cover shows (the poster, or the Media Room’s tile when the poster can’t load)');
-        await p.click('.dh-play');
+        assert.notEqual(d.hero.id, 'media');
+        assert.equal(await eyebrow(), 'NEW VIDEO');
+        await p.evaluate(() => document.querySelector('.dh-row[data-row="watch"]').scrollIntoView({block: 'center'})); await p.waitForTimeout(600);
+        await p.screenshot({path: path.join(SHOTS, 'sig-9-presser-card.png')});
+        await p.click('.dh-row[data-row="watch"] .dh-lv');
         await p.waitForFunction(() => /^#\/puzzles\/media\?v=/.test(location.hash), null, {timeout: 5000});
         await p.waitForTimeout(1500);
         await p.screenshot({path: path.join(SHOTS, 'sig-10-title-page.png')});
@@ -225,7 +223,7 @@ const {serve, phone, boot, settle, dash, SHOTS} = require('./common.cjs');
         await p.keyboard.press('Escape'); await p.waitForTimeout(500);
         await p.evaluate(() => { location.hash = '#/puzzles'; }); await p.waitForTimeout(1200);
         const d2 = await dash(p);
-        assert.notEqual(d2.hero.id, 'media', 'opening the Media Room clears it'); assert.equal(cell(d2, 'media').st, 'Videos');
+        assert.equal(await eyebrow(), 'LATEST VIDEO', 'opening the Media Room clears it'); assert.doesNotMatch(cell(d2, 'latest').deco, /dot/);
       });
       console.log('errors:', JSON.stringify(errors));
       await c.close();

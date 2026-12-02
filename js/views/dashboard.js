@@ -240,10 +240,10 @@ function heroHTML(h) {
     + `</div></section>`;
 }
 // What sits on a tile's art, over its picture: a mark (top left), a dot or the pinned star (top right), a chip
-// (bottom left), Daily Puzzles' bar; an episode's week, its play glyph and how far it's watched.
+// (bottom left), Daily Puzzles' bar; the Media Room's video, its week, its play glyph and how far it's watched.
 function decoHTML(c) {
-  if (c.kind === 'episode') {
-    return (c.mark ? `<i class="dh-mark is-ep">${esc(c.mark)}</i>` : '') + `<i class="dh-playg">${ui.icon('play-fill')}</i>`
+  if (c.kind === 'latest') {
+    return (c.mark ? `<i class="dh-mark is-ep">${esc(c.mark)}</i>` : '') + (c.dot ? `<i class="dh-dot is-${c.dot}"></i>` : '')
       + (c.share > 0 && c.share < 1 ? `<i class="dh-prog"><b style="width:${(c.share * 100).toFixed(1)}%"></b></i>` : '');
   }
   return (c.mark ? `<i class="dh-mark is-${c.mark.toLowerCase()}">${esc(c.mark)}</i>` : '')
@@ -256,20 +256,33 @@ function cellHTML(c, tab = -1) {
     return `<li class="dh-cell dh-cell-tip" data-key="tip"><div class="dh-tip"><span class="dh-tip-t">${esc(c.text)}</span>`
       + `<button type="button" class="dh-tip-x" data-dh-tip tabindex="${tab}" aria-label="${esc(c.hide.aria)}">${ui.icon('close')}</button></div></li>`;
   }
-  const ep = c.kind === 'episode', load = `loading="${c.eager ? 'eager' : 'lazy'}" decoding="async" draggable="false"`;
-  const pic = ep ? `<span class="dh-ph">${ui.icon('mic')}</span><img src="${esc(c.poster)}" alt="" ${load} style="object-position:${esc(c.artPos)}">`
-    : `<img src="${esc(c.art)}" width="456" height="608" alt="" ${load}>`;
+  if (c.kind === 'latest') return latestHTML(c, tab);
+  const load = `loading="${c.eager ? 'eager' : 'lazy'}" decoding="async" draggable="false"`;
   return `<li class="dh-cell" data-key="${esc(c.key)}">`
-    + `<button type="button" class="dh-tile${ep ? ' is-ep' : ''}" ${ep ? `data-dh-ep="${esc(c.id)}"` : `data-dh-game="${esc(c.id)}" aria-describedby="${c.hint}"`} tabindex="${tab}" aria-label="${esc(c.label)}">`
-    + `<span class="dh-art" aria-hidden="true"${c.gc ? ` style="--gc:${esc(c.gc)}"` : ''}>${pic}${decoHTML(c)}</span>`
+    + `<button type="button" class="dh-tile" data-dh-game="${esc(c.id)}" aria-describedby="${c.hint}" tabindex="${tab}" aria-label="${esc(c.label)}">`
+    + `<span class="dh-art" aria-hidden="true"${c.gc ? ` style="--gc:${esc(c.gc)}"` : ''}><img src="${esc(c.art)}" width="456" height="608" alt="" ${load}>${decoHTML(c)}</span>`
     + `<span class="dh-nm" aria-hidden="true">${esc(c.name)}</span><span class="dh-st${c.hot ? ' is-hot' : ''}" aria-hidden="true">${esc(c.st)}</span></button></li>`;
+}
+// The Media Room's one card, the width of the page: the newest video's poster, then what it is and a Watch (the whole
+// card is the one button). Its text parts, each as it's patched.
+const latestText = c => `<span class="dh-lv-eb${c.dot ? ' is-new' : ''}">${esc(c.eyebrow)}</span><span class="dh-lv-nm">${esc(c.name)}</span>`
+  + `<span class="dh-lv-st">${esc(c.st)}</span>${c.sub ? `<span class="dh-lv-sub">${esc(c.sub)}</span>` : ''}`
+  + `<span class="dh-lv-fill"></span><span class="dh-lv-go">${ui.icon(c.id ? 'play-fill' : 'chevron-right')}<span>${esc(c.go)}</span></span>`;
+function latestHTML(c, tab) {
+  return `<li class="dh-cell dh-cell-lv" data-key="${esc(c.key)}">`
+    + `<button type="button" class="dh-tile dh-lv" data-dh-ep="${esc(c.id)}" tabindex="${tab}" aria-label="${esc(c.label)}">`
+    + `<span class="dh-art" aria-hidden="true"${c.gc ? ` style="--gc:${esc(c.gc)}"` : ''}><span class="dh-ph">${ui.icon('mic')}</span>`
+    + `<img src="${esc(c.poster)}" alt="" loading="${c.eager ? 'eager' : 'lazy'}" decoding="async" draggable="false" style="object-position:${esc(c.artPos)}">${decoHTML(c)}</span>`
+    + `<span class="dh-lv-txt" aria-hidden="true">${latestText(c)}</span></button></li>`;
 }
 // (the arrows a mouse gets, at the header's right: shown by the stylesheet for a fine pointer, when the rail runs on)
 const ARROWS = `<span class="dh-arrs" aria-hidden="true">`
   + `<button type="button" class="dh-arr" data-dh-arr="-1" tabindex="-1" data-press="off" disabled>${ui.icon('chevron-left')}</button>`
   + `<button type="button" class="dh-arr" data-dh-arr="1" tabindex="-1" data-press="off">${ui.icon('chevron-right')}</button></span>`;
+// (a section with a link at its header's right, the Media Room's See all, has no arrows: it's one card)
+const allHTML = a => `<button type="button" class="dh-all" data-dh-all aria-label="${esc(a.aria)}">${esc(a.label)}${ui.icon('chevron-right')}</button>`;
 const rowHTML = r => `<section class="dh-row" data-row="${r.id}" aria-labelledby="dh-r-${r.id}">`
-  + `<div class="dh-rh" data-key="rh:${r.id}"><h2 id="dh-r-${r.id}">${esc(r.title)}</h2><span class="dh-rm" data-dh-rm>${metaHTML(r.meta)}</span>${ARROWS}</div>`
+  + `<div class="dh-rh" data-key="rh:${r.id}"><h2 id="dh-r-${r.id}">${esc(r.title)}</h2><span class="dh-rm" data-dh-rm>${metaHTML(r.meta)}</span>${r.all ? allHTML(r.all) : ARROWS}</div>`
   // (one stop a row for the Tab key: its first tile, till another has been focused)
   + `<ul class="dh-rail" role="list" data-hscroll aria-labelledby="dh-r-${r.id}">${r.cells.map((c, i) => cellHTML(c, i ? -1 : 0)).join('')}</ul></section>`;
 const HINTS = `<p id="dh-hint-pin" class="sr-only" hidden>Opens its page. Press and hold to pin it to Favorites.</p>`
@@ -329,13 +342,20 @@ export function mountDash(el, ctx, opts = {}) {
     if (c.kind === 'tip') { const t = li.querySelector('.dh-tip-t'); if (t.textContent !== c.text) t.textContent = c.text; return; }
     const b = li.firstElementChild, art = b.firstElementChild, img = art.querySelector('img'), nm = art.nextElementSibling, s = nm.nextElementSibling;
     if (b.getAttribute('aria-label') !== c.label) b.setAttribute('aria-label', c.label);
-    const src = c.kind === 'episode' ? c.poster : c.art;
+    const lv = c.kind === 'latest', src = lv ? c.poster : c.art;
     if (img.getAttribute('src') !== src) { art.classList.remove('is-broken'); img.setAttribute('src', src); }
+    if (lv && img.style.objectPosition !== c.artPos) img.style.objectPosition = c.artPos;
     const deco = decoHTML(c);
     if (art._deco !== deco) {
       art._deco = deco;
       while (img.nextSibling) img.nextSibling.remove();
       art.insertAdjacentHTML('beforeend', deco);
+    }
+    if (lv) {
+      if (b.dataset.dhEp !== c.id) b.dataset.dhEp = c.id;
+      const tx = latestText(c);
+      if (nm._tx !== tx) { nm._tx = tx; nm.innerHTML = tx; }
+      return;
     }
     if (nm.textContent !== c.name) nm.textContent = c.name;
     if (s.textContent !== c.st) s.textContent = c.st;
@@ -890,9 +910,10 @@ export function mountDash(el, ctx, opts = {}) {
   }
   function onClick(e) {
     if (performance.now() < st.swallow) { st.swallow = 0; e.preventDefault(); e.stopPropagation(); if (st.after) setTimeout(runAfter, 0); return; }
-    const t = e.target.closest ? e.target.closest('[data-dh-arr], [data-dh-tip], [data-dh-play], [data-dh-cover], .dh-more, .dh-tile') : null;
+    const t = e.target.closest ? e.target.closest('[data-dh-arr], [data-dh-tip], [data-dh-play], [data-dh-cover], [data-dh-all], .dh-more, .dh-tile') : null;
     if (!t || !el.contains(t)) return;
     if (t.hasAttribute('data-dh-arr')) { pageRail(t); return; }
+    if (t.hasAttribute('data-dh-all')) { go('media', {to: {kind: 'path', path: '/puzzles/media'}}); return; }
     if (t.hasAttribute('data-dh-tip')) { home.hideTip(); return; }
     const hid = st.hero.dataset.dhHero;
     if (t.hasAttribute('data-dh-play')) { if (t.getAttribute('aria-disabled') !== 'true') go(hid, {from: 'hero'}); return; }
@@ -902,7 +923,7 @@ export function mountDash(el, ctx, opts = {}) {
       else if (t.dataset.kind === 'hub') openPage(hid, t);
       return;
     }
-    if (t.dataset.dhEp) go('media', {to: {kind: 'path', path: `/puzzles/media?v=${t.dataset.dhEp}`}});
+    if (t.dataset.dhEp != null) go('media', {to: {kind: 'path', path: t.dataset.dhEp ? `/puzzles/media?v=${t.dataset.dhEp}` : '/puzzles/media'}});
     else openPage(t.dataset.dhGame, t);
   }
   function onContext(e) {
@@ -949,7 +970,7 @@ export function mountDash(el, ctx, opts = {}) {
     li.parentElement.querySelectorAll('.dh-tile, .dh-tip-x').forEach(x => { const v = x === t ? '0' : '-1'; if (x.getAttribute('tabindex') !== v) x.setAttribute('tabindex', v); });
   }
   // A picture that can't load (a press conference's poster is a link on some, and the phone may be offline): the
-  // hero's cover falls back to its game's tile, an episode's shows the mic under it.
+  // hero's cover falls back to its game's tile, the Media Room's video shows the mic under it.
   function onError(e) {
     const img = e.target;
     if (!img || img.tagName !== 'IMG') return;

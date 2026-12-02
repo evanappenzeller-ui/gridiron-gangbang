@@ -26,7 +26,7 @@ const WHO = {mason: {me: 'mason'}, evan: {me: 'evan'}, guest: {me: 'none', guest
         assert.deepEqual(ids.still, ['17-0', 'drill', 'kick', 'return']);
         assert.deepEqual(ids.pins, ['tip']);
         assert.deepEqual(ids.new, r.who === 'visitor' ? ['blitz', 'keep'] : ['dynasty', 'blitz', 'keep']);
-        assert.equal(ids.watch[0], 'media');
+        assert.deepEqual(ids.watch, ['latest'], 'the Media Room: its own section, one card');
         assert.deepEqual(d.rows.map(x => x.id), ['still', 'pins', 'new', 'watch']);
         const key = await p.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('gg-home:')));
         assert.deepEqual(key, [{mason: 'gg-home:m_mason:v1', evan: 'gg-home:m_evan:v1', guest: 'gg-home:g_70_61_74:v1', user: 'gg-home:u_ryan-stewart:v1', visitor: 'gg-home:visitor:v1'}[r.who]]);

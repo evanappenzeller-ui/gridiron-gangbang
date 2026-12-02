@@ -23,8 +23,8 @@ import {profileKey, guestKeyOf, TEST_RESET} from './realm-active.js';
 
 /** Every game Home shows: the ids of views/games.js GAMES, in its order (a kit check holds the two together). */
 export const IDS = ['puzzles', 'dynasty', '17-0', 'drill', 'kick', 'return', 'blitz', 'keep', 'media'];
-/** Favorites hold at most this many (every game). */
-export const PIN_MAX = 9;
+/** Favorites hold at most this many (every game but the Media Room, Home's own section since Dec 2 2026). */
+export const PIN_MAX = 8;
 /** A press conference is new for this long after this phone first saw it. */
 export const PRESS_NEW_MS = 72 * 3600e3;
 const VISIT_GAP = 30 * 60e3; // coming back to a game within this isn't another time played
@@ -44,6 +44,8 @@ const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 const num = x => typeof x === 'number' && Number.isFinite(x);
 const str = (x, max) => (typeof x === 'string' ? x.slice(0, max) : '');
 const isGame = id => typeof id === 'string' && IDS.includes(id);
+// (the Media Room is a section of Home of its own, Dec 2 2026, never a Favorite: a pin of it from before is let go)
+const pinnable = id => isGame(id) && id !== 'media';
 // A map by game: a null prototype, and only the stored object's own keys that are games (asked for by IDS, never by
 // walking what was stored), so a stored 'constructor' or '__proto__' never passes for one (the Blitz review's lesson).
 function byGame(v, each) {
@@ -58,7 +60,7 @@ export function clean(v, now = Date.now()) {
   const o = obj(v) || {}, today = dayOf(now), soon = +now + DAY_MS;
   const pk = typeof o.pk === 'string' && o.pk.length <= 40 ? o.pk : '';
   return {v: 1,
-    pins: [...new Set((Array.isArray(o.pins) ? o.pins : []).filter(isGame))].slice(0, PIN_MAX),
+    pins: [...new Set((Array.isArray(o.pins) ? o.pins : []).filter(pinnable))].slice(0, PIN_MAX),
     last: byGame(o.last, t => (num(t) && t > 0 && t <= soon ? t : undefined)),
     n: byGame(o.n, x => (num(x) && x >= 1 ? Math.min(N_MAX, Math.floor(x)) : undefined)),
     pl: byGame(o.pl, p => { p = obj(p); return p && p.d === today && Number.isInteger(p.r) && p.r >= 1 ? {d: today, r: p.r, up: ups(p.up)} : undefined; }),
@@ -189,7 +191,7 @@ export function setPins(ids, now = Date.now()) { return Array.isArray(ids) && wr
  *  refused write, and then nothing changed. */
 export function pin(id, now = Date.now()) {
   const pins = load(now).rec.pins;
-  return isGame(id) && (pins.includes(id) || (pins.length < PIN_MAX && writePins([...pins, id], now)));
+  return pinnable(id) && (pins.includes(id) || (pins.length < PIN_MAX && writePins([...pins, id], now)));
 }
 /** Takes a game out of Favorites. True once it's out (or wasn't in); false when the write was refused. */
 export function unpin(id, now = Date.now()) { return writePins(load(now).rec.pins.filter(x => x !== id), now); }

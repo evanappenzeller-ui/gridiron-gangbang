@@ -149,6 +149,50 @@ html.lite .dh-hero-art > img { box-shadow: 0 0 0 1px rgba(255,255,255,.12); }
   .dh-arr:not(:disabled):hover { background: var(--surface-3); }
 }
 
+/* The Media Room's section (Dec 2 2026, Evan: "Make the media room its own section on the home page and only preview
+   the latest video upload"): one card the page's width, dark on every skin like the Media Room itself: the newest
+   video's poster (a tile's size) and beside it what it is, with Watch; See all at the header's right opens the room. */
+.dh-all {
+  flex: none; margin-left: auto; align-self: center; display: inline-flex; align-items: center; gap: 2px; min-height: 32px; margin-block: -5px;
+  padding: 0 4px 0 10px; border-radius: 16px; font: 600 14px/18px var(--font-text); color: var(--tint);
+}
+.dh-all > .ic { width: 16px; height: 16px; }
+.dh-all:focus-visible { outline: 2px solid var(--tint); outline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) { .dh-all:hover { background: var(--fill); } }
+.dh-rm:empty { display: none; }
+.dh-cell-lv { width: 100%; max-width: 560px; scroll-snap-align: none; }
+.dh-tile.dh-lv {
+  display: flex; align-items: stretch; gap: 14px; padding: 10px; border-radius: calc(var(--r-card) + 6px);
+  background: #0b0f14; color: #fff; box-shadow: 0 14px 30px -16px rgba(0,0,0,.85);
+}
+@supports (color: color-mix(in srgb, red 50%, blue)) { .dh-tile.dh-lv { background: color-mix(in srgb, var(--gc, #2C3A55) 32%, #0b0f14); } }
+:root[data-light] .dh-tile.dh-lv { box-shadow: var(--pixel-shadow); }
+.dh-lv > .dh-art { flex: none; width: var(--dh-tile); box-shadow: none; }
+.dh-lv:focus-visible { outline: 2px solid var(--tint); outline-offset: 3px; }
+.dh-lv:focus-visible .dh-art { outline: none; }
+.dh-lv.is-pressed { transform: scale(.98); transition: transform 120ms ease-out; }
+.dh-lv.is-pressed .dh-art { transform: none; }
+@media (hover: hover) and (pointer: fine) { .dh-lv:hover .dh-art { transform: none; } }
+.dh-lv-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 2px 0; }
+.dh-lv-eb { font: 800 11px/14px var(--font-text); letter-spacing: .08em; color: rgba(255,255,255,.66); }
+.dh-lv-eb.is-new { color: #FFC531; }
+.dh-lv-nm {
+  margin-top: 6px; font: 700 18px/22px var(--font-text); color: #fff;
+  overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow-wrap: anywhere;
+}
+.dh-lv-st { margin-top: 4px; font: 600 13px/17px var(--font-text); color: rgba(255,255,255,.86); font-variant-numeric: tabular-nums; }
+.dh-lv-sub { margin-top: 2px; font: 500 13px/17px var(--font-text); color: rgba(255,255,255,.66); overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.dh-lv-fill { flex: 1 0 10px; }
+.dh-lv-go {
+  align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 16px 0 12px;
+  border-radius: 18px; background: #fff; color: #0b0f14; font: 700 15px/20px var(--font-text);
+}
+.dh-lv-go > .ic { width: 16px; height: 16px; }
+.dh-lv-st:empty { display: none; }
+@container app (max-width: 359px) { .dh-tile.dh-lv { gap: 10px; padding: 8px; } .dh-lv-nm { font-size: 16px; line-height: 20px; } }
+html.rm .dh-lv.is-pressed { transform: none; }
+@media (prefers-reduced-motion: reduce) { .dh-lv.is-pressed { transform: none; } }
+
 /* ---------------------------------------------------------------- Tiles */
 .dh-tile { display: block; width: 100%; text-align: left; color: inherit; touch-action: pan-x pan-y; scroll-margin: 24px 16px 112px; -webkit-tap-highlight-color: transparent; }
 .dh-tile:focus-visible { outline: none; }

@@ -1,5 +1,21 @@
 # Gridiron Gangbang: rules for working on this app
 
+## Home: the Media Room is its own section, the newest video only (December 2, 2026)
+
+Evan: "Make the media room its own section on the home page and only preview the latest video upload. The rest can be
+removed." Everyone. The last row, Watch, is now a section titled Media Room (`dash-model.js` `ROWS` 'watch'), holding one
+card the page's width (`latestCell`, kind 'latest', key 'latest'; `dashboard.js` `latestHTML`, `.dh-lv` in
+`css/views/dashboard.css`, dark on every skin): the newest video's poster (`latestOf`: the press conference of the latest
+week of the newest season; with none, the first video), LATEST VIDEO (NEW VIDEO and a gold dot while the press-conference
+signal is on that video), its title, "Week 13" (with "12 min left" or "Watched"), its game line and Watch (Resume when part
+watched); the card opens its title page (`/puzzles/media?v=<id>`), and See all at the header's right opens the Media Room.
+Until the videos are in, the same card is the Media Room itself (Open), so a video arriving is a patch, not a reshape.
+Gone: the Media Room's tile, the up-to-five episodes after it (`episodesOf`, `EPISODES_MAX`), the Media Room as the hero (a
+new press conference and NEW no longer lead: `heroOf` skips 'watch' games) and as a Favorite (`core/home-record.js`
+`pinnable`: a stored Media Room pin is let go on read, `PIN_MAX` 8). Verify `node tools/home/check-dash-rules.cjs`,
+`node tools/home/check-home-record.cjs`, `node tools/home/check-dashboard.cjs` and `node tools/media/check-media-room.cjs`.
+This supersedes the dashboard section's Watch row, the Media Room in the hero's rule 4 and 6, and its tile below.
+
 ## Home: a console dashboard (December 2, 2026)
 
 Evan: "The floating games you swipe through seems old school. What is a new digital design for something like this?", then

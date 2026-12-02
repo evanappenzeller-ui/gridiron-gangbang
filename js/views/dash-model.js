@@ -26,7 +26,8 @@
 //               live     dynasty  made here from `live`, never passed in
 //               raid     keep     {n: how many, by: the raider's name (one raid), at: when (ms)}
 //               passed   any board game {by: who passed you (a name)}
-//               presser  media    {item: {id: 'press:<key>', title, line, poster}}, views/media.js's item
+//               presser  media    {item: {id: 'press:<key>', title, line, poster}}, views/media.js's item (NEW VIDEO on
+//                                  the Media Room's card while it's that card's video)
 //               upgrade  keep     a finished upgrade not looked at yet
 //               pack     dynasty  today's free pack not taken yet
 //   live      a Rivals live battle or challenge, or null: {k: 'challenge', id, from, name} (core/rivals-live.js
@@ -43,7 +44,8 @@
 //   newDay    daily.checkDay(): the day has moved on from the puzzles that are loaded.
 //   now       the time (ms).
 //   left      ms to local midnight (board.js msToMidnight()): every "{left} to go".
-//   episodes  what there is to watch, as views/media.js catalogueOf() lists it (press conferences newest week first,
+//   episodes  what there is to watch (the Media Room's card shows the newest: latestOf), as views/media.js
+//             catalogueOf() lists it (press conferences newest week first,
 //             then the Happy Meals): [{id, kind: 'press' | 'meal', title, line, badge ('WK 12', '#1'), poster, week,
 //             year, w}], w: core/media.js watched(id) ({t, d, at, done}) or null.
 //   accent    optional: views/games.js ACCENT ({id: '#B5452F'}); given, the hero and every tile carry it as gc.
@@ -54,23 +56,26 @@
 //   hero   {id, tier (the rule that chose it, 1-8), eyebrow, test (its sandbox: the eyebrow has "TEST PLAY · " and the
 //          dot is gold), name, status: [line], foot: {bar: [{f, p}] | null, marks: ['LIVE' | 'NEW' | 'BETA' | 'TEST']},
 //          play: {label, aria, disabled, to}, more: {kind: 'hub', id, icon: 'trophy' | 'info', aria} |
-//          {kind: 'decline', id (the challenge's), icon: 'close', aria} | null (the Media Room: no page),
+//          {kind: 'decline', id (the challenge's), icon: 'close', aria} | null,
 //          art, artPos (object-position), bg, gc, announce ("Up next: 17–0")}
 //          line: {text, parts: [{t} | {t, cd: true, soon}]}: cd is the time to midnight (a [data-dh-cd] span, ticked
 //          by the dashboard; soon: under an hour, gold); text is the whole line.
 //          to:   {kind: 'play', id} (as the game's own Play: Daily Puzzles into today's run, the others their page) |
 //                {kind: 'path', path, id} | {kind: 'retry'} | {kind: 'reload'} | {kind: 'accept', inv: {id, from, name}}
 //                | null (disabled: loading)
-//   rows   [{id: 'still' | 'keep' | 'pins' | 'new' | 'done' | 'watch', title, meta: line | null, cells}], in that
-//          order, an empty row left out. cells:
+//   rows   [{id: 'still' | 'keep' | 'pins' | 'new' | 'done' | 'watch', title, meta: line | null, cells, all?}], in
+//          that order, an empty row left out. 'watch' is the Media Room's own section (titled so): one 'latest' cell,
+//          and all: {label: 'See all', aria, to: {kind: 'path', path: '/puzzles/media'}} (the header's link). The
+//          Media Room is never the hero, a tile or a Favorite. cells:
 //            {kind: 'game', key (the id; 'fav:<id>' in Favorites), id, row, name, st (the line under the name), hot (st
 //             is a signal's: gold), chip: {text, tone: 'neutral' | 'wait' | 'live', gold} | null, mark: 'TEST' | 'BETA'
 //             | 'NEW' | '', dot: 'live' | 'wait' | '', star (pinned, shown outside Favorites when there's no dot),
 //             pinned, bar: [{f, p}] | null, label (the whole tile, spoken), hint: 'dh-hint-pin' | 'dh-hint-move',
-//             art, gc, eager (one of the first rendered row's first four),
-//             to: {kind: 'hub', id} | {kind: 'path', path, id} (the Media Room has no page)}
-//            {kind: 'episode', key: 'ep:<item id>', id, row, name, st, mark ('WK 12'), share (0..1 watched), poster,
-//             artPos, label, eager, to: {kind: 'path', path: '/puzzles/media?v=<item id>'}}
+//             art, gc, eager (one of the first rendered row's first four), to: {kind: 'hub', id}}
+//            {kind: 'latest', key: 'latest', id (the video's item id; '' till the videos are in), row: 'watch', eyebrow
+//             ('LATEST VIDEO' | 'NEW VIDEO' | 'MEDIA ROOM'), name, st ('Week 13 · 12 min left'), sub (the game line
+//             under it, or ''), mark ('WK 13'), dot ('wait' while new | ''), share (0..1 watched), go ('Watch' |
+//             'Resume' | 'Open'), poster, artPos, label, gc, eager, to: {kind: 'path', path: '/puzzles/media?v=<id>'}}
 //            {kind: 'tip', key: 'tip', row, text, hide: {aria}} (Favorites' placeholder, alone in its row)
 //   pages  {id: {id, eyebrow, test, name, status, foot, play, more, art, artPos, bg, gc}}: every game worded as if it
 //          led (a game's page header and its Play; the hero is pages[its id] with tier and announce).
@@ -79,7 +84,7 @@
 //   ids    the games' ids, in order;  shape: shapeOf(plan).
 //
 // Also exported: statusOf (one tile's words), playOf (a game's Play), signal, liveSignal, spoken, until, ago, isFresh,
-// episodesOf, shapeOf, cellSig, and the constants below.
+// latestOf, shapeOf, cellSig, and the constants below.
 
 // ============================================================================ Switches and constants
 /** Daily Puzzles leads until it's finished, then the hero moves on (Evan, Nov 11 2026: "Make the daily puzzles the
@@ -87,8 +92,6 @@
 export const HERO_PUZZLES_ALL_DAY = false;
 /** A game that goes on and was never opened by this profile wears NEW (as a game just released does). */
 export const NEW_UNOPENED = true;
-/** The Watch row shows at most this many episodes after the Media Room's tile. */
-export const EPISODES_MAX = 5;
 /** "Jump back in" reaches this far back. */
 export const RECENT_MS = 7 * 864e5;
 /** The signals: w, the weight (the heavier leads its row and, of two on a game, is the one shown); chip and its tone. */
@@ -103,8 +106,10 @@ export const SIG = {
 /** The rows, in the order they stand. */
 export const ROWS = [
   {id: 'still', title: 'Still to play today'}, {id: 'keep', title: 'Keep playing'}, {id: 'pins', title: 'Favorites'},
-  {id: 'new', title: 'New'}, {id: 'done', title: 'Played today'}, {id: 'watch', title: 'Watch'}
+  {id: 'new', title: 'New'}, {id: 'done', title: 'Played today'}, {id: 'watch', title: 'Media Room'}
 ];
+/** The Media Room's section: its card's words before anything to watch is in, and its header's link. */
+export const MEDIA = {pitch: 'Press conferences and Happy Meals', all: 'See all', allAria: 'Open the Media Room'};
 /** Favorites' placeholder, before anything's pinned. */
 export const TIP = {text: 'Hold any game to pin it here', hide: 'Hide this tip'};
 // What a game says before it's been played or opened.
@@ -194,7 +199,8 @@ function contextOf(input) {
   c.has = id => c.ids.includes(id);
   c.game = id => games.find(g => g.id === id) || null;
   c.at = id => c.ids.indexOf(id); // (GAMES order)
-  c.pins = [...new Set((Array.isArray(rec.pins) ? rec.pins : []).filter(id => c.has(id)))];
+  // (the Media Room is a section of its own, never a tile: a pin from before stays in the record, unshown)
+  c.pins = [...new Set((Array.isArray(rec.pins) ? rec.pins : []).filter(id => c.has(id) && c.game(id).kind !== 'watch'))];
   c.pinned = Array.isArray(rec.pins) && rec.pins.length > 0; // (anything pinned at all: the tip's gone)
   c.live = c.has('dynasty') && inp.live && (inp.live.k === 'battle' || inp.live.k === 'challenge') ? inp.live : null;
   c.opened = id => Number(c.last[id]) > 0;
@@ -416,7 +422,9 @@ function pageOf(c, g) {
 function heroOf(c) {
   const kind = id => c.state(id).kind, order = (a, b) => c.at(a.id) - c.at(b.id);
   const lastOf = g => Number(c.last[g.id]) || 0;
-  const daily = c.games.filter(g => g.kind === 'daily'), P = c.game('puzzles');
+  // (the Media Room never leads: it has its own section, its newest video there, NEW on it when it's new)
+  const games = c.games.filter(g => g.kind !== 'watch');
+  const daily = games.filter(g => g.kind === 'daily'), P = c.game('puzzles');
   // 1. Daily Puzzles until it's finished (while it loads too, and when a new day's are waiting)
   if (P && (c.newDay || kind('puzzles') !== 'done' || c.allDay)) return [P, kind('puzzles') === 'done' && !c.newDay ? 8 : 1];
   // 2. a live Rivals battle or challenge
@@ -424,46 +432,59 @@ function heroOf(c) {
   // 3. a daily game under way: the one opened last
   const going = daily.filter(g => kind(g.id) === 'started').sort((a, b) => lastOf(b) - lastOf(a) || order(a, b));
   if (going.length) return [going[0], 3];
-  // 4. something waiting: a raid, being passed on a game you can run again, a new press conference. Being passed on
-  // a one-a-day game never leads (it can't be played again): it moves that tile instead.
-  const waiting = c.games.map(g => ({g, s: c.sig(g.id)})).filter(x => x.s && (x.s.k === 'raid' || x.s.k === 'presser' || (x.s.k === 'passed' && x.g.kind !== 'daily')))
+  // 4. something waiting: a raid, being passed on a game you can run again. Being passed on a one-a-day game never
+  // leads (it can't be played again): it moves that tile instead.
+  const waiting = games.map(g => ({g, s: c.sig(g.id)})).filter(x => x.s && (x.s.k === 'raid' || (x.s.k === 'passed' && x.g.kind !== 'daily')))
     .sort((a, b) => b.s.w - a.s.w || (Number(b.s.at) || 0) - (Number(a.s.at) || 0) || order(a.g, b.g));
   if (waiting.length) return [waiting[0].g, 4];
   // 5. a daily game not played today: the one played most
   const todo = daily.filter(g => kind(g.id) !== 'done').sort((a, b) => c.plays(b.id) - c.plays(a.id) || order(a, b));
   if (todo.length) return [todo[0], 5];
   // 6. something new: just released or in beta, and never opened here (the just released first)
-  const fresh = c.games.filter(g => (c.fresh(g) || g.beta) && !c.opened(g.id) && g.kind !== 'daily').sort((a, b) => (c.fresh(b) ? 1 : 0) - (c.fresh(a) ? 1 : 0) || order(a, b));
+  const fresh = games.filter(g => (c.fresh(g) || g.beta) && !c.opened(g.id) && g.kind !== 'daily').sort((a, b) => (c.fresh(b) ? 1 : 0) - (c.fresh(a) ? 1 : 0) || order(a, b));
   if (fresh.length) return [fresh[0], 6];
   // 7. a game that goes on: something ready in it (a finished upgrade, a free pack) or opened this week
   const ready = g => { const s = c.sig(g.id); return s && (s.k === 'upgrade' || s.k === 'pack') ? s.w : 0; };
-  const back = c.games.filter(g => g.kind === 'anytime' && (ready(g) || (lastOf(g) > 1 && c.now - lastOf(g) <= RECENT_MS)))
+  const back = games.filter(g => g.kind === 'anytime' && (ready(g) || (lastOf(g) > 1 && c.now - lastOf(g) <= RECENT_MS)))
     .sort((a, b) => ready(b) - ready(a) || lastOf(b) - lastOf(a) || order(a, b));
   if (back.length) return [back[0], 7];
   // 8. done for today
-  return [P || c.games[0] || null, 8];
+  return [P || games[0] || null, 8];
 }
 
-// ============================================================================ The Watch row's episodes (§6)
+// ============================================================================ The Media Room's section (§6)
+// (Dec 2 2026, Evan: "Make the media room its own section on the home page and only preview the latest video upload.
+// The rest can be removed")
 // Part way through, as core/media.js resumeAt has it: past the first 5 s, more than 10 s from the end, not finished.
 const continuing = e => { const w = e && e.w; return !!w && !w.done && Number(w.d) > 0 && w.t >= 5 && w.t < w.d - 10; };
-/** The episodes Home shows, at most EPISODES_MAX: what's part-watched (the latest watched first), then the press
- *  conferences not watched at all (the newest week first). */
-export function episodesOf(episodes, max = EPISODES_MAX) {
+/** The newest video: the press conference of the latest week (the newest season first); with none, the first
+ *  there is (a Happy Meal). null: nothing to watch yet. */
+export function latestOf(episodes) {
   const list = (Array.isArray(episodes) ? episodes : []).filter(e => e && typeof e.id === 'string');
-  const on = list.filter(continuing).sort((a, b) => (Number(b.w.at) || 0) - (Number(a.w.at) || 0));
-  const fresh = list.map((e, i) => ({e, i})).filter(x => x.e.kind === 'press' && !x.e.w)
-    .sort((a, b) => (Number(b.e.year) || 0) - (Number(a.e.year) || 0) || (Number(b.e.week) || 0) - (Number(a.e.week) || 0) || a.i - b.i).map(x => x.e);
-  return [...on, ...fresh].slice(0, Math.max(0, max));
+  const press = list.map((e, i) => ({e, i})).filter(x => x.e.kind === 'press')
+    .sort((a, b) => (Number(b.e.year) || 0) - (Number(a.e.year) || 0) || (Number(b.e.week) || 0) - (Number(a.e.week) || 0) || a.i - b.i);
+  return press.length ? press[0].e : list[0] || null;
 }
-function episodeCell(e) {
+// The section's one card: the newest video (or, till the videos are in, the Media Room itself). Its key never changes,
+// so a newer video coming in is written over it in place.
+function latestCell(c) {
+  const g = c.game('media'), e = latestOf(c.episodes), sig = c.sig('media');
+  const base = {kind: 'latest', key: 'latest', row: 'watch', eager: false, gc: c.accent.media || ''};
+  if (!e) {
+    return {...base, id: '', eyebrow: 'MEDIA ROOM', name: g.name, st: MEDIA.pitch, mark: '', dot: '', share: 0, go: 'Open',
+      poster: g.tile || '', artPos: '50% 0', label: `${g.name}. ${MEDIA.pitch}.`, to: {kind: 'path', path: '/puzzles/media'}};
+  }
   const w = e.w, on = continuing(e), mins = on ? Math.max(1, Math.ceil((w.d - w.t) / 60)) : 0;
+  const isNew = !!(sig && sig.k === 'presser' && sig.item && sig.item.id === e.id && !w);
   const week = e.kind === 'press' && Number(e.week) > 0 ? `Week ${e.week}` : '';
-  const st = on ? `${mins} min left` : w && w.done ? 'Watched' : !w && week ? `${week} · new` : week || e.line || '';
-  const say = on ? `${plural(mins, 'minute')} left` : w && w.done ? 'Watched' : !w && week ? `${week}, new` : week || e.line || '';
-  return {kind: 'episode', key: 'ep:' + e.id, id: e.id, row: 'watch', name: e.title || '', st, mark: e.badge || '',
-    share: on ? Math.max(0, Math.min(1, w.t / w.d)) : w && w.done ? 1 : 0, poster: e.poster || '', artPos: '50% 30%',
-    label: [e.title || 'Video', say].filter(Boolean).join('. ') + '.', eager: false, to: {kind: 'path', path: `/puzzles/media?v=${e.id}`}};
+  const how = on ? `${mins} min left` : w && w.done ? 'Watched' : '';
+  const said = on ? `${plural(mins, 'minute')} left` : how;
+  const line = e.line && e.line !== week ? e.line : '';
+  return {...base, id: e.id, eyebrow: isNew ? 'NEW VIDEO' : 'LATEST VIDEO', name: e.title || 'Video', st: dot2(week, how) || line,
+    sub: week || how ? line : '', mark: e.badge || '', dot: isNew ? 'wait' : '', share: on ? Math.max(0, Math.min(1, w.t / w.d)) : w && w.done ? 1 : 0,
+    go: on ? 'Resume' : 'Watch', poster: e.poster || g.tile || '', artPos: '50% 30%',
+    label: [`${isNew ? 'New video' : 'Latest video'}: ${e.title || 'Video'}`, week, line, said].filter(Boolean).join('. ') + '.',
+    to: {kind: 'path', path: `/puzzles/media?v=${e.id}`}};
 }
 
 // ============================================================================ The rows (§4)
@@ -488,19 +509,16 @@ function rowsOf(c, heroId) {
     pins: c.pins.map(id => c.game(id)),
     new: rest.filter(g => g.kind === 'anytime' && !c.opened(g.id) && !weight(g)).sort((a, b) => (c.fresh(b) ? 1 : 0) - (c.fresh(a) ? 1 : 0) || order(a, b)),
     done: rest.filter(g => g.kind === 'daily' && kind(g.id) === 'done').sort((a, b) => lead(a, b) || order(a, b)),
-    watch: rest.filter(g => g.kind === 'watch')
+    watch: [] // (the Media Room's section: its own card, below)
   };
   const still = lists.still.length, L = t => lineOf(t, c.left);
   const metas = {still: still ? L(`${nf(still)} left · resets in {left}`) : null, done: L('New games in {left}')};
-  // (the hero's own video, when a press conference leads, isn't shown twice)
-  const heroSig = heroId ? c.sig(heroId) : null, lead0 = heroSig && heroSig.k === 'presser' && heroSig.item ? heroSig.item.id : '';
-  const eps = c.has('media') ? episodesOf(c.episodes.filter(e => e.id !== lead0)).map(episodeCell) : [];
   const rows = [];
   ROWS.forEach(r => {
     let cells = lists[r.id].map(g => gameCell(c, g, r.id));
-    if (r.id === 'watch') cells = [...cells, ...eps];
+    if (r.id === 'watch') cells = c.has('media') ? [latestCell(c)] : [];
     if (r.id === 'pins' && !cells.length && !c.pinned && !c.tip) cells = [{kind: 'tip', key: 'tip', row: 'pins', text: TIP.text, hide: {aria: TIP.hide}}];
-    if (cells.length) rows.push({id: r.id, title: r.title, meta: metas[r.id] || null, cells});
+    if (cells.length) rows.push({id: r.id, title: r.title, meta: metas[r.id] || null, cells, ...(r.id === 'watch' ? {all: {label: MEDIA.all, aria: MEDIA.allAria, to: {kind: 'path', path: '/puzzles/media'}}} : {})});
   });
   const first = rows.find(r => r.cells.some(x => x.kind !== 'tip'));
   if (first) first.cells.filter(x => x.kind !== 'tip').slice(0, 4).forEach(x => { x.eager = true; });
@@ -515,7 +533,7 @@ export const shapeOf = plan => `${plan && plan.hero ? `${plan.hero.id}@${plan.he
 export function cellSig(x) {
   if (!x) return '';
   if (x.kind === 'tip') return 'tip|' + x.text;
-  if (x.kind === 'episode') return ['ep', x.mark, x.share ? x.share.toFixed(3) : 0, x.name, x.st, x.label, x.poster].join('|');
+  if (x.kind === 'latest') return ['lv', x.id, x.eyebrow, x.mark, x.dot, x.share ? x.share.toFixed(3) : 0, x.name, x.st, x.sub || '', x.go, x.label, x.poster, x.artPos].join('|');
   return [x.mark, x.dot, x.star ? 1 : 0, x.chip ? `${x.chip.text}/${x.chip.tone}/${x.chip.gold ? 1 : 0}` : '', x.bar ? x.bar.map(b => `${(Number(b.f) || 0).toFixed(3)}${b.p ? 'p' : ''}`).join(',') : '',
     x.name, x.st, x.hot ? 1 : 0, x.label, x.art, x.hint].join('|');
 }
