@@ -1,5 +1,23 @@
 # Gridiron Gangbang: rules for working on this app
 
+## Keepfall: suggested upgrades (December 2, 2026)
+
+Evan: "Add a suggested upgrade section to the Keepfall game". Everyone. Build opens with **Suggested upgrades** above the
+shop (`views/realm.js` `suggestedHTML`, in `shopHTML`; styles `.rl-sug*` at the end of `css/views/realm.css`): up to four
+rows, each a building with its level now and next, why (gold), what the level gives (`upgradeBenefit`), its cost and time,
+and a state pill: Ready (green edge), Builder busy, Training under way, "650 more Ale", or "Needs more Gold storage". A row
+goes to the building's card and spends nothing; the card's Upgrade is where it's paid, as ever. While the builder is on a
+job the heading says when he's free and nothing is Ready. `core/realm.js` `suggestedUpgrades(s, now, max = 4)` (pure)
+picks them: only buildings that are up, the lowest of each kind, never one that needs a higher Castle, is at its top, is
+under way or is a hut; what can start now first, then by what it's for: the Castle till raids open (level 3), storage
+that's in the way (the Castle's or another's next level costs more than the realm holds: the reason names it) or 90% full,
+mines and breweries, a barracks whose next level opens a soldier, the war camp, the hatchery, the weakest defense, other
+storage, the Castle (second once everything else is as high as this Castle allows, sooner from 70%), walls. The "Next
+step" button over the lot is unchanged. Verify `node tools/realm/check-suggested.cjs` (optional `--shots=<dir>`: the rule
+on staged realms, Evan and Mason; the section above the shop, a row to its card spending nothing, the card's Upgrade, the
+builder busy, 320 px, Enter). `tools/realm/check-ui.cjs` stops at its two Keepfall kit checks that already fail as Evan,
+the same with and without this change.
+
 ## Home: a console dashboard (December 2, 2026)
 
 Evan: "The floating games you swipe through seems old school. What is a new digital design for something like this?", then
