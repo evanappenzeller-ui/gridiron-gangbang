@@ -20,8 +20,8 @@ export const nf = n => Math.round(n).toLocaleString('en-US');
 export const CATALOG = {
   drive: {f: 'yards', k: 'run', m: 'yd', min: 1, n: [250, 500, 900, 1500, 2200], full: 'Go {n} yards in one run', short: 'Go {n} yds in a run', help: "A Head Start's yards don't count."},
   haul: {f: 'yards', k: 'all', m: 'yd', min: 1, n: [1000, 2500, 5000, 8000, 12000], full: 'Go {n} yards in all', short: 'Go {n} yds in all', help: "A Head Start's yards don't count."},
-  grab: {f: 'coins', k: 'run', m: 'coins', min: 1, n: [30, 60, 100, 150, 220], full: 'Grab {n} coins in one run', short: 'Grab {n} coins in a run', help: "Coins picked up after a Head Start. Level rewards don't count."},
-  purse: {f: 'coins', k: 'all', m: 'coins', min: 1, n: [200, 450, 800, 1300, 2000], full: 'Grab {n} coins in all', short: 'Grab {n} coins in all', help: "Coins picked up after a Head Start. Level rewards don't count."},
+  grab: {f: 'coins', k: 'run', m: 'coins', min: 1, n: [30, 60, 100, 150, 220], full: 'Grab {n} coins in one run', short: 'Grab {n} coins in a run', help: "Coins you pick up. Not a Head Start's, nor a level's reward."},
+  purse: {f: 'coins', k: 'all', m: 'coins', min: 1, n: [200, 450, 800, 1300, 2000], full: 'Grab {n} coins in all', short: 'Grab {n} coins in all', help: "Coins you pick up. Not a Head Start's, nor a level's reward."},
   sweep: {f: 'coins', k: 'run', m: 'sweep', min: 2, n: [2, 4, 7, 10, 14], full: 'Clear {n} coin patterns in one run', short: 'Clear {n} coin patterns', help: 'Every coin of a pattern, none left behind.'},
   dodge: {f: 'fire', k: 'run', m: 'dodge', min: 1, n: [3, 6, 10, 16, 24], full: 'Dodge {n} flaming footballs in one run', short: 'Dodge {n} footballs in a run', help: "Counts once it's flown past you, not while you're blinking."},
   dodges: {f: 'fire', k: 'all', m: 'dodge', min: 1, n: [12, 25, 45, 70, 100], full: 'Dodge {n} flaming footballs in all', short: 'Dodge {n} footballs in all', help: "Counts once it's flown past you, not while you're blinking."},
@@ -29,7 +29,8 @@ export const CATALOG = {
   rides: {f: 'rides', k: 'run', m: 'rides', min: 1, n: [1, 2, 3, 4, 5], full: 'Pick up {n} rides in one run', short: 'Pick up {n} rides in a run', one: ['Pick up a ride in one run', 'Pick up a ride'], help: 'Crates give rides.'},
   wrecks: {f: 'rides', k: 'all', m: 'wrecks', min: 2, n: [1, 3, 5, 8, 12], full: 'Wreck {n} rides in all', short: 'Wreck {n} rides in all', one: ['Wreck a ride', 'Wreck a ride'], help: 'A ride wrecks when it takes a hit for you.'},
   hops: {f: 'rides', k: 'all', m: 'hops', min: 2, n: [8, 15, 25, 40, 60], full: 'Hop {n} times on the Buggy or the Truck', short: 'Hop {n} times on a ride', help: 'Tap to hop on the Buggy or the Truck.'},
-  lines: {f: 'line', k: 'all', m: 'lines', min: 3, n: [1, 2, 3, 5, 7], full: 'Get past the first-down line {n} times', short: 'Beat the line {n} times', one: ['Get past the first-down line once', 'Beat the line once'], help: 'Be in the run, not blinking, when the beam goes off.'},
+  // (the line only comes from 267 yards on, rarely at first: from level 7, where runs go far enough to meet it)
+  lines: {f: 'line', k: 'all', m: 'lines', min: 7, n: [1, 1, 2, 3, 5], full: 'Get past the first-down line {n} times', short: 'Beat the line {n} times', one: ['Get past the first-down line once', 'Beat the line once'], help: 'Every beam of it gone off without touching you or blinking through you. It comes from 267 yards on.'},
   air: {f: 'style', k: 'run', m: 'air', min: 1, n: [75, 150, 250, 400, 600], full: 'Fly {n} yards in one flight without landing', short: 'Fly {n} yds without landing', help: 'On foot, from leaving the turf to landing. A ride or a Second Wind starts it over.'},
   turf: {f: 'style', k: 'run', m: 'turf', min: 2, n: [40, 100, 200, 350, 550], full: 'Run {n} yards on the turf in one run', short: 'Run {n} yds on the turf', help: 'Feet on the turf, not on a ride.'}
 };
@@ -94,7 +95,7 @@ function deal(st, i, key, avoid = null) {
 export function state(ch, key = B.profileKey()) {
   const c = B.cleanCh(ch), fams = new Set(), ids = new Set();
   const st = {v: 1, xp: c.xp, lv: Math.max(c.lv, 1), n: c.n, sw: c.sw, last: c.last.slice(), a: c.a.map(x => {
-    const cat = x && CATALOG[x.id];
+    const cat = x && Object.hasOwn(CATALOG, x.id) ? CATALOG[x.id] : null; // (own entries only: never 'constructor')
     if (!cat || ids.has(x.id) || fams.has(cat.f)) return null;
     ids.add(x.id); fams.add(cat.f);
     return {id: x.id, t: x.t, p: x.p};

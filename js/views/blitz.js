@@ -62,7 +62,7 @@ const GOAL_ICON = {
   air: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c3 4 6.2 6 6.2 11a6.2 6.2 0 0 1-12.4 0c0-3 2-4 2.6-6 .7 1.8 2 2.5 2 2.5 0-3 .6-5 1.6-7.5z" fill="#FF8A1E"/><path d="M12 11c1.4 2 3.1 3 3.1 5.1a3.1 3.1 0 0 1-6.2 0c0-2 1.7-3.1 3.1-5.1z" fill="#FFE27A"/></svg>`,
   turf: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 16c0-3.2 1.2-6.4 3.4-7.4l3 3 3.2-1 4 2.1c3 1 5.4 2 5.4 4.1V18H2.5z" fill="#E8EDF5"/><path d="M6.5 11.5l2.3 2.2M10 10.8l1.5 2.4" stroke="#C2202C" stroke-width="1.3"/><path d="M4 18.3h2v2.2H4zM9 18.3h2v2.2H9zM14 18.3h2v2.2h-2zM19 18.3h1.6v2.2H19z" fill="#9AA4B2"/></svg>`
 };
-const goalIcon = id => GOAL_ICON[id === 'air' || id === 'turf' ? id : (CH.CATALOG[id] || {}).f] || '';
+const goalIcon = id => GOAL_ICON[id === 'air' || id === 'turf' ? id : Object.hasOwn(CH.CATALOG, id) ? CH.CATALOG[id].f : ''] || '';
 const CHECK = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 // a level's place: the level, its title, the XP into it and what the next one needs
 function lvInfo(ch) {
@@ -266,7 +266,7 @@ function goalsBlockHTML(s) {
   if (g && g.done.length) {
     const sum = g.done.reduce((a, d) => a + d.xp, 0), words = g.done.map(d => d.short);
     const vis = g.done.length === 1 ? `Done: ${words[0]}` : `${g.done.length} done: ${words.join(', ')}`;
-    h += `<p class="bb-gr-done" aria-label="${esc(`Done this run: ${g.done.map(d => d.word).join('; ')}. ${sum} XP.`)}">${CHECK}<span aria-hidden="true">${esc(vis)} · +${nf(sum)} XP</span></p>`;
+    h += `<p class="bb-gr-done"><span class="sr-only">${esc(`Done this run: ${g.done.map(d => d.word).join('; ')}. ${sum} XP.`)}</span>${CHECK}<span aria-hidden="true">${esc(vis)} · +${nf(sum)} XP</span></p>`;
   }
   h += `<ul class="bb-gl">` + st.a.map((slot, j) => {
     const c = CH.CATALOG[slot.id], isNew = !g || g.fresh.includes(j) || g.start[j] !== slot.id, v = CH.valueOf(slot.id, m), n = CH.targetOf(slot);
@@ -352,17 +352,28 @@ function scrollLevels(rows) {
   const now = rows.querySelector('[data-bb-lvnow]');
   rows.scrollTop = now ? Math.max(0, now.offsetTop - rows.offsetTop - rows.clientHeight / 2 + now.offsetHeight / 2) : 0;
 }
-// a swap takes two taps: Swap, then Sure? (for 3 s)
+// a swap takes two taps: Swap, then Sure? (for 3 s; arming one puts any other back)
+function disarm(b) {
+  clearTimeout(b._t);
+  if (!b.dataset.armed) return;
+  delete b.dataset.armed; b.textContent = 'Swap'; b.setAttribute('aria-label', b.dataset.label || 'Swap');
+}
 function doSwap(s, b) {
   const i = Number(b.dataset.bbSwap);
   if (!b.dataset.armed) {
+    s.el.querySelectorAll('[data-bb-swap][data-armed]').forEach(disarm);
+    b.dataset.label = b.getAttribute('aria-label') || 'Swap';
     b.dataset.armed = '1'; b.textContent = 'Sure?'; b.setAttribute('aria-label', 'Sure? Tap again to swap');
-    clearTimeout(s.swapT); s.swapT = setTimeout(() => { if (b.isConnected) { delete b.dataset.armed; b.textContent = 'Swap'; } }, 3000);
+    clearTimeout(b._t); b._t = setTimeout(() => disarm(b), 3000);
     return;
   }
-  clearTimeout(s.swapT);
+  disarm(b);
   const res = CH.swap(i, B.profileKey());
-  if (!res.ok) { ui.toast(res.why === 'storage' ? 'This phone couldn’t save that, so nothing changed.' : res.why === 'used' ? 'Your swap for today is used. Another tomorrow.' : 'That can’t be swapped.'); return; }
+  if (!res.ok) {
+    ui.toast(res.why === 'storage' ? 'This phone couldn’t save that, so nothing changed.' : res.why === 'used' ? 'Your swap for today is used. Another tomorrow.' : 'That can’t be swapped.');
+    if (res.why === 'used') { const rows = s.el.querySelector('[data-bb-goalrows]'); if (rows) rows.innerHTML = goalsBody('goals', B.load(), B.profileKey()); }
+    return;
+  }
   const rows = s.el.querySelector('[data-bb-goalrows]');
   if (rows) {
     rows.innerHTML = goalsBody('goals', res.rec, B.profileKey());
@@ -382,7 +393,7 @@ function goalsTick(s) {
   pumpToast(s);
 }
 function pumpToast(s) {
-  if (s.toastOn || !s.toastQ.length || s.mode !== 'play') return;
+  if (s.toastOn || !s.toastQ.length || s.mode !== 'play' || !s.run || s.run.phase !== 'run') return;
   const slot = s.toastQ.shift(), el = s.el.querySelector('[data-bb-done]'), xp = CH.XP[slot.t - 1];
   if (!el) return;
   el.innerHTML = `<span class="sr-only">Challenge done: ${esc(CH.wordOf(slot))}. ${xp} XP.</span>`
@@ -1020,7 +1031,9 @@ function bind(s) {
       const what = lw.dataset.bbLvwear, res = SHOP.equip(what, s.resultKey || B.profileKey());
       if (!res.ok) { ui.toast('This phone couldn’t save that.'); return; }
       looks(s);
+      const li = lw.closest('li');
       lw.outerHTML = `<span class="bb-tag is-on">${ui.icon('check')}<span>On</span></span>`;
+      if (li) { li.tabIndex = -1; li.focus({preventScroll: true}); } // (focus stays in the card)
       ui.announce(`${nameOf(what)} on.`);
       return;
     }

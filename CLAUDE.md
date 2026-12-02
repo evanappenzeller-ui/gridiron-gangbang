@@ -8,7 +8,8 @@ and a review (each finding checked by a second agent).
 - **Challenges** (`core/blitz-challenges.js` `CATALOG`): 14 in 7 families (yards: `drive`, `haul`; coins: `grab`, `purse`,
   `sweep`; fire: `dodge`, `dodges`; chains: `skim`; rides: `rides`, `wrecks`, `hops`; line: `lines`; style: `air`, `turf`),
   each `run` kind (this run only; its `p` the best run) or `all` (a total from when it was dealt), five tiers of target, a
-  minimum level, full and short words (singular forms for 1) and a help line. Three at a time, each from a different
+  minimum level (the line's 7: it only comes from 267 yards on, rarely at first, so its targets are 1, 1, 2, 3, 5), full and
+  short words (singular forms for 1) and a help line. Three at a time, each from a different
   family. The first three are fixed (Go 250 yds in a run, Grab 30 coins in a run, Dodge 3 footballs in a run); after that a
   slot is dealt (`deal`, by an FNV-1a hash of the profile key and the deal count: `state()` is pure, a reload deals the
   same) from what the level allows, of a family the other two don't hold, never what it held (`last`) nor anything else that
@@ -19,7 +20,7 @@ and a review (each finding checked by a second agent).
   (`tally.c`), whole coin patterns (a pattern's coins share a group, `grp`; one missed or in a Head Start spoils it),
   footballs that flew past him (not through him, nor while he blinks), chains he passed within `SKIM` (18) units of their hit
   distance without touching (not while blinking), hops, first-down volleys beaten (the last row gone off, him not hit by it
-  or blinking), the longest flight on foot (`air`, a ride or a Second Wind starts it over) and yards on the turf; rides and
+  nor blinking through any of its beams: `lineThru`), the longest flight on foot (`air`, a ride or a Second Wind starts it over) and yards on the turf; rides and
   wrecks from `vehicles` and `crashes`; yards less a Head Start's (`ownYards`). `tallyOf(run)` gives them in yards.
 - **XP and levels:** a finished challenge gives `XP` by tier (100, 150, 200, 250, 300); level L to L+1 needs
   `min(1200, 100 + 100 L)`; titles Walk-On, Camp Body, Practice Squad, Scout Team, Special Teams, Backup, Rotation, Starter,
@@ -45,14 +46,22 @@ and a review (each finding checked by a second agent).
   confetti, read out), Continue or Escape to the run's card. The Challenges card: the level and what the next pays, then
   Challenges (each with its words, where it stands, its XP and help, Swap) or Levels (every title and its rewards, opened at
   yours). At 600 px tall or less the run's card drops its stats row; at 520 its rows (the header and what was done stay).
+- **A review** (each finding checked by a second agent) fixed: the line dealt from level 3 sat unmoved for dozens of runs
+  (now from 7, lower targets); a volley blinked through counted; a stored id like 'constructor' passed for a challenge and
+  broke the title and every bank (own keys only); a swap's reset kept "Sure?" for screen readers, and arming a second slot
+  left the first armed (each its own timer, one armed at a time, a refusal disarms); the run's card's done line was silent to
+  screen readers (hidden text, not a label on a paragraph); the level card ran past Continue on a short desktop window (its
+  rewards scroll); Wear dropped focus; a queued toast chimed in the tumble; reached levels were dimmed below AA.
 - **Leaderboard** (`core/blitz-board.js`): from level 2 the level rides beside the profile's days, `bb1.<profile key>.lv =
   {l, t}`, posted when it rises; the rows read "Lv 7 · " (the highest across a person's phones; `entryOf` skips it, so
   nothing that reads days, and no older build, takes it for one).
-Verify `node tools/blitz/check-challenges.cjs` (65 checks: the catalog, the curve, dealing, every tally staged on the real
+Verify `node tools/blitz/check-challenges.cjs` (66 checks: the catalog, the curve, dealing, every tally staged on the real
 core, settle, save with failures, moves, swap, the shop's level looks, the rules unchanged against the last build, the
 board) and `node tools/blitz/check-blitz.cjs` (a first-timer's title, the starter three, the toast once, Pause, level 2's
 card and coins, the run's card's block, the level posted once and shown, the Challenges card, a swap and a refused one, a
-locked look, level 5's Silver Streak worn, a refused bank, a run banked to the profile it started on, the title clearing him
+locked look, level 5's Silver Streak worn (focus kept), a refused bank, no toast in the tumble, a run banked to the profile it
+started on, arming one swap disarming another and a reset restoring its label, the level card's Continue on 1280 x 440 and
+1024 x 400 windows, the title clearing him
 and the run's card fitting with every challenge whole at 320 x 568, 360 x 640, 375 x 667, 375 x 812, 390 x 844, turned, and
 a desktop window).
 

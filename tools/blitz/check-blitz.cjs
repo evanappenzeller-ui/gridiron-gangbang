@@ -821,8 +821,9 @@ const real = e => !/ERR_FAILED|net::/.test(e); // (off-site requests are blocked
       await p.waitForSelector('.bb-over-card');
       await p.waitForTimeout(150);
       const blk = await p.evaluate(() => ({focus: document.activeElement && document.activeElement.hasAttribute('data-bb-play'), head: document.querySelector('.bb-gr-h small').textContent,
-        done: document.querySelector('.bb-gr-done span').textContent, news: document.querySelectorAll('.bb-gr .bb-new').length}));
+        done: document.querySelector('.bb-gr-done span[aria-hidden]').textContent, news: document.querySelectorAll('.bb-gr .bb-new').length}));
       assert.ok(blk.focus && blk.head === '+300 XP · 100/300' && /^3 done: /.test(blk.done) && blk.news === 3, `the run's card's challenges (${JSON.stringify(blk)})`);
+      assert.match(await p.$eval('.bb-gr-done .sr-only', e => e.textContent), /^Done this run: Go 250 yards in one run; Grab 30 coins in one run; Dodge 3 flaming footballs in one run\. 300 XP\.$/, 'what was done is read out in full');
       await shot(p, '42-over-challenges');
       // the level goes on the board under Mason's own key, once; his row reads Lv 2
       await p.waitForFunction(() => window.__posts.some(b => b.bb1 && b.bb1.m_mason && b.bb1.m_mason.lv), null, {timeout: 4000});
@@ -847,6 +848,15 @@ const real = e => !/ERR_FAILED|net::/.test(e); // (off-site requests are blocked
       await shot(p, '43-levels');
       await p.keyboard.press('ArrowLeft');
       const before = (await chRec()).ch;
+      const lbl = i => p.$eval(`[data-bb-swap="${i}"]`, b => [b.textContent, b.getAttribute('aria-label'), b.dataset.armed || '']);
+      const rest0 = await lbl(0);
+      await p.click('[data-bb-swap="0"]'); await p.click('[data-bb-swap="1"]');
+      const two = [await lbl(0), await lbl(1)];
+      assert.ok(two[0].join('|') === rest0.join('|') && two[1][0] === 'Sure?' && two[1][2] === '1', `arming one swap puts the other back (${JSON.stringify(two)})`);
+      await p.waitForTimeout(3300);
+      const reset = await lbl(1);
+      assert.ok(reset[0] === 'Swap' && /^Swap .+ for another challenge$/.test(reset[1]) && !reset[2], `an armed swap goes back after 3 s, its label too (${JSON.stringify(reset)})`);
+      assert.equal(JSON.stringify((await chRec()).ch), JSON.stringify(before), 'nothing swapped');
       await p.click('[data-bb-swap="1"]');
       assert.equal(await p.$eval('[data-bb-swap="1"]', b => b.textContent), 'Sure?', 'a swap asks first');
       await p.click('[data-bb-swap="1"]');
@@ -882,7 +892,8 @@ const real = e => !/ERR_FAILED|net::/.test(e); // (off-site requests are blocked
       await p.waitForSelector('.bb-up');
       const up5 = await p.evaluate(() => ({h: document.querySelector('.bb-up-h').textContent, rows: [...document.querySelectorAll('.bb-up-r b')].map(b => b.textContent), wear: !!document.querySelector('[data-bb-lvwear="suit:silver"]')}));
       assert.ok(up5.h === 'Special Teams' && up5.rows.join() === '+350 coins,Silver Streak' && up5.wear, `level 5's card (${JSON.stringify(up5)})`);
-      await p.click('[data-bb-lvwear="suit:silver"]');
+      await p.focus('[data-bb-lvwear="suit:silver"]'); await p.keyboard.press('Enter');
+      assert.ok(await p.evaluate(() => !!(document.activeElement && document.activeElement.closest('.bb-up'))), 'Wear: focus stays in the card');
       const silver = await p.evaluate(async () => {
         const B = await import('/js/core/blitz.js'), SP = await import('/js/views/blitz-sprites.js');
         await SP.loadAll();
@@ -907,6 +918,20 @@ const real = e => !/ERR_FAILED|net::/.test(e); // (off-site requests are blocked
       await p.evaluate(() => { Storage.prototype.setItem = window.__set; });
       const failed = await p.evaluate(() => ({note: document.querySelector('.bb-gr .bb-note').textContent, keys: ['gg-blitz:m_mason:v1', 'gg-blitz-shop:m_mason:v1', 'gg-blitz-ch:m_mason:v1'].map(k => localStorage.getItem(k)), up: !!document.querySelector('.bb-up')}));
       assert.ok(/couldn’t save this run/.test(failed.note) && !failed.up && failed.keys.every((k, i) => k === snap[i]), `a refused bank changes nothing (${failed.note})`);
+      // a toast still queued when he's hit never comes on in the tumble
+      await p.click('[data-bb-play]');
+      await until(p, "s.run && s.run.phase === 'run'", 6000);
+      await st(p, async s => {
+        const CH = await import('/js/core/blitz-challenges.js');
+        s.goals = CH.state({v: 1, xp: 0, lv: 1, n: 0, a: [null, null, null]}, 'm_mason'); s.goalsShown = new Set(); s.__played = [];
+        s.run.p.inv = 1e9; s.run.defT = 1e9; s.run.nextAt = s.run.nextTok = 1e12; s.run.ents = []; s.run.tally.dodge = 3; s.run.tally.c = 31;
+      });
+      await until(p, "s.toastOn && s.toastQ.length === 1", 3000);
+      await st(p, async s => { const B = await import('/js/core/blitz.js'), r = s.run; r.p.inv = 0; r.wind = 0; r.ents.push({k: 'zap', x: r.x + B.playerX(r.vw), y: r.p.y - 30, len: 200, ang: Math.PI / 2, spin: 0, t0: r.t}); });
+      await p.waitForSelector('.bb-over-card, .bb-up', {timeout: 9000});
+      assert.equal(await st(p, s => s.__played.filter(n => n === 'goal').length), 1, 'no toast (nor its chime) in the tumble');
+      if (await p.$('.bb-up')) await p.click('[data-bb-lvdone]');
+      await p.waitForSelector('.bb-over-card');
       // a run started as Mason, the phone switched to Evan in another tab mid-run: Mason's challenges count it
       await p.evaluate(async () => { const B = await import('/js/core/blitz.js'), r = B.load('m_mason'); B.save({...r, ch: {...r.ch, xp: 1540}}, 'm_mason'); }); // (the XP the refused run would have crossed with, back)
       const runs0 = (await chRec()).runs;
@@ -920,6 +945,30 @@ const real = e => !/ERR_FAILED|net::/.test(e); // (off-site requests are blocked
       assert.ok(sw2.mason === runs0 + 1 && sw2.evan.every(v => v === null), `the run is Mason's (${JSON.stringify(sw2)})`);
       assert.deepEqual(errors, [], 'challenges: no errors');
       await c.close();
+    }
+    // the level-up card on a short desktop window: its rewards scroll, Continue stays on screen and clickable
+    for (const [w, h] of [[1280, 440], [1024, 400]]) {
+      const ctx = await b.newContext({viewport: {width: w, height: h}, serviceWorkers: 'block'});
+      await ctx.route('https://**/*', r => r.abort());
+      await ctx.addInitScript(() => { localStorage.setItem('gg-me', 'evan'); localStorage.setItem('gg-welcome', '1'); localStorage.setItem('gg-release-3.0:evan', '1'); sessionStorage.setItem('gg-skip-title', '1');
+        if (!localStorage.getItem('gg-blitz-ch:m_evan:v1')) { localStorage.setItem('gg-blitz:m_evan:v1', JSON.stringify({best: 900, coins: 10, runs: 30, days: {}}));
+          localStorage.setItem('gg-blitz-ch:m_evan:v1', JSON.stringify({v: 1, xp: 7690, lv: 11, n: 30, sw: 0, a: [{id: 'drive', t: 4, p: 0}, {id: 'grab', t: 4, p: 0}, {id: 'dodge', t: 4, p: 0}], last: ['', '', '']})); } });
+      const q = await ctx.newPage(), errs = [];
+      q.on('pageerror', e => errs.push(e.message));
+      await boot(q, '#/puzzles/blitz');
+      await q.waitForSelector('.v-blitz .bb-title-card', {timeout: 20000});
+      await hook(q);
+      await q.click('[data-bb-play]');
+      await until(q, "s.run && s.run.phase === 'run'", 6000);
+      await st(q, s => { s.run.p.inv = 1e9; s.run.dist = 1600 * 12; });
+      await q.keyboard.press('Escape'); await q.click('[data-bb-quit]');
+      await q.waitForSelector('.bb-up'); await q.waitForTimeout(300);
+      const cont = await q.evaluate(() => { const b = document.querySelector('[data-bb-lvdone]').getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2, hit = document.elementFromPoint(x, y);
+        return {bottom: b.bottom, H: innerHeight, hit: !!(hit && hit.closest('[data-bb-lvdone]')), rows: document.querySelectorAll('.bb-up-r .bb-item').length}; });
+      assert.ok(cont.bottom <= cont.H && cont.hit && cont.rows === 3, `${w} x ${h}: the level-up card's Continue is on screen (${JSON.stringify(cont)})`);
+      await shot(q, `47-level-${w}x${h}`);
+      assert.deepEqual(errs, [], `${w} x ${h} level card: no errors`);
+      await ctx.close();
     }
     // challenges on a small phone and a turned one: the title clears him (a returning player, a two-line leader line, a Head
     // Start held), every title fits its cell, and the run's card shows every challenge whole at its hardest tier

@@ -64,7 +64,7 @@ const SPEC = {
   rides: ['rides', 'run', 'Pick up {n} rides in one run', 'Pick up {n} rides in a run', [1, 2, 3, 4, 5], 1, 'rides'],
   wrecks: ['rides', 'all', 'Wreck {n} rides in all', 'Wreck {n} rides in all', [1, 3, 5, 8, 12], 2, 'wrecks'],
   hops: ['rides', 'all', 'Hop {n} times on the Buggy or the Truck', 'Hop {n} times on a ride', [8, 15, 25, 40, 60], 2, 'hops'],
-  lines: ['line', 'all', 'Get past the first-down line {n} times', 'Beat the line {n} times', [1, 2, 3, 5, 7], 3, 'lines'],
+  lines: ['line', 'all', 'Get past the first-down line {n} times', 'Beat the line {n} times', [1, 1, 2, 3, 5], 7, 'lines'],
   air: ['style', 'run', 'Fly {n} yards in one flight without landing', 'Fly {n} yds without landing', [75, 150, 250, 400, 600], 1, 'air'],
   turf: ['style', 'run', 'Run {n} yards on the turf in one run', 'Run {n} yds on the turf', [40, 100, 200, 350, 550], 2, 'turf']
 };
@@ -72,11 +72,11 @@ const ONE = {rides: ['Pick up a ride in one run', 'Pick up a ride'], wrecks: ['W
   lines: ['Get past the first-down line once', 'Beat the line once']};
 const HELP = {
   drive: "A Head Start's yards don't count.", haul: "A Head Start's yards don't count.",
-  grab: "Coins picked up after a Head Start. Level rewards don't count.", purse: "Coins picked up after a Head Start. Level rewards don't count.",
+  grab: "Coins you pick up. Not a Head Start's, nor a level's reward.", purse: "Coins you pick up. Not a Head Start's, nor a level's reward.",
   sweep: 'Every coin of a pattern, none left behind.',
   dodge: "Counts once it's flown past you, not while you're blinking.", dodges: "Counts once it's flown past you, not while you're blinking.",
   skim: 'Fly within a hand of a chain without touching it.', rides: 'Crates give rides.', wrecks: 'A ride wrecks when it takes a hit for you.',
-  hops: 'Tap to hop on the Buggy or the Truck.', lines: 'Be in the run, not blinking, when the beam goes off.',
+  hops: 'Tap to hop on the Buggy or the Truck.', lines: 'Every beam of it gone off without touching you or blinking through you. It comes from 267 yards on.',
   air: 'On foot, from leaving the turf to landing. A ride or a Second Wind starts it over.', turf: 'Feet on the turf, not on a ride.'
 };
 // level: [title, XP to reach, coins, head, wind, item]
@@ -133,7 +133,8 @@ const BANNED = /mission|joyride|barry|\bstars?\b/i;
     for (const [id, [f, k, , , n, min, m]] of Object.entries(SPEC)) {
       const c = CH.CATALOG[id];
       assert.deepEqual({f: c.f, k: c.k, m: c.m, min: c.min, n: c.n}, {f, k, m, min, n}, id);
-      for (let i = 1; i < 5; i++) assert.ok(c.n[i] > c.n[i - 1], `${id}: targets rise`);
+      // (they rise, strictly over the tiers it can be dealt at: the line, from level 7, starts at tier 3)
+      for (let i = 1; i < 5; i++) assert.ok(c.n[i] > c.n[i - 1] || (i < CH.tierFor(c.min) && c.n[i] >= c.n[i - 1]), `${id}: targets rise`);
     }
   });
   await t('catalog', 'wording: full and short at every tier as tabled, the singular forms, no {n} left, short at most 27', () => {
@@ -277,12 +278,15 @@ const BANNED = /mission|joyride|barry|\bstars?\b/i;
     const dup = CH.state(CHR({xp: 50, n: 3, a: [slot('drive', 1, 5), slot('drive', 1, 6), null]}), 'g_n');
     assert.deepEqual(dup.a[0], slot('drive', 1, 5)); assert.notEqual(dup.a[1].id, 'drive');
     for (const junk of [undefined, null, 7, 'x', [], {a: 'zzz'}, {a: [1, 'a', {id: 3}], last: 5, xp: -4, lv: 'q', n: NaN},
-      {xp: 1e12, lv: 5000, n: 1e15, sw: -1, a: [{id: 'drive', t: 99, p: 1e12}, {id: 'DRIVE'}, {id: 'grab', t: 0, p: -5}]}]) {
+      {xp: 1e12, lv: 5000, n: 1e15, sw: -1, a: [{id: 'drive', t: 99, p: 1e12}, {id: 'DRIVE'}, {id: 'grab', t: 0, p: -5}]},
+      {a: [{id: 'constructor', t: 1, p: 0}, {id: 'tostring', t: 1, p: 0}, {id: 'valueof', t: 1, p: 0}]}, {a: [{id: 'constructor', t: 1, p: 0}, slot('grab'), slot('rides')]}]) {
       const s = CH.state(junk, 'g_j');
       assert.equal(s.a.length, 3);
       assert.equal(new Set(s.a.map(x => fam(x.id))).size, 3, JSON.stringify(junk));
       s.a.forEach(x => { assert.ok(x.t >= 1 && x.t <= 5 && Number.isInteger(x.p) && x.p >= 0 && x.p <= 1e7); });
       assert.ok(s.xp >= 0 && s.xp <= 1e7 && s.lv >= 1 && s.lv <= 999 && s.n >= 0 && s.n <= 1e9 + 3);
+      s.a.forEach(x => { assert.ok(Object.hasOwn(CH.CATALOG, x.id), x.id); CH.wordOf(x); CH.targetOf(x); }); // (never an Object.prototype name)
+      CH.progress(s, {});
     }
   });
   await t('deal', 'cleanCh keeps the shape: whole numbers in range, three slots or null, three last ids', () => {
@@ -396,8 +400,8 @@ const BANNED = /mission|joyride|barry|\bstars?\b/i;
     assert.equal(s.phase, 'run'); assert.equal(s.tally.lines, 1);
     assert.ok(!s.ents.some(e => e.k === 'laser'));
   });
-  await t('tallies', 'a volley a Second Wind absorbed: lines 0 (its lineHit alone keeps it out; without it, it would count)', () => {
-    for (const [zero, forget, want] of [[false, false, 0], [true, false, 0], [true, true, 1]]) {
+  await t('tallies', 'a volley a Second Wind absorbed: lines 0 (its lineHit keeps it out, and so does blinking through its beam)', () => {
+    for (const [zero, forget, want] of [[false, false, 0], [true, false, 0], [true, true, 0]]) {
       const s = stage({opts: {wind: 1}}), [row] = volley(s, [345]);
       s.ents.push(row); let tHit = -1;
       go(s, 3.5, x => x.winds > 0, x => {
@@ -408,9 +412,13 @@ const BANNED = /mission|joyride|barry|\bstars?\b/i;
       assert.equal(s.tally.lines, want, `inv zeroed ${zero}, lineHit forgotten ${forget}`);
     }
   });
-  await t('tallies', 'a volley while he blinks: lines 0', () => {
+  await t('tallies', 'a volley whose beam he blinks through: lines 0', () => {
+    const s = stage(); s.p.inv = 5; s.ents.push(...volley(s, [345])); go(s, 3.5);
+    assert.equal(s.phase, 'run'); assert.equal(s.lineThru, 1); assert.equal(s.tally.lines, 0);
+  });
+  await t('tallies', 'a volley clear of him while he blinks: lines 1 (it never touched him)', () => {
     const s = stage(); s.p.inv = 5; s.ents.push(...volley(s, [120])); go(s, 3.5);
-    assert.equal(s.tally.lines, 0);
+    assert.equal(s.lineThru, 0); assert.equal(s.tally.lines, 1);
   });
   await t('tallies', 'a whole pattern grabbed: sweep 1 (the sweep event once), c 5', () => {
     const s = stage(), {g, coins} = pattern(s, [0, 1, 2, 3, 4].map(i => [40 + 20 * i, 345]));

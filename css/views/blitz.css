@@ -322,11 +322,16 @@ html.rm .bb-done, html.rm .bb-done.is-on { translate: -50% 0; }
 html.rm .bb-up-b .bb-badge { animation: none; }
 .bb-up-h { margin: 0 0 4px; font-size: 34px; }
 .bb-up-s { margin: 0 0 12px; font-size: 13px; color: rgba(255,255,255,.72); }
-.bb-up-r { margin-bottom: 10px; text-align: left; }
+.bb-up-r { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin-bottom: 10px; text-align: left; } /* (a short window: the rewards scroll, Continue stays) */
 .bb-up-r .bb-item { min-height: 48px; }
 .bb-up-n { margin: 0 0 12px; font-size: 12px; color: rgba(255,255,255,.65); }
 .bb-coin.is-big { width: 28px; height: 28px; }
 @media (max-height: 600px) { .bb-badge.is-xl { width: 76px; height: 76px; font-size: 42px; } .bb-up-h { font-size: 28px; } }
+@media (max-height: 520px) {
+  .bb-badge.is-xl { width: 56px; height: 56px; font-size: 32px; }
+  .bb-up-h { font-size: 24px; } .bb-up-k { margin-bottom: 4px; } .bb-up-b { margin: 0 auto 6px; } .bb-up-s, .bb-up-n { margin-bottom: 8px; }
+  .bb-up-r .bb-item { min-height: 40px; padding-top: 5px; padding-bottom: 5px; }
+}
 /* the Challenges card: the level, then the three (a swap a day) or every level */
 .bb-goals-top { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; }
 .bb-goals-top .bb-badge { flex-basis: 44px; width: 44px; height: 44px; font-size: 24px; }
@@ -338,7 +343,8 @@ html.rm .bb-up-b .bb-badge { animation: none; }
 .bb-gitem.is-new { box-shadow: inset 0 0 0 1.5px #FFD23F; }
 .bb-swap { min-width: 76px; }
 .bb-swap[disabled] { min-width: 0; font-size: 13px; padding: 0 8px; }
-.bb-lvls .bb-item.is-past { opacity: .55; }
+.bb-lvls .bb-item.is-past { background: rgba(255,255,255,.025); }
+.bb-lvls .bb-item.is-past .bb-item-nm b { color: rgba(255,255,255,.72); }
 .bb-lvls .bb-item.is-now { box-shadow: inset 0 0 0 1.5px #FFD23F; }
 .bb-lvls .bb-item:not(.is-past):not(.is-now) .bb-badge { background: rgba(255,255,255,.12); color: rgba(255,255,255,.75); box-shadow: none; }
 .bb-tag.is-lock { color: rgba(255,255,255,.72); background: rgba(255,255,255,.08); }

@@ -125,8 +125,9 @@ export function newRun(seed = (Date.now() ^ (Math.random() * 1e9)) >>> 0, vw = 2
     // what the challenges count (core/blitz-challenges.js, through tallyOf): coins (not in a Head Start), whole coin patterns,
     // footballs dodged, chains skimmed, hops, first-down volleys beaten, the longest flight on foot and yards on the turf
     // (units); a0: where the flight on foot began (-1: on the turf or a ride); vol: the line's volleys; lineHit: the one
-    // that hit him (or his ride). Counting only: nothing here draws a random number or moves anything.
-    tally: {c: 0, sweep: 0, dodge: 0, skim: 0, hops: 0, lines: 0, air: 0, turf: 0}, a0: -1, vol: 0, lineHit: 0
+    // that hit him (or his ride); lineThru: one whose beam he blinked through. Counting only: nothing here draws a random number or
+// moves anything.
+    tally: {c: 0, sweep: 0, dodge: 0, skim: 0, hops: 0, lines: 0, air: 0, turf: 0}, a0: -1, vol: 0, lineHit: 0, lineThru: 0
   };
   s.wallX = playerX(vw) + 22;
   s.nextAt = 760;            // a clear run out of the tunnel first
@@ -326,6 +327,8 @@ function collide(s) {
     }
     // (a football that goes through him while he's blinking isn't one he dodged)
     if (e.k === 'ball' && e.state === 'fly' && s.p.inv > 0 && !e.thru && B.some(c => Math.abs(c.x - e.fx) < c.r + BALL[0] * SIZE && Math.abs(c.y - e.y) < c.r + BALL[1] * SIZE)) e.thru = 1;
+    // (nor a first-down volley whose beam he blinked through)
+    if (e.k === 'laser' && s.p.inv > 0 && s.t - e.t0 > e.warn && s.t - e.t0 < e.warn + e.on && B.some(c => Math.abs(c.y - e.y) < c.r + 6)) s.lineThru = e.v;
     if (s.p.inv > 0 || s.phase !== 'run') continue;
     if (e.k === 'zap') {
       const [ax, ay, bx, by] = zapEnds(e, s.t - e.t0);
@@ -379,8 +382,8 @@ function moveEnts(s, dt) {
     if (e.dead) return false;
     if (e.k === 'laser') {
       const keep = s.t - e.t0 < e.warn + e.on + 0.2;
-      // a volley beaten: its last row gone off with him in the run, not blinking, and not hit by it
-      if (!keep && e.last && s.phase === 'run' && s.p.inv <= 0 && s.lineHit !== e.v) s.tally.lines++;
+      // a volley beaten: its last row gone off with him in the run, not hit by it and not blinking through any of its beams
+      if (!keep && e.last && s.phase === 'run' && s.lineHit !== e.v && s.lineThru !== e.v) s.tally.lines++;
       return keep;
     }
     if (e.k === 'ball') return e.state !== 'fly' || e.fx > left;
