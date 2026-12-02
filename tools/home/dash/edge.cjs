@@ -57,7 +57,7 @@ const {serve, phone, boot, settle, dash, SHOTS} = require('./common.cjs');
         assert.match(shape0, /daily:17-0,drill,return,blitz,kick\|/); // (played: at the end of Daily games)
         const rec = await p.evaluate(() => JSON.parse(localStorage.getItem('gg-home:m_mason:v1')).k);
         assert.deepEqual([rec.kick.kind, rec.kick.st, rec.kick.chip], ['done', '2 made', '2 MADE']);
-        await p.addInitScript(() => { window.__first = null; new MutationObserver(() => { const dh = document.querySelector('.dh'); if (dh && !window.__first) window.__first = {shape: dh.dataset.shape, kick: (dh.querySelector('.dh-cell[data-key="kick"] .dh-st') || {}).textContent}; }).observe(document, {childList: true, subtree: true}); });
+        await p.addInitScript(() => { window.__first = null; new MutationObserver(() => { const dh = document.querySelector('.dh'); if (dh && !window.__first) window.__first = {shape: dh.dataset.shape, kick: ((dh.querySelector('.dh-cell[data-key="kick"] .dh-tile') || {getAttribute: () => ''}).getAttribute('aria-label').match(/\d+ made/) || [''])[0]}; }).observe(document, {childList: true, subtree: true}); });
         await p.reload(); await p.waitForFunction(() => window.__ggBooted);
         await p.waitForSelector('.dh-hero');
         const first = await p.evaluate(() => window.__first);

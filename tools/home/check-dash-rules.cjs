@@ -515,9 +515,11 @@ async function t(area, name, fn) {
       assert.equal(got.name, GAMES.find(g => g.id === id).name, tag);
       Object.entries({hot: false, dot: '', ...want}).forEach(([k, v]) => assert.deepEqual(got[k], v, `${tag}: ${k}`));
       assert.match(got.label, /^[^.]+\. .+\.$/, tag + ': a label of sentences');
+      // (Dec 2 2026: nothing under a game's tile but Rivals' and Keepfall's notifications; the words stay in its label)
+      assert.equal(got.note, (id === 'dynasty' || id === 'keep') && got.hot ? got.st : '', tag + ': the line under the tile');
       // and the tile in the plan is the same tile
       const p = M.arrange(inp), x = p.rows.flatMap(r => r.cells).find(c => c.kind === 'game' && c.key === id);
-      if (x) ['st', 'hot', 'chip', 'mark', 'dot', 'bar', 'label'].forEach(k => assert.deepEqual(x[k], got[k], `${tag}: the plan's ${k}`));
+      if (x) ['st', 'note', 'hot', 'chip', 'mark', 'dot', 'bar', 'label'].forEach(k => assert.deepEqual(x[k], got[k], `${tag}: the plan's ${k}`));
       else assert.equal(p.hero.id, id, tag + ': not in a row only as the hero');
     });
     // every game and every state of the table is there
@@ -708,7 +710,7 @@ async function t(area, name, fn) {
     assert.deepEqual(M.episodesOf(null), []); assert.deepEqual(M.episodesOf([null, {}, {id: 5}]), []);
     const p = plan({episodes: list});
     assert.deepEqual(keys(p, 'watch'), ['media', 'ep:meal:evan', 'ep:press:2026-w11', 'ep:press:2026-w12', 'ep:press:2026-w9', 'ep:press:2026-w7']);
-    assert.deepEqual(cell(p, 'watch', 'ep:press:2026-w12'), {kind: 'episode', key: 'ep:press:2026-w12', id: 'press:2026-w12', row: 'watch', name: 'T press:2026-w12', st: 'Week 12 · new', mark: 'WK 12',
+    assert.deepEqual(cell(p, 'watch', 'ep:press:2026-w12'), {kind: 'episode', key: 'ep:press:2026-w12', id: 'press:2026-w12', row: 'watch', name: 'T press:2026-w12', st: 'Week 12 · new', note: 'Week 12 · new', mark: 'WK 12',
       share: 0, poster: 'p/press:2026-w12.jpg', artPos: '50% 30%', label: 'T press:2026-w12. Week 12, new.', eager: false, to: {kind: 'path', path: '/puzzles/media?v=press:2026-w12'}});
     const on = cell(p, 'watch', 'ep:press:2026-w11'), meal = cell(p, 'watch', 'ep:meal:evan');
     assert.deepEqual([on.st, on.label, on.share.toFixed(3)], ['10 min left', 'T press:2026-w11. 10 minutes left.', '0.333']);

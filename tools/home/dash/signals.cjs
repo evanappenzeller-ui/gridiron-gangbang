@@ -34,6 +34,7 @@ const {serve, phone, boot, settle, dash, SHOTS} = require('./common.cjs');
         assert.equal(d.hero.id, 'puzzles');
         const r = cell(d, 'dynasty');
         assert.deepEqual([r.row, r.i, r.st], ['anytime', 0, 'Challenge from Ryan S']);
+        assert.deepEqual([r.note, r.noteShown], ['Challenge from Ryan S', true], 'Rivals’ notification under its tile');
         assert.match(r.deco, /dot is-live/); assert.match(r.deco, /chip is-live:CHALLENGE/);
         assert.equal(d.live.k, 'challenge');
         await p.screenshot({path: path.join(SHOTS, 'sig-1-challenge-tile.png')});
@@ -122,7 +123,10 @@ const {serve, phone, boot, settle, dash, SHOTS} = require('./common.cjs');
         await p.waitForTimeout(600); await flush(p);
         let d = await dash(p);
         const keep = cell(d, 'keep');
-        assert.deepEqual([keep.row, keep.i, keep.st], ['anytime', 0, 'Raided by Evan']); assert.match(keep.deco, /dot is-wait/); assert.match(keep.deco, /chip is-wait:RAIDED/);
+        assert.deepEqual([keep.row, keep.i, keep.st], ['anytime', 0, 'Raided by Evan']);
+        // (the only words under a tile: Rivals' and Keepfall's notifications, Dec 2 2026)
+        assert.deepEqual([keep.note, keep.noteShown], ['Raided by Evan', true], 'Keepfall’s notification under its tile');
+        assert.ok(d.rows.filter(r => r.id !== 'watch').every(r => r.cells.every(x => ['keep', 'dynasty'].includes(x.key.replace('fav:', '')) || !x.noteShown)), 'nothing under the other game tiles'); assert.match(keep.deco, /dot is-wait/); assert.match(keep.deco, /chip is-wait:RAIDED/);
         assert.equal(await p.evaluate(() => getComputedStyle(document.querySelector('.dh-cell[data-key="keep"] .dh-st')).color), 'rgb(255, 205, 74)', 'the signal’s words in the skin’s gold');
         await p.screenshot({path: path.join(SHOTS, 'sig-5-raided.png')});
         // every daily game done (their cores stubbed), puzzles on the board

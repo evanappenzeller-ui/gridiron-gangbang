@@ -1,5 +1,18 @@
 # Gridiron Gangbang: rules for working on this app
 
+## Home: no words under the game tiles, but Rivals' and Keepfall's notifications (December 2, 2026)
+
+Evan: "Remove the text under each game card. Only the Keepfall and Rivals game modes should have notifications underneath
+them." Everyone. A game's tile (`views/dashboard.js` `cellHTML`/`patchCell`) shows its art and name only; under Gridiron
+Rivals and Keepfall (`dash-model.js` `NOTES`) goes a signal's words in gold (a challenge or battle, a raid, a finished
+upgrade, the free pack) and nothing otherwise. Each cell's `note` is that line (`.dh-st`, hidden while empty). Its `st`
+(where it stands: "2 of 4 left", "7 made · 2nd of 5", "Raided by Mason") still makes the tile's spoken label and the
+cold-start cache, and the dashboard keeps it on the cell as `li._st` for the checks. The chips, dots, marks and Daily
+Puzzles' bar on the art, the hero's status and the Media Room's episodes' lines (videos, not game tiles) are unchanged.
+Verify `node tools/home/check-dash-rules.cjs` (every tile's `note`) and `node tools/home/check-dashboard.cjs` (fresh: no
+words under any game tile; signals: Rivals' challenge and Keepfall's raid under theirs, nothing under the rest).
+The tile's "status line" in the sections below is now that note.
+
 ## Blitz Breakout is a daily game; Home sorts by daily games and the others (December 2, 2026)
 
 Evan: "Make the blitz breakout game mode a daily game. The Keepfall and Gridiron Rivals games should be the only repeatable

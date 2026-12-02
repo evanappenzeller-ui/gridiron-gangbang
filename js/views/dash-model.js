@@ -62,8 +62,9 @@
 //                | null (disabled: loading)
 //   rows   [{id: 'daily' | 'anytime' | 'pins' | 'watch', title, meta: line | null, cells}], in that order, an empty row
 //          left out. cells:
-//            {kind: 'game', key (the id; 'fav:<id>' in Favorites), id, row, name, fin (a daily game finished today), st (the line under the name), hot (st
-//             is a signal's: gold), chip: {text, tone: 'neutral' | 'wait' | 'live', gold} | null, mark: 'TEST' | 'BETA'
+//            {kind: 'game', key (the id; 'fav:<id>' in Favorites), id, row, name, fin (a daily game finished today), st (where it stands: its label, the cold-start
+//             cache), note (the line shown under the name: Rivals' and Keepfall's signal only, Dec 2 2026), hot (a
+//             signal's: the note in gold), chip: {text, tone: 'neutral' | 'wait' | 'live', gold} | null, mark: 'TEST' | 'BETA'
 //             | 'NEW' | '', dot: 'live' | 'wait' | '', star (pinned, shown outside Favorites when there's no dot),
 //             pinned, bar: [{f, p}] | null, label (the whole tile, spoken), hint: 'dh-hint-pin' | 'dh-hint-move',
 //             art, gc, eager (one of the first rendered row's first four),
@@ -116,6 +117,8 @@ const SEE = {puzzles: 'See results', '17-0': 'See your season', drill: 'See the 
 // The hero's second button opens the game's page: its leaderboard (a trophy), or what it's about (Rivals, Keepfall).
 const MORE = {puzzles: 'trophy', '17-0': 'trophy', drill: 'trophy', kick: 'trophy', return: 'trophy', blitz: 'trophy', dynasty: 'info', keep: 'info'};
 const HOUR = 3600e3, LADDER = 30;
+// The games whose tiles show a notification under the name.
+const NOTES = new Set(['dynasty', 'keep']);
 
 // ============================================================================ Words
 const nf = n => (Number(n) || 0).toLocaleString('en-US');
@@ -290,7 +293,10 @@ function tileWords(c, g, row) {
   // (a signal's words stand in for the game's own, in its label as on the tile)
   const said = [`${g.name}${mark === 'BETA' ? ' (beta)' : mark === 'NEW' ? ' (new)' : ''}`, mark === 'TEST' ? 'Test play' : '', waiting || own.say,
     own.togo && !waiting ? `${spoken(c.left)} to go` : '', pinned && row !== 'pins' ? 'Pinned to Favorites' : ''];
-  return {name: g.name, st: sig ? sig.text : own.st, hot: !!sig, chip, mark, dot, star, pinned, bar: !sig && own.bar ? own.bar : null,
+  // (under the tile, only Rivals and Keepfall say anything, and only what's waiting: Dec 2 2026, Evan: "Remove the text under
+  // each game card. Only the Keepfall and Rivals game modes should have notifications underneath them")
+  const note = sig && NOTES.has(g.id) ? sig.text : '';
+  return {name: g.name, st: sig ? sig.text : own.st, note, hot: !!sig, chip, mark, dot, star, pinned, bar: !sig && own.bar ? own.bar : null,
     label: said.filter(Boolean).join('. ') + '.'};
 }
 
@@ -452,7 +458,7 @@ function episodeCell(e) {
   const week = e.kind === 'press' && Number(e.week) > 0 ? `Week ${e.week}` : '';
   const st = on ? `${mins} min left` : w && w.done ? 'Watched' : !w && week ? `${week} · new` : week || e.line || '';
   const say = on ? `${plural(mins, 'minute')} left` : w && w.done ? 'Watched' : !w && week ? `${week}, new` : week || e.line || '';
-  return {kind: 'episode', key: 'ep:' + e.id, id: e.id, row: 'watch', name: e.title || '', st, mark: e.badge || '',
+  return {kind: 'episode', key: 'ep:' + e.id, id: e.id, row: 'watch', name: e.title || '', st, note: st, mark: e.badge || '',
     share: on ? Math.max(0, Math.min(1, w.t / w.d)) : w && w.done ? 1 : 0, poster: e.poster || '', artPos: '50% 30%',
     label: [e.title || 'Video', say].filter(Boolean).join('. ') + '.', eager: false, to: {kind: 'path', path: `/puzzles/media?v=${e.id}`}};
 }
@@ -511,7 +517,7 @@ export function cellSig(x) {
   if (x.kind === 'tip') return 'tip|' + x.text;
   if (x.kind === 'episode') return ['ep', x.mark, x.share ? x.share.toFixed(3) : 0, x.name, x.st, x.label, x.poster].join('|');
   return [x.mark, x.dot, x.star ? 1 : 0, x.chip ? `${x.chip.text}/${x.chip.tone}/${x.chip.gold ? 1 : 0}` : '', x.bar ? x.bar.map(b => `${(Number(b.f) || 0).toFixed(3)}${b.p ? 'p' : ''}`).join(',') : '',
-    x.name, x.st, x.hot ? 1 : 0, x.label, x.art, x.hint].join('|');
+    x.name, x.st, x.note, x.hot ? 1 : 0, x.label, x.art, x.hint].join('|');
 }
 /** Home as it should stand now: {hero, rows, pages, cache, ids, shape} (the top of this file has every field). */
 export function arrange(input) {

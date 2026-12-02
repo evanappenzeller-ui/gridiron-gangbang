@@ -240,7 +240,7 @@ function cellHTML(c, tab = -1) {
   return `<li class="dh-cell" data-key="${esc(c.key)}">`
     + `<button type="button" class="dh-tile${ep ? ' is-ep' : ''}" ${ep ? `data-dh-ep="${esc(c.id)}"` : `data-dh-game="${esc(c.id)}" aria-describedby="${c.hint}"`} tabindex="${tab}" aria-label="${esc(c.label)}">`
     + `<span class="dh-art" aria-hidden="true"${c.gc ? ` style="--gc:${esc(c.gc)}"` : ''}>${pic}${decoHTML(c)}</span>`
-    + `<span class="dh-nm" aria-hidden="true">${esc(c.name)}</span><span class="dh-st${c.hot ? ' is-hot' : ''}" aria-hidden="true">${esc(c.st)}</span></button></li>`;
+    + `<span class="dh-nm" aria-hidden="true">${esc(c.name)}</span><span class="dh-st${c.hot && c.note ? ' is-hot' : ''}" aria-hidden="true">${esc(c.note || '')}</span></button></li>`;
 }
 // (the arrows a mouse gets, at the header's right: shown by the stylesheet for a fine pointer, when the rail runs on)
 const ARROWS = `<span class="dh-arrs" aria-hidden="true">`
@@ -287,7 +287,7 @@ export function mountDash(el, ctx, opts = {}) {
   plan.rows.forEach(r => {
     const sec = rowEl(r.id);
     if (sec) sec._meta = metaHTML(r.meta);
-    r.cells.forEach(c => { const li = st.cells.get(c.key); if (li) li._sig = cellSig(c); });
+    r.cells.forEach(c => { const li = st.cells.get(c.key); if (li) { li._sig = cellSig(c); li._st = c.st; } });
   });
   st.hero._p = heroParts(plan.hero); st.hero._h = plan.hero;
 
@@ -303,7 +303,7 @@ export function mountDash(el, ctx, opts = {}) {
   function patchCell(li, c) {
     const sig = cellSig(c);
     if (li._sig === sig) return;
-    li._sig = sig;
+    li._sig = sig; li._st = c.st; // (where it stands, which the tile no longer shows but its label says: the checks read it)
     if (c.kind === 'tip') { const t = li.querySelector('.dh-tip-t'); if (t.textContent !== c.text) t.textContent = c.text; return; }
     const b = li.firstElementChild, art = b.firstElementChild, img = art.querySelector('img'), nm = art.nextElementSibling, s = nm.nextElementSibling;
     if (b.getAttribute('aria-label') !== c.label) b.setAttribute('aria-label', c.label);
@@ -316,8 +316,8 @@ export function mountDash(el, ctx, opts = {}) {
       art.insertAdjacentHTML('beforeend', deco);
     }
     if (nm.textContent !== c.name) nm.textContent = c.name;
-    if (s.textContent !== c.st) s.textContent = c.st;
-    s.classList.toggle('is-hot', !!c.hot);
+    if (s.textContent !== (c.note || '')) s.textContent = c.note || '';
+    s.classList.toggle('is-hot', !!(c.hot && c.note));
   }
   function patchHead(sec, r) {
     const m = metaHTML(r.meta);
@@ -418,7 +418,7 @@ export function mountDash(el, ctx, opts = {}) {
       r.cells.forEach(c => {
         let li = left.get(c.key);
         if (li) { left.delete(c.key); patchCell(li, c); }
-        else { li = fromHTML(cellHTML(c)); li._sig = cellSig(c); }
+        else { li = fromHTML(cellHTML(c)); li._sig = cellSig(c); li._st = c.st; }
         const at = prev ? prev.nextElementSibling : rail.firstElementChild;
         if (at !== li) rail.insertBefore(li, at);
         prev = li;
