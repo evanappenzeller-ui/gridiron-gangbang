@@ -32,7 +32,7 @@ const {serve, phone, boot, settle} = require('./common.cjs');
       if (!near(g.art.w, tile) || !near(g.art.h, tile * 4 / 3)) bad.push(`tile art ${g.art.w}x${g.art.h}, wanted ${tile}x${tile * 4 / 3}`);
       if (g.sw > g.frame + 1) bad.push(`the page scrolls sideways (${g.sw} in ${g.frame})`);
       if (g.dock.b > h + 1 || g.dock.y < 0) bad.push(`the dock is off the screen (${g.dock.y}-${g.dock.b} of ${h})`);
-      if (g.stLines > 3) bad.push(`the status takes ${g.stLines} lines`);
+      if (g.stLines > 4) bad.push(`the status takes ${g.stLines} lines`);
       if (errors.length) bad.push('errors: ' + errors.join('; '));
       console.log(`${bad.length ? 'FAIL' : 'ok  '} ${w}x${h}: the hero, tiles and dock by the tables${bad.length ? '\n  ' + bad.join('\n  ') : ''}`);
       await c.close();

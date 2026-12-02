@@ -173,6 +173,12 @@ const {serve, phone, boot, settle, dash, SHOTS} = require('./common.cjs');
         await flush(p);
         let d = await dash(p);
         assert.equal(cell(d, 'kick').st, '7 made · 1st of 1');
+        // a board the server hasn't confirmed (a first snapshot from the cache) is never the baseline
+        assert.ok(!await p.evaluate(async () => (await import('/js/core/daily.js')).LB.synced), 'the stand-in board starts unconfirmed');
+        assert.ok(!(JSON.parse(await p.evaluate(() => localStorage.getItem('gg-home:m_mason:v1'))).pl || {}).kick, 'no baseline from an unconfirmed board');
+        await p.evaluate(async () => { (await import('/js/core/daily.js')).LB.synced = true; });
+        await flush(p, 'lb');
+        assert.equal(JSON.parse(await p.evaluate(() => localStorage.getItem('gg-home:m_mason:v1'))).pl.kick.r, 1);
         await p.evaluate(() => { window.__rows = [{rank: 1, name: 'Evan', key: 'm_evan', managerId: 'evan', m: 9, l: 55}, {rank: 2, name: 'Mason', me: true, key: 'm_mason', m: 7, l: 52}]; });
         await flush(p, 'lb');
         d = await dash(p);

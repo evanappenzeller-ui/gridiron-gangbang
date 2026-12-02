@@ -422,6 +422,10 @@ async function t(area, name, fn) {
     assert.equal(H.visit('/puzzles/media', T + HOUR), 'media');
     assert.equal(H.notePresser('2026-w12', T + 2 * HOUR), false, 'the Media Room was opened after it appeared');
     assert.equal(H.notePresser('2026-w13', T + 3 * HOUR), true, 'one posted after that is new again');
+    // an earlier week (a first snapshot from the cache holding fewer docs) never takes the newest one's place
+    assert.equal(H.notePresser('2026-w10', T + 3.2 * HOUR), false, 'an older key: not new');
+    assert.equal(H.read(T + 3.2 * HOUR).pk, '2026-w13', 'and the newest stays noted');
+    assert.equal(H.notePresser('2026-w13', T + 3.4 * HOUR), true, 'so the newest is not stamped afresh');
     assert.equal(H.read(T + 3 * HOUR).pkAt, T + 3 * HOUR);
     for (const bad of ['', null, undefined, 7, 'x'.repeat(41)]) assert.equal(H.notePresser(bad, T + 4 * HOUR), false);
     assert.equal(H.read(T + 4 * HOUR).pk, '2026-w13'); h.off();

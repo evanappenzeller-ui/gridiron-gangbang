@@ -233,6 +233,10 @@ export function notePresser(key, now = Date.now()) {
   if (typeof key !== 'string' || !key || key.length > 40) return false;
   now = +now;
   const m = load(now), r = m.rec;
+  // (a key from an earlier week than the one kept is the list without the server's newest yet, e.g. the seed alone on a
+  //  slow launch: nothing new, and what's kept stays, so the real newest isn't stamped new a second time)
+  const wk = k => { const x = /^(\d{4})-w(\d{1,2})$/.exec(k); return x ? x[1] * 100 + +x[2] : null; };
+  if (r.pk !== key && r.pk && wk(key) != null && wk(r.pk) != null && wk(key) < wk(r.pk)) return false;
   if (r.pk !== key) { r.pkAt = r.pk ? now : 0; r.pk = key; commit(m, 'presser', now); }
   return r.pkAt > 0 && now - r.pkAt < PRESS_NEW_MS && r.pkAt > (r.last.media || 0);
 }

@@ -1653,7 +1653,9 @@ export async function flush() {
 try {
   data.subscribe(type => { if (type === 'me') { selectProfile(); emit('profile'); } });
   addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); });
-  addEventListener('online', () => { sync(); flush(); });
+  // (only a realm already loaded: Home imports this module to read a raid or a finished upgrade, and sync() -> mine()
+  //  would take the raid, clear the upgrade or make a save for a profile that never opened Keepfall)
+  addEventListener('online', () => { if (MINE) sync(); flush(); });
   addEventListener('storage', e => { if (PROFILE && e.key === localKey(PROFILE) && !dirty) { MINE = null; emit('sync'); } });
 } catch (_) {}
 export function _set(state) { clearTimeout(saveT); PROFILE = profileKey(); MINE = state; PROVISIONAL = false; dirty = false; }

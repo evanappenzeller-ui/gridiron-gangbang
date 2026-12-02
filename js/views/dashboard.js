@@ -137,6 +137,7 @@ function blitzInto(key, now, day, put, facts) {
     if (!me) return;
     f.place = {rank: me.rank, of: rows.length};
     if (!f.today) f.today = whole(me.y);
+    if (!daily.LB.synced) return; // (the baseline only from a board the server has confirmed)
     const up = rows.filter(r => r.rank < me.rank), seen = home.seenPlace('blitz', day, me.rank, up.map(r => r.key), now);
     if (seen.passed) put('blitz', signal('passed', {by: (up.find(r => r.key === seen.by[0]) || {}).name || ''}));
   } catch (e) { console.error(e); }
@@ -176,10 +177,15 @@ function gather({retrying = false} = {}) {
   const rec = home.read(now), day = home.dayOf(now);
   // (at most one signal a game: the heavier)
   const put = (id, s) => { if (s && has(id) && (!sigs[id] || s.w > sigs[id].w)) sigs[id] = s; };
-  // passed on a daily game's board: today's place against the first one seen today
+  let newDay = false;
+  try { newDay = dailyReady() && !!daily.checkDay(); } catch (_) {}
+  // passed on a daily game's board: today's place against the first one seen today. Only on a board the server has
+  // confirmed (a first snapshot from the cache can be this phone's row alone: 1st of 1, then "passed" by everyone),
+  // and never yesterday's puzzles still in memory after midnight.
+  const confirmed = !!daily.LB.synced;
   games.forEach(g => {
     const s = states[g.id], p = g.kind === 'daily' && s && s.kind === 'done' && !s.test ? s.place : null;
-    if (!p || !Array.isArray(p.up)) return;
+    if (!p || !Array.isArray(p.up) || !confirmed || (g.id === 'puzzles' && newDay)) return;
     const seen = home.seenPlace(g.id, day, p.rank, p.up.map(u => u.key), now);
     if (seen.passed) put(g.id, signal('passed', {by: (p.up.find(u => u.key === seen.by[0]) || {}).name || ''}));
   });
@@ -190,8 +196,6 @@ function gather({retrying = false} = {}) {
   const eps = has('media') ? safe(episodesNow, {list: [], top: null}) : {list: [], top: null};
   if (eps.top && home.notePresser(eps.top.key, now) && !X.media.watched(eps.top.id))
     put('media', signal('presser', {item: {id: eps.top.id, title: eps.top.title, line: eps.top.line, poster: eps.top.poster}}));
-  let newDay = false;
-  try { newDay = dailyReady() && !!daily.checkDay(); } catch (_) {}
   return {games, states, sigs, live, rec, facts, newDay, now, left: msToMidnight(new Date(now)), episodes: eps.list, accent: ACCENT};
 }
 
@@ -290,7 +294,7 @@ export function mountDash(el, ctx, opts = {}) {
   const st = {el, ctx, opts, dead: false, shown: !!ctx.visible, gen: 0, raf: 0, whys: new Set(), t0: performance.now(), settled: false,
     plan: null, pending: null, latest: null, rec: null, sigs: {}, facts: {}, live: null,
     cells: new Map(), hero: null, roving: {}, retrying: false, swap: null, liveSig: '',
-    ptrs: new Set(), ptrType: '', ptrAt: -1e9, touchAt: -1e9, menuAt: -1e9, swallow: 0, hold: null, after: null, afterT: 0, sheets: 0, hub: null,
+    ptrs: new Set(), ptrType: '', ptrAt: -1e9, touchAt: -1e9, menuAt: -1e9, swallow: 0, letGo: null, hold: null, after: null, afterT: 0, sheets: 0, hub: null,
     scrolls: null, offs: [], idles: [], pressOff: null, pressIdle: null, arrowT: 0, arrowRaf: 0, quietT: 0};
   ui.ssSet('gg-shelf', null); // (the shelf's place this visit: nothing reads it any more)
 
@@ -539,7 +543,7 @@ export function mountDash(el, ctx, opts = {}) {
       const sec = rowEl(r.id), nr = p.rows.find(x => x.id === r.id);
       if (sec && nr) patchHead(sec, nr);
       r.cells.forEach(c0 => {
-        const li = st.cells.get(c0.key), c = by.get(c0.key) || (c0.kind === 'game' && byGame.get(c0.id));
+        const li = st.cells.get(c0.key), c = by.get(c0.key) || (c0.kind === 'game' && (byGame.get(c0.id) || (p.heroTile && p.heroTile.id === c0.id ? p.heroTile : null)));
         // (a Favorite, or a tile whose game the waiting plan has elsewhere: its own flags, the game's new words)
         if (li && c) patchCell(li, c.key === c0.key ? c : {...c, key: c0.key, row: c0.row, hint: c0.hint, star: c0.star, label: c0.row === 'pins' ? c.label.replace(' Pinned to Favorites.', '') : c.label});
       });
@@ -668,14 +672,28 @@ export function mountDash(el, ctx, opts = {}) {
 
   // ---------------------------------------------------------------- Favorites
   const failed = () => ui.toast(SAVE_FAIL);
-  const undo = pins => () => { if (!home.setPins(pins)) failed(); };
+  // Undo takes back its own change only (a pin made since stays), for the profile that made it; one pin toast at a time,
+  // so the one showing is always the latest change's.
+  let pinToast = null;
+  const say = (msg, back) => {
+    if (pinToast) pinToast.dismiss();
+    const key = profileKey();
+    pinToast = ui.toast(msg, {icon: 'star', duration: 4000, action: {label: 'Undo', fn: () => { if (profileKey() === key && !st.dead) back(); }}});
+  };
+  const unpinBack = id => () => { if (home.read().pins.includes(id) && !home.unpin(id)) failed(); };
+  const pinBack = (id, at) => () => {
+    const pins = home.read().pins;
+    if (pins.includes(id)) return;
+    const next = pins.slice(); next.splice(Math.min(Math.max(0, at), next.length), 0, id);
+    if (!home.setPins(next)) failed();
+  };
   function pinGame(id) {
     const g = byId(id), was = home.read().pins;
     if (!g || was.includes(id)) return;
     if (!home.pin(id)) { failed(); return; }
     flush('pin');
     const n = home.read().pins.length;
-    ui.toast(`${g.name} pinned to Favorites`, {icon: 'star', duration: 4000, action: {label: 'Undo', fn: undo(was)}});
+    say(`${g.name} pinned to Favorites`, unpinBack(id));
     ui.announce(`${g.name} pinned to Favorites, ${n} of ${n}.`);
   }
   function unpinGame(id) {
@@ -683,7 +701,7 @@ export function mountDash(el, ctx, opts = {}) {
     if (!g || !was.includes(id)) return;
     if (!home.unpin(id)) { failed(); return; }
     flush('pin');
-    ui.toast(`${g.name} removed from Favorites`, {icon: 'star', duration: 4000, action: {label: 'Undo', fn: undo(was)}});
+    say(`${g.name} removed from Favorites`, pinBack(id, was.indexOf(id)));
     ui.announce(`${g.name} removed from Favorites.`);
   }
   function moveGame(id, by) {
@@ -741,7 +759,7 @@ export function mountDash(el, ctx, opts = {}) {
   function cancelHold() {
     clearTimeout(st.afterT); st.after = null;
     const h = endHold();
-    if (h && h.lifted) dropStyles();
+    if (h && h.lifted) { dropStyles(); if (st.ptrs.has(h.pid)) st.letGo = h.pid; } // (still down: its release isn't a tap)
   }
   function lift() {
     const h = st.hold;
@@ -836,6 +854,7 @@ export function mountDash(el, ctx, opts = {}) {
   function onUp(e) {
     st.ptrs.delete(e.pointerId);
     const h = st.hold;
+    if (st.letGo === e.pointerId) { st.letGo = null; st.swallow = performance.now() + 500; }
     if (!h || e.pointerId !== h.pid) return;
     endHold();
     if (!h.lifted) return;

@@ -75,6 +75,17 @@ pill). Three designs (the player, the code, the screens) were judged into one sp
   `disc`, `back`) as the record and for phones still on an older build; the worker no longer precaches them.
 - **Dragging a Favorite on an iPhone**: the touchmove that holds the rail still is registered once, at mount
   (`onTouchMove`, not passive); an iPhone ignores one added after the finger is down.
+- **A review** (two of four areas, the rules and the screen, each finding reproduced in a browser and checked by hand;
+  the reviewers of the game's page and of the rest of the app, and the verifiers, hit a usage limit) fixed: Keepfall's
+  `online` listener took raids and made a save for whoever had Home open (`core/realm.js`: it syncs only a realm already
+  open); "passed" from a board the server hadn't confirmed (a first snapshot from the cache can be your row alone:
+  the place baseline is kept only once `daily.LB.synced`, Blitz's too) and from yesterday's puzzles just after
+  midnight; a press conference stamped new again when a cached snapshot showed an older week first
+  (`home-record.js` `notePresser`: an earlier week never replaces the newest); Undo restored a snapshot, so the first
+  of two pins' Undo took both back (each Undo takes back its own change, one pin toast at a time, never on another
+  profile); the hero's status cut puzzle names (4 lines) and a tile's cut its place (2 lines; the name keeps one); a
+  waiting refresh left the hero's own game's tile words stale (`arrange` returns `heroTile`); a hold cancelled by a
+  redraw opened the game's page on release; the red LIVE chip's white text was 4.2:1 (`#D92D30`).
 The sections below that describe the shelf, the cases, "Daily Puzzles leads the shelf", the case scoreboard controls and
 the Home screen's app grid are history where they differ from this one.
 

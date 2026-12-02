@@ -81,7 +81,7 @@ html.lite .dh-hero-art > img { box-shadow: 0 0 0 1px rgba(255,255,255,.12); }
 :root[data-skin="oldschool"] .dh-hero-h { font-family: var(--font-pixel); font-weight: 700; letter-spacing: 0; }
 .dh-hero-s {
   margin-top: 6px; font: 400 14px/18px var(--font-text); color: rgba(255,255,255,.86); font-variant-numeric: tabular-nums;
-  overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3;
+  overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4;
 }
 @container app (max-width: 374px) { .dh-hero-s { font-size: 13px; line-height: 17px; } }
 .dh-hero [data-dh-cd].is-soon { color: #FFC531; }
@@ -98,7 +98,7 @@ html.lite .dh-hero-art > img { box-shadow: 0 0 0 1px rgba(255,255,255,.12); }
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .dh-fmark { background: rgba(255,255,255,.16); color: #fff; }
-.dh-fmark.is-live { background: #E5383B; }
+.dh-fmark.is-live { background: #D92D30; } /* (white on it 4.9:1) */
 .dh-fmark.is-new { background: #7CF058; color: #06210A; }
 .dh-fmark.is-beta { background: #2457D6; }
 .dh-fmark.is-test { background: #FFC531; color: #241A00; }
@@ -183,7 +183,9 @@ html.lite .dh-hero-art > img { box-shadow: 0 0 0 1px rgba(255,255,255,.12); }
   100% { box-shadow: 0 0 0 0 transparent, 0 10px 24px -12px rgba(0,0,0,.8); }
 }
 /* under the art: the name, then where it stands (a signal's words in gold) */
-.dh-nm, .dh-st { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dh-nm { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* (two lines: a place, "10th of 12", is the part a single line cut) */
+.dh-st { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
 .dh-nm { margin-top: 7px; font: 600 13px/17px var(--font-text); color: var(--ink); }
 .dh-st { margin-top: 1px; font: 500 12px/16px var(--font-text); color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .dh-st.is-hot { color: var(--gold); }
@@ -199,7 +201,7 @@ html.lite .dh-hero-art > img { box-shadow: 0 0 0 1px rgba(255,255,255,.12); }
 .dh-chip.has-bar { bottom: 16px; }
 .dh-chip.is-gold { color: #FFC531; }
 .dh-chip.is-wait { background: #FFC531; color: #241A00; }
-.dh-chip.is-live { background: #E5383B; color: #fff; }
+.dh-chip.is-live { background: #D92D30; color: #fff; }
 @container app (max-width: 359px) { .dh-mark, .dh-chip { font-size: 10px; } }
 .dh-bar { left: 6px; right: 6px; bottom: 6px; }
 .dh-dot { top: 7px; right: 7px; width: 10px; height: 10px; border-radius: 50%; background: #FFC531; box-shadow: 0 0 0 2px rgba(4,8,18,.84); }

@@ -535,7 +535,9 @@ export function arrange(input) {
     const w = ownWords(c, g);
     cache[g.id] = {kind: s.kind, st: w.st || '', chip: w.chip || '', gold: w.gold ? 1 : 0};
   });
-  const plan = {hero, rows, pages, cache, ids: c.ids.slice()};
+  // the hero's game as a tile (it's in no row): what its tile says while this plan waits behind another (dashboard.js patchLoose)
+  const heroTile = hg ? gameCell(c, hg, hg.kind === 'watch' ? 'watch' : hg.kind === 'anytime' ? 'keep' : c.state(hg.id).kind === 'done' ? 'done' : 'still') : null;
+  const plan = {hero, rows, pages, cache, ids: c.ids.slice(), heroTile};
   plan.shape = shapeOf(plan);
   return plan;
 }
