@@ -1,7 +1,7 @@
 // Blitz Breakout (views/blitz.js, core/blitz.js, views/blitz-art.js; Dec 1 2026). In a real browser, Firebase off,
 // nothing off-site:
-//   its case is on the Home shelf (BETA) for a member, an app user, a guest and an unselected phone, and opens the game;
-//   up close it has Evan's cover, back cover and disc (cut from his picture) and our own booklet, every picture loaded;
+//   its tile is on Home's dashboard (BETA) for a member, an app user, a guest and an unselected phone; its page from Home
+//   has the tile's picture and Evan's printed back cover (About), and Play opens the game;
 //   the title waits (no run, the tab bar hidden); Break out charges him through the wall (bricks fly) into the run;
 //   holding fires the jetpack (he rises, flame and smoke), letting go drops him (fall), and he lands (the land pose);
 //   coins count; every place (Evan's panoramas) draws in order and is announced; each crate's ride (the buggy hops, the eagle
@@ -112,43 +112,44 @@ const real = e => !/ERR_FAILED|net::/.test(e); // (off-site requests are blocked
     daily.__dev.emit('lb', {why: 'snapshot'});
   }, [uid, more, extra]);
   try {
-    // ---- the case, for everyone
+    // ---- its tile on Home, for everyone (the console dashboard, Dec 2 2026: views/dashboard.js; the case and its
+    // booklet and disc retired with the shelf)
     for (const me of ['evan', 'mason', 'ryan-dow', null]) {
       const {c, p, errors} = await phone(me);
       await boot(p, '#/puzzles');
-      await p.waitForSelector('.gm-slot:not([data-gm-clone])[data-gm-slot="blitz"] .gm-case', {state: 'attached', timeout: 20000});
-      const label = await p.$eval('.gm-slot:not([data-gm-clone])[data-gm-slot="blitz"] .gm-case', el => el.getAttribute('aria-label'));
-      assert.match(label, /Blitz Breakout \(beta\)\. Open the case to play/, `${me}: its label (${label})`);
-      const src = await p.$eval('.gm-slot:not([data-gm-clone])[data-gm-slot="blitz"] .gm-img', el => el.getAttribute('src'));
-      assert.equal(src, 'img/games/blitz-cover-v2.webp');
+      await p.waitForSelector('.dh [data-dh-game="blitz"]', {state: 'attached', timeout: 20000});
+      const tile = await p.$eval('.dh [data-dh-game="blitz"]', el => ({label: el.getAttribute('aria-label'), src: el.querySelector('img').getAttribute('src'), mark: (el.querySelector('.dh-mark') || {}).textContent || ''}));
+      assert.match(tile.label, /^Blitz Breakout \(beta\)/, `${me}: its label (${tile.label})`);
+      assert.equal(tile.src, 'img/games/tiles/blitz-v1.webp');
+      assert.equal(tile.mark, 'BETA', `${me}: BETA on its tile`);
       assert.deepEqual(errors, [], `${me}: no errors`);
       await c.close();
     }
 
-    // ---- the case up close: Evan's cover, his back cover, his disc, and our own booklet, every picture loaded
+    // ---- its page from Home: the tile's picture loaded, About is Evan's printed back cover, Play opens the game
     for (const me of ['evan', 'mason']) {
       const {c, p, errors} = await phone(me);
-      await c.addInitScript(() => sessionStorage.setItem('gg-shelf', 'blitz'));
       await boot(p, '#/puzzles');
-      await p.waitForSelector('.gm-slot.is-cur[data-gm-slot="blitz"] .gm-case', {timeout: 20000});
-      await p.waitForTimeout(800);
-      await shot(p, `00-${me}-shelf`);
-      await p.click('.gm-slot.is-cur .gm-case');
-      await p.waitForSelector('.gm-z-bk img', {state: 'attached', timeout: 8000});
-      await p.waitForTimeout(1600);
-      const pics = async () => p.evaluate(() => [...document.querySelectorAll('.gm-z-stage img')].map(i => ({src: i.getAttribute('src'), ok: i.complete && i.naturalWidth > 0})));
-      await p.waitForFunction(() => [...document.querySelectorAll('.gm-z-stage img')].every(i => i.complete && i.naturalWidth > 0), null, {timeout: 8000}).catch(() => {});
-      const open = await pics();
-      for (const want of ['img/games/blitz-cover-v2.webp', 'img/games/blitz-book-v3.webp', 'img/games/blitz-disc-v2.webp', 'img/games/blitz-back-v1.webp']) {
-        const hit = open.find(x => x.src === want);
-        assert.ok(hit && hit.ok, `${me}: ${want} is on the case and loads (${JSON.stringify(open)})`);
+      await p.waitForSelector('.dh [data-dh-game="blitz"]', {state: 'attached', timeout: 20000});
+      await p.waitForTimeout(1400); // (the dashboard settles)
+      await p.$eval('.dh [data-dh-game="blitz"]', el => el.scrollIntoView({block: 'center', inline: 'center'}));
+      await p.waitForFunction(() => { const i = document.querySelector('.dh [data-dh-game="blitz"] img'); return i.complete && i.naturalWidth > 0; }, null, {timeout: 8000});
+      await shot(p, `00-${me}-home`);
+      await p.click('.dh [data-dh-game="blitz"]');
+      await p.waitForSelector('.dh-hub [data-dh-hplay]', {timeout: 8000});
+      await p.$eval('.dh-hub .dh-hub-fig img', el => el.scrollIntoView({block: 'center'}));
+      await p.waitForFunction(() => [...document.querySelectorAll('.dh-hub img')].every(i => i.complete && i.naturalWidth > 0), null, {timeout: 8000}).catch(() => {});
+      const pics = await p.evaluate(() => [...document.querySelectorAll('.dh-hub img')].map(i => ({src: i.getAttribute('src'), ok: i.complete && i.naturalWidth > 0})));
+      for (const want of ['img/games/tiles/blitz-v1.webp', 'img/games/blitz-back-v1.webp']) {
+        const hit = pics.find(x => x.src === want);
+        assert.ok(hit && hit.ok, `${me}: ${want} is on its page and loads (${JSON.stringify(pics)})`);
       }
-      assert.ok(!open.some(x => /blitz-(cover|disc)-v1|blitz-book-v[12]/.test(x.src)), `${me}: no older pictures left on the case`);
-      await shot(p, `00-${me}-open`);
-      await p.click('[data-gm-zturn]');
-      await p.waitForTimeout(1400);
-      await shot(p, `00-${me}-back`);
-      assert.deepEqual(errors, [], `${me}: no errors with the case open`);
+      await shot(p, `00-${me}-page`);
+      await p.$eval('.dh-hub [data-dh-hplay]', el => el.scrollIntoView({block: 'center'}));
+      await p.click('.dh-hub [data-dh-hplay]');
+      await p.waitForFunction(() => location.hash === '#/puzzles/blitz', null, {timeout: 8000});
+      await p.waitForSelector('.v-blitz .bb-title-card', {timeout: 20000});
+      assert.deepEqual(errors, [], `${me}: no errors from Home to the game`);
       await c.close();
     }
 
@@ -428,7 +429,7 @@ const real = e => !/ERR_FAILED|net::/.test(e); // (off-site requests are blocked
     await p.waitForTimeout(400);
     const again = await p.evaluate(() => [window.__posts.length, JSON.parse(localStorage.getItem('gg-blitz:m_mason:v1')).runs]);
     assert.ok(again[1] === 2 && again[0] === 1, `a worse run isn't posted (${again})`);
-    // Leave goes back to the shelf
+    // Leave goes back to Home
     await p.click('.bb-over-card [data-back]');
     await p.waitForFunction(() => !document.documentElement.classList.contains('is-blitz'), null, {timeout: 5000});
     assert.deepEqual(errors, [], 'no errors');

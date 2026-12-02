@@ -7,20 +7,19 @@
 // A slow request falls back to whatever is cached under its path (from the previous worker too), so data whose
 // format changes gets a new file name rather than new content under the old one (data/puzzles-v4.json: see
 // js/core/daily.js).
-const CACHE = 'gg-blitz-13-20261202';
-const CORE = ['ui', 'home-navigation', 'data', 'daily', 'fire', 'week', 'nfl', 'stats', 'motw', 'press', 'media', 'checks', 'checks-stats', 'checks-pickem', 'checks-press', 'checks-seventeen', 'checks-drill', 'checks-kick', 'return', 'checks-return', 'lay', 'plays', 'laytrack', 'gameday', 'fantasy-live', 'seventeen', 'drill-sim', 'drill', 'kick', 'avatars', 'lpick', 'survivor', 'checks-lpick', 'realm', 'realm-pay', 'realm-active', 'realm-dragons', 'realm-layout', 'realm-battle', 'checks-realm', 'dynasty', 'dynasty-battle', 'dynasty-match', 'dynasty-table', 'dynasty-solo', 'busy', 'rivals-live', 'rivals-live-match', 'dynasty-real', 'dynasty-legends', 'dynasty-action', 'checks-dynasty'];
+const CACHE = 'gg-dash-1-20261202';
+const CORE = ['ui', 'home-navigation', 'home-record', 'data', 'daily', 'fire', 'week', 'nfl', 'stats', 'motw', 'press', 'media', 'checks', 'checks-stats', 'checks-pickem', 'checks-press', 'checks-seventeen', 'checks-drill', 'checks-kick', 'return', 'checks-return', 'lay', 'plays', 'laytrack', 'gameday', 'fantasy-live', 'seventeen', 'drill-sim', 'drill', 'kick', 'avatars', 'lpick', 'survivor', 'checks-lpick', 'realm', 'realm-pay', 'realm-active', 'realm-dragons', 'realm-layout', 'realm-battle', 'checks-realm', 'dynasty', 'dynasty-battle', 'dynasty-match', 'dynasty-table', 'dynasty-solo', 'busy', 'rivals-live', 'rivals-live-match', 'dynasty-real', 'dynasty-legends', 'dynasty-action', 'checks-dynasty'];
 // The tab roots are puzzles, pickem, rivals (Matchup), league, moves (Draft), lay (The Lay) and live (Live). Keepfall opens from Daily Games.
-const VIEWS = ['dynasty-energy', 'dynasty-pack-shelf', 'welcome', 'guest', 'puzzles', 'games', 'game-case', 'board', 'you', 'sharecard', 'results', 'run', 'college', 'silhouette', 'mystery', 'journey', 'grid', 'picker',
+const VIEWS = ['dynasty-energy', 'dynasty-pack-shelf', 'welcome', 'guest', 'puzzles', 'games', 'game-case', 'dashboard', 'dash-hub', 'dash-model', 'board', 'you', 'sharecard', 'results', 'run', 'college', 'silhouette', 'mystery', 'journey', 'grid', 'picker',
   'league', 'standings', 'season', 'review', 'wrap', 'matchup', 'rivals', 'pickem', 'press', 'hall', 'hall-trophies', 'hall-records', 'hall-shame', 'media', 'return-life', 'return-air-world', 'return-intro',
   'moves', 'profile', 'lay', 'live', 'plays', 'seventeen', 'drill', 'drill-cam', 'drill-sprites', 'kick', 'stadium', 'return-world', 'return-jetpack', 'return-3dworld', 'return-field-logo', 'return-style', 'return-scenery', 'return-models', 'return-city-bus', 'return-3d', 'return', 'photo', 'testplay', 'lpick', 'survivor', 'realm', 'realm-3d', 'realm-world', 'realm-materials', 'realm-buildings', 'realm-lowlevel', 'realm-routines', 'realm-models', 'realm-walls', 'realm-wildlife', 'realm-heroes', 'realm-lore', 'realm-npcs', 'realm-characters', 'realm-dragon', 'realm-dragon-assets', 'realm-dragon-picker', 'realm-raid', 'realm-scout', 'realm-replay', 'realm-visit', 'dynasty', 'dynasty-foil', 'dynasty-table-touch', 'dynasty-table-options', 'dynasty-stats', 'dynasty-team-scenes', 'dynasty-packs', 'dynasty-art-foil', 'dynasty-art-start', 'dynasty-art-std', 'dynasty-art-team', 'dynasty-art-prem', 'dynasty-art-gday', 'dynasty-art-leg', 'dynasty-open', 'dynasty-battle', 'rivals-live-notice', 'rivals-live-lobby', '_kit'];
-const VIEW_CSS = ['welcome', 'puzzles', 'board', 'results', 'you', 'run', 'college', 'silhouette', 'mystery', 'journey', 'grid', 'picker',
+const VIEW_CSS = ['welcome', 'puzzles', 'dashboard', 'dash-hub', 'board', 'results', 'you', 'run', 'college', 'silhouette', 'mystery', 'journey', 'grid', 'picker',
   'standings', 'season', 'review', 'wrap', 'matchup', 'rivals', 'pickem', 'press', 'media', 'hall', 'moves', 'profile', 'lay', 'live', 'plays', 'seventeen', 'drill', 'kick', 'return', 'realm', 'dynasty', 'dynasty-packs', 'dynasty-open', 'dynasty-rivals', 'dynasty-rivals-hub', 'dynasty-rivals-battle', 'dynasty-rarity', '_kit'];
 const SHELL = [
   'js/views/daily-challenges.js', 'js/views/number-trivia.js', 'css/views/daily-challenges.css',
   'js/views/trivia.js', 'js/views/bonus.js', 'css/views/trivia.css',
   'js/views/league-seasons.js',
   'js/core/blitz.js', 'js/core/blitz-board.js', 'js/core/blitz-shop.js', 'js/core/blitz-challenges.js', 'js/views/blitz.js', 'js/views/blitz-sound.js', 'js/views/blitz-art.js', 'js/views/blitz-scenes.js', 'js/views/blitz-sprites.js', 'css/views/blitz.css',
-  'img/games/blitz-cover-v2.webp', 'img/games/blitz-back-v1.webp', 'img/games/blitz-book-v3.webp', 'img/games/blitz-disc-v2.webp',
   'js/views/dynasty-market.js', 'css/views/dynasty-market.css',
   'js/core/dynasty-tutorial.js',
   'js/views/dynasty-pack-preview.js', 'img/rivals/pack-studio-v1.svg',
@@ -48,16 +47,15 @@ const SHELL = [
   'js/app.js', ...CORE.map(m => `js/core/${m}.js`),
   ...VIEWS.map(v => `js/views/${v}.js`),
   // Code only: larger artwork and models load and cache on demand.
-  'fonts/barlow-condensed-800.woff2', 'fonts/cinzel-latin.woff2', 'fonts/press-start-2p.woff2', 'fonts/vt323.woff2', 'img/logo.webp', 'img/nfl.webp', 'img/ncaa.webp', 'img/league.webp', 'img/survivor.webp', 'img/puzzles.webp', 'img/seventeen.webp', 'img/drill.webp',
-  'img/games/puzzles-cover-v2.webp', 'img/games/seventeen-cover.webp', 'img/games/drill-cover-v2.webp', 'img/games/kick-cover-v3.webp', 'img/games/return-man-cover.webp', 'img/games/smoke.webp',
-  'img/games/puzzles-book.webp', 'img/games/seventeen-book.webp', 'img/games/drill-book.webp', 'img/games/kick-book.webp', 'img/games/return-book.webp',
-  'img/games/puzzles-disc.webp', 'img/games/seventeen-disc.webp', 'img/games/drill-disc.webp', 'img/games/kick-disc.webp', 'img/games/return-disc.webp', 'img/return.webp', 'img/kick.webp',
+  'fonts/barlow-condensed-800.woff2', 'fonts/cinzel-latin.woff2', 'fonts/press-start-2p.woff2', 'fonts/vt323.woff2', 'img/logo.webp', 'img/nfl.webp', 'img/ncaa.webp', 'img/league.webp', 'img/survivor.webp',
+  // Home's dashboard (views/dashboard.js): each game's tile and its blurred backdrop (tools/home/tiles.py). The covers,
+  // booklets and discs of the old shelf are no longer asked for; a game page's About picture caches when first seen.
+  ...['puzzles', 'dynasty', 'seventeen', 'drill', 'kick', 'return', 'blitz', 'keep', 'media'].flatMap(g => [`img/games/tiles/${g}-v1.webp`, `img/games/tiles/${g}-bg-v1.webp`]),
   'img/kick/holder.webp', 'img/kick/holder-empty.webp', 'img/kick/kicker.webp', 'img/kick/kicker-follow.webp', 'img/kick/line.webp', 'img/kick/football.webp',
   'img/drill/players.webp', 'img/drill/players-mask.webp',
   'icons/hub-192.png', 'icons/hub-512.png', 'icons/hub-maskable-512.png', 'icons/hub-apple-180.png',
   'data/league.json', 'data/pressers.json', 'data/media.json', 'data/lay.json', 'data/puzzles-v4.json', 'data/trivia-v8.json', 'data/nfl-players.json', 'data/seventeen.json', 'data/drill.json', 'data/dynasty.json',
-  'img/games/media-cover-v4.webp', 'img/games/media-book-v1.webp', 'img/games/media-disc-v1.webp',
-  'img/games/dynasty-cover-v3.webp', 'img/games/dynasty-book-v4.webp', 'img/games/dynasty-disc-v4.webp', 'img/games/dynasty-back-v2.webp', 'img/rivals/card-back-v1.webp',
+  'img/rivals/card-back-v1.webp',
   ...['common', 'rare', 'epic', 'legendary', 'mythic'].map(r => `img/rivals/field-${r}.svg`)
 ];
 const TIMEOUT = 2500;

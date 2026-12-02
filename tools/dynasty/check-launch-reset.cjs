@@ -1,5 +1,7 @@
-// Gridiron Rivals launch (Nov 10 2026): everyone plays, the preview's progress is reset and its case wears NEW
-// on the shelf behind Daily Puzzles (front since Nov 11 2026). Local server only; no live reads or writes. Optional --shots writes the shelf to output/rivals-launch-*.png.
+// Gridiron Rivals launch (Nov 10 2026): everyone plays, the preview's progress is reset. On Home (the console dashboard
+// since Dec 2 2026) Daily Puzzles leads as the hero and Rivals has its tile, which opens its page and the game (its NEW
+// tag ran until December 1, 2026). Local server only; no live reads or writes. Optional --shots writes Home to
+// output/rivals-launch-*.png.
 //   CHROMIUM_PATH=/path/to/chrome node tools/dynasty/check-launch-reset.cjs [--shots]
 const fs = require('node:fs'), path = require('node:path'), http = require('node:http'), assert = require('node:assert/strict');
 const root = path.resolve(__dirname, '../..');
@@ -28,17 +30,12 @@ async function shelf(page, who) {
   await page.evaluate(() => sessionStorage.clear());
   await page.reload();
   await page.waitForFunction(() => window.__ggBooted);
-  await page.locator('.gm-shelf .gm-case[data-gm="dynasty"]').first().waitFor({state:'attached'});
-  await page.waitForTimeout(1500); // (the shelf settles on its starting case)
+  await page.locator('.dh [data-dh-game="dynasty"]').first().waitFor({state:'attached'});
+  await page.waitForTimeout(1500); // (the dashboard settles)
   return page.evaluate(() => {
-    const shelf = document.querySelector('.gm-shelf'), r = shelf.getBoundingClientRect(), mid = r.left + r.width / 2;
-    const byD = sel => [...shelf.querySelectorAll(sel)].map(s => ({s, d: Math.abs(s.getBoundingClientRect().left + s.getBoundingClientRect().width / 2 - mid)})).sort((a, b) => a.d - b.d)[0].s;
-    const front = byD('.gm-slot').dataset.gmSlot, near = byD('.gm-slot[data-gm-slot="dynasty"]');
-    const tag = near.querySelector('.gm-front .gm-band .gm-new');
-    const box = tag && tag.getBoundingClientRect(), band = near.querySelector('.gm-front .gm-band').getBoundingClientRect();
-    return {front, tag: tag ? tag.textContent : '', label: near.querySelector('.gm-case').getAttribute('aria-label'),
-      disabled: near.querySelector('.gm-case').getAttribute('aria-disabled'), sticker: !!near.querySelector('.gm-stk'),
-      inBand: !!box && box.width > 0 && box.top >= band.top - 1 && box.bottom <= band.bottom + 1};
+    const hero = document.querySelector('.dh-hero'), tile = document.querySelector('.dh [data-dh-game="dynasty"]');
+    return {front: hero.dataset.dhHero, top: document.querySelector('.screen.v-puzzles').scrollTop, label: tile.getAttribute('aria-label'),
+      disabled: tile.disabled || tile.getAttribute('aria-disabled') === 'true', row: tile.closest('.dh-row').dataset.row};
   });
 }
 
@@ -49,6 +46,7 @@ async function shelf(page, who) {
   try {
     browser = await pw.chromium.launch(process.env.CHROMIUM_PATH ? {executablePath:process.env.CHROMIUM_PATH} : {});
     const context = await browser.newContext({viewport:{width:390, height:844}, deviceScaleFactor: shots ? 2 : 1, serviceWorkers:'block', reducedMotion:'reduce'});
+    await context.route('https://**/*', r => r.abort()); // (nothing off-site: Home's Watch row asks YouTube for a link-only presser's thumbnail)
     await context.route('**/*', r => new URL(r.request().url()).origin === url ? r.continue() : r.abort());
     await context.addInitScript(({PREVIEW, SOLO}) => {
       if (!localStorage.getItem('gg-check-seeded')) {
@@ -109,18 +107,18 @@ async function shelf(page, who) {
 
     for (const who of [{me:'mason'}, {me:'evan'}, {guest:'Pat'}, {guest:'Ryan Stewart'}]) {
       const s = await shelf(page, who), name = who.me || who.guest;
-      assert.equal(s.front, 'puzzles', name + ': Daily Puzzles is the front case (Nov 11 2026)');
-      assert.equal(s.tag, 'NEW', name + ': NEW on its band');
-      assert.ok(s.inBand, name + ': the tag sits inside the top band');
-      assert.equal(s.disabled, 'false', name + ': the case opens');
-      assert.ok(!s.sticker, name + ': no Coming Soon sticker');
-      assert.match(s.label, /Gridiron Rivals \(new\)/, name + ': accessible label');
-      console.log(`PASS: ${name}: Daily Puzzles leads the shelf; Rivals wears NEW on its band`);
+      assert.equal(s.front, 'puzzles', name + ': Daily Puzzles leads Home as the hero (Nov 11 2026; the dashboard, Dec 2 2026)');
+      assert.equal(s.top, 0, name + ': Home opens at the top');
+      assert.equal(s.disabled, false, name + ': its tile opens');
+      assert.match(s.label, /^Gridiron Rivals/, name + ': accessible label');
+      console.log(`PASS: ${name}: Daily Puzzles leads Home; Rivals has its tile (${s.row})`);
       if (shots) await page.screenshot({path: path.join(root, `output/rivals-launch-${String(name).replace(/\W+/g, '-').toLowerCase()}.png`)});
     }
-    await page.locator('.gm-shelf .gm-case[data-gm="dynasty"]:not([tabindex="-1"])').click();
-    await page.waitForTimeout(400);
-    await page.evaluate(async () => (await import('/js/app.js')).nav('/puzzles/dynasty'));
+    // its tile opens its page; Play there opens the game
+    await page.locator('.dh [data-dh-game="dynasty"]').first().evaluate(el => el.scrollIntoView({block: 'center', inline: 'center'}));
+    await page.locator('.dh [data-dh-game="dynasty"]').first().click();
+    await page.locator('.dh-hub [data-dh-hplay]').click();
+    await page.waitForFunction(() => location.hash === '#/puzzles/dynasty');
     await page.locator('.pk-start').waitFor();
     console.log('PASS: Ryan Stewart opens Rivals to its title screen');
     assert.deepEqual(errors, [], 'No browser exceptions');
