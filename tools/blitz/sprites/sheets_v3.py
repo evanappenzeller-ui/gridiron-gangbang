@@ -89,6 +89,16 @@ PLAYERS = {
         ('fly', 705, 198, 1440, 345, 4, 12, True, AIR),
         ('land', 0, 420, 690, 560, 4, 12, False, TAKE),
         ('hit', 20, 560, 1115, 700, 6, 10, False, G)]},
+    # Dec 3 2026's second message ("Insert these as well"): the blue #11 (team11.png, 1536 x 1024): no hit and no idle
+    # loop on his sheet, so he stands as the jetpack's equip ends (the pack on) and is knocked down as the others
+    # without one (views/blitz.js: his stance, turned); the jetpack's landing is his landing
+    'eleven': {'src': 'team11.png', 'ver': 1, 'down': 0, 'warm': True, 'anims': [
+        ('run', 8, 38, 712, 156, 8, 14, True, G),
+        ('equip', 14, 200, 292, 326, 4, 6, False, G),
+        ('takeoff', 300, 200, 712, 326, 6, 14, False, TAKE),
+        ('fly', 712, 214, 1176, 322, 6, 14, True, AIR),
+        ('land', 1178, 200, 1528, 326, 5, 14, False, TAKE)],
+        'alias': {'idle': ('equip', [3])}},
 }
 WING = 'wing'
 # the rides keep the game's names (core/blitz.js VEHICLES): the Off-Road ATV is the buggy, the Muscle Car the truck, the
@@ -263,12 +273,15 @@ def body_of(px):
     return solid & ~flame & ~blue & ~dust, flame, blue
 
 
-def strip_flame(px, cx):
+def strip_flame(px, cx, warm=False):
     """The frame without its jet flame and speed lines, and the point where the flame met the pack with the flame's
     direction (nz). The body is the biggest piece of solid pixels that aren't flame or blue; a piece of flame or blue
     goes when most of it lies outside the body (the plume; the pack's yellow tanks lie inside its outline and stay),
     and so does anything left that isn't next to what stays (the glow's faint bits)."""
     body, flame, blue = body_of(px)
+    if warm:  # (a blue player: his blue isn't a jet; only the fire and its smoke go)
+        body = (px[..., 3] >= SOLID) & ~flame & ~kinds(px)[2]
+        blue = np.zeros_like(blue)
     lab, n = label(body)
     if not n:
         return px.copy(), None
@@ -277,8 +290,10 @@ def strip_flame(px, cx):
     main = lab == int(area.argmax())
     near = dilate(main, 2)
     h, sa, v = hsv(px)
-    hot = (flame | blue | ((h >= 175) & (h <= 255) & (sa > 0.12) & (v > 0.35))
+    hot = (flame | blue | (0 if warm else ((h >= 175) & (h <= 255) & (sa > 0.12) & (v > 0.35)))
            | ((h >= 8) & (h <= 62) & (sa > 0.5) & (v > 0.5))) & (px[..., 3] > 0)
+    if warm:  # (the smoke behind his feet too)
+        hot |= kinds(px)[2] & (px[..., 3] > 0)
     hl, hn = label(hot)
     gone = np.zeros(hot.shape, bool)
     for i in range(1, hn + 1):
@@ -338,13 +353,16 @@ def build_player(name, cfg, log):
     # glide: the flight without its flame, and where the flame leaves the pack
     gl, nzs = [], []
     for f, ax, ay in frames['fly']:
-        g, nz = strip_flame(f, ax)
+        g, nz = strip_flame(f, ax, cfg.get('warm', False))
         gl.append((g, ax, ay))
         nzs.append(nz)
     frames['glide'] = gl
     meta['glide'] = meta['fly']
     for anim in ('fly', 'glide'):
         frames[anim] = [(f, ax, ay, nz) for (f, ax, ay), nz in zip(frames[anim], nzs)]
+    for anim, (src, ids) in cfg.get('alias', {}).items():
+        frames[anim] = [frames[src][i] for i in ids]
+        meta[anim] = (meta[src][0], len(ids) > 1)
     frames['stance'] = [frames['idle'][0]]
     meta['stance'] = (1, False)
     log.append('%s: run %d px tall, body middle %.1f px up' % (name, int(np.median(hts)), drop))
@@ -428,6 +446,33 @@ def icon(name, px, log):
     log.append('wrote %s' % out.relative_to(ROOT))
 
 
+# the 32 NFL team skins on team11.png (two rows of 16 run frames, in the teams' alphabetical order, ARI ... WAS: core/blitz-shop.js
+# TEAMS): the shop's pictures of the team uniforms, one strip of 32 cells TEAM_CELL px square (img/blitz/sprites/teams-icon-v1.webp)
+TEAM_ROWS = [(8, 384, 1530, 512), (8, 520, 1530, 650)]
+TEAM_CELL = 72
+
+
+def team_icons(log, previews=None):
+    px = load('team11.png')
+    frames = []
+    for k, box in enumerate(TEAM_ROWS):
+        frames += cut(px, box, 16, log, 'teams.%d' % k)
+    strip = Image.new('RGBA', (TEAM_CELL * len(frames), TEAM_CELL), (0, 0, 0, 0))
+    for k, (f, X, Y) in enumerate(frames):
+        q = Image.fromarray(finish(f), 'RGBA')
+        sc = (TEAM_CELL - 4) / max(q.width, q.height)
+        q = q.resize((max(1, round(q.width * sc)), max(1, round(q.height * sc))), Image.LANCZOS)
+        strip.alpha_composite(q, (k * TEAM_CELL + (TEAM_CELL - q.width) // 2, TEAM_CELL - 2 - q.height))
+    out = OUT / 'teams-icon-v1.webp'
+    strip.save(out, 'WEBP', quality=90, method=6)
+    log.append('wrote %s (%d teams)' % (out.relative_to(ROOT), len(frames)))
+    if previews:
+        bg = Image.new('RGBA', strip.size, (128, 128, 128, 255))
+        bg.alpha_composite(strip)
+        previews.mkdir(parents=True, exist_ok=True)
+        bg.save(previews / 'teams-icon.png')
+
+
 def main(args):
     previews = None
     only = []
@@ -443,6 +488,8 @@ def main(args):
         frames, meta, extra = build_player(name, cfg, log)
         write(name, cfg['ver'], frames, meta, extra, log, previews)
         icon(name, frames['stance'][0][0], log)
+    if not only or 'teams' in only:
+        team_icons(log, previews)
     for name, cfg in RIDES.items():
         if only and name not in only:
             continue

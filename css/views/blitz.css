@@ -215,6 +215,10 @@ html.rm .bb-card { animation: none; }
 .bb-tabs.is-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .bb-tabs.is-4 .bb-tab { font-size: 14px; letter-spacing: .03em; padding-left: 2px; padding-right: 2px; line-height: 1.05; white-space: normal; }
 .bb-sw .bb-hero-ic { width: 38px; height: 38px; object-fit: contain; object-position: 50% 100%; }
+/* a team uniform's picture: its 72 px cell of the 32 (Dec 3 2026), shown 36 px */
+.bb-sw .bb-team-ic { width: 36px; height: 36px; background: url(../../img/blitz/sprites/teams-icon-v1.webp) no-repeat;
+  background-size: calc(36px * 32) 36px; background-position: calc(var(--i) * -36px) 0; }
+.bb-sub { margin: 14px 4px 8px; font: 800 15px/1 "Barlow Condensed", "Arial Narrow", sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #7FE3FF; }
 .bb-items { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .bb-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px; background: rgba(255,255,255,.05); }
 .bb-sw { flex: 0 0 38px; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 10px; background: rgba(255,255,255,.07); }

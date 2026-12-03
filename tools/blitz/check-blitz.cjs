@@ -648,7 +648,7 @@ const real = e => !/ERR_FAILED|net::/.test(e); // (off-site requests are blocked
       // plays: his sheet loads and he's the one drawn; then the #7 again
       await p.click('[data-bb-stab="heroes"]');
       const heroes = await p.$$eval('.bb-shop-card [data-bb-item^="hero:"]', els => els.map(e => [e.dataset.bbItem, !!e.querySelector('.bb-tag.is-on'), !!e.querySelector('.bb-buy[disabled]'), e.querySelector('img').complete && e.querySelector('img').naturalWidth > 0]));
-      assert.ok(heroes.length === 5 && heroes[0][1] && heroes.slice(1).every(h => h[2]) && heroes.every(h => h[3]), `Players: the #7 on, the rest out of reach, every picture loaded (${JSON.stringify(heroes)})`);
+      assert.ok(heroes.length === 6 && heroes[0][1] && heroes.slice(1).every(h => h[2]) && heroes.every(h => h[3]), `Players: the #7 on, the rest out of reach, every picture loaded (${JSON.stringify(heroes)})`);
       await p.evaluate(async () => { const B = await import('/js/core/blitz.js'), r = B.load('m_mason'); B.save({...r, shop: {...r.shop, own: r.shop.own.concat('hero:caped')}}, 'm_mason'); });
       await p.click('[data-bb-stab="suits"]'); await p.click('[data-bb-stab="heroes"]');
       await p.click('[data-bb-equip="hero:caped"]');
@@ -659,6 +659,36 @@ const real = e => !/ERR_FAILED|net::/.test(e); // (off-site requests are blocked
       await p.click('[data-bb-equip="hero:seven"]');
       assert.ok((await rec()).shop.hero === 'seven' && await st(p, s => s.hero) === 'runner', 'and the #7 again');
       await p.evaluate(async () => { const B = await import('/js/core/blitz.js'), r = B.load('m_mason'); B.save({...r, shop: {...r.shop, own: r.shop.own.filter(x => x !== 'hero:caped')}}, 'm_mason'); });
+      // the #11 and the NFL teams (Dec 3 2026, "Insert these as well"): 32 team uniforms under their heading, each with its
+      // picture; the Packers' on the #11 turns his blue to their green (his sheet's own colour is blue, not red)
+      await p.click('[data-bb-stab="suits"]');
+      const teams = await p.$$eval('.bb-shop-card [data-bb-item^="suit:nfl"]', els => els.map(e => [e.dataset.bbItem, getComputedStyle(e.querySelector('.bb-team-ic')).backgroundImage]));
+      assert.ok(teams.length === 32 && teams.every(t => /teams-icon-v1\.webp/.test(t[1])) && await p.$eval('.bb-shop-card .bb-sub', el => el.textContent === 'NFL teams'), `32 NFL team uniforms with their pictures (${teams.length})`);
+      assert.ok(await p.evaluate(() => new Promise(res => { const i = new Image(); i.onload = () => res(i.naturalWidth === 72 * 32); i.onerror = () => res(false); i.src = 'img/blitz/sprites/teams-icon-v1.webp'; })), 'the team pictures load');
+      await p.evaluate(async () => { const B = await import('/js/core/blitz.js'), r = B.load('m_mason'); B.save({...r, shop: {...r.shop, own: r.shop.own.concat('hero:eleven', 'suit:nflgb')}}, 'm_mason'); });
+      await p.click('[data-bb-stab="heroes"]'); await p.click('[data-bb-equip="hero:eleven"]');
+      await p.click('[data-bb-stab="suits"]'); await p.click('[data-bb-equip="suit:nflgb"]');
+      assert.ok((await rec()).shop.hero === 'eleven' && (await rec()).shop.suit === 'nflgb', 'the #11 in the Packers\' uniform');
+      await p.waitForFunction(async () => (await import('/js/views/blitz-sprites.js')).ready('eleven'), null, {timeout: 8000});
+      assert.equal(await st(p, s => s.hero), 'eleven', 'the #11 is the one drawn');
+      const gb = await p.evaluate(async () => {
+        const SP = await import('/js/views/blitz-sprites.js'), img = SP.suitImage('eleven'); if (!img) return null;
+        const d = img.getContext('2d').getImageData(0, 0, img.width, img.height).data;
+        let blue = 0, green = 0;
+        for (let i = 0; i < d.length; i += 4) {
+          if (d[i + 3] < 128) continue;
+          const r = d[i], g = d[i + 1], b = d[i + 2];
+          if (b > r + 40 && b > g + 25) blue++;
+          if (g > r + 8 && g >= b - 4 && Math.max(r, g, b) < 140) green++;
+        }
+        return {blue, green};
+      });
+      assert.ok(gb && gb.green > 8 * gb.blue && gb.green > 3000, `his blue turned the Packers' green (${JSON.stringify(gb)})`);
+      await shot(p, '30-shop-teams');
+      await p.click('[data-bb-equip="suit:royal"]');
+      await p.click('[data-bb-stab="heroes"]'); await p.click('[data-bb-equip="hero:seven"]');
+      await p.evaluate(async () => { const B = await import('/js/core/blitz.js'), r = B.load('m_mason'); B.save({...r, shop: {...r.shop, own: r.shop.own.filter(x => x !== 'hero:eleven' && x !== 'suit:nflgb')}}, 'm_mason'); });
+      assert.ok((await rec()).shop.hero === 'seven' && (await rec()).shop.suit === 'royal', 'the #7 in Royal Blue again');
       await p.click('[data-bb-stab="suits"]');
       await shot(p, '30-shop-suits');
       // his sheets in the uniform: the jersey's red turned blue, the pack's yellow kept

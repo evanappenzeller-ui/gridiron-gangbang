@@ -18,7 +18,9 @@
 // shop's players (core/blitz-shop.js HEROES: caped, holiday, purple, rodeo), each a sheet in the runner's shape, loaded
 // when he's put on (load(name)).
 export const SHEETS = ['runner', 'eagle', 'buggy', 'truck', 'jetbike'];
-export const PLAYERS = ['caped', 'holiday', 'purple', 'rodeo'];
+export const PLAYERS = ['caped', 'holiday', 'purple', 'rodeo', 'eleven'];
+// (the #11, Dec 3 2026's second message: his colour is blue, so a uniform recolours his blue)
+const BASE = {eleven: 'blue'};
 const S = {};
 // each sheet's version (a changed atlas gets a new one): the runner's v2 added his flight frames holding the jetpack's
 // control arm (tools/blitz/sprites/runner_hover.py); v3 and the rides' v2 are the second set
@@ -95,7 +97,7 @@ let SUIT = null;
  *  them one at a time, between frames), or just after the first frame that wants it: never inside a frame, which draws
  *  the sheet as it is till then. */
 export function setSuit(suit) {
-  SUIT = suit && suit.h != null ? suit : null;
+  SUIT = suit && (suit.h != null || suit.c) ? suit : null;
   for (const n of SHEETS.concat(PLAYERS)) {
     const s = S[n];
     if (s && s.suits) for (const id of Object.keys(s.suits)) if (!SUIT || id !== SUIT.id) delete s.suits[id];
@@ -115,27 +117,51 @@ export function warm() { SHEETS.concat(PLAYERS).forEach(suitImage); }
 // his red, by hue (either side of 0), saturation and lightness: the jersey (#C2202C), helmet, stripes and their shading,
 // never skin (hue about 24), the jetpack's yellow, the flame's orange, white or grey
 const isRed = (h, sat, l) => (h >= 345 || h <= 12) && sat > 0.4 && l > 0.1 && l < 0.82;
-function recolour(img, suit) {
+// the #11's blue (jersey #2A3F8F-ish, helmet, socks and their shading), never the jetpack's silver or his skin
+const isBlue = (h, sat, l) => h >= 200 && h <= 248 && sat > 0.3 && l > 0.06 && l < 0.82;
+const hexRGB = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255);
+function toHSL(r, g, b) {
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
+  if (d < 1e-6) return [0, 0, l];
+  const sat = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
+  let h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  h *= 60; if (h < 0) h += 360;
+  return [h, sat, l];
+}
+// A uniform on a sheet: its own colour (red, or the #11's blue) by pixel. A colour uniform (h, s, l) turns its hue and scales
+// its saturation and lightness; a team's (c) takes the team's colour, each pixel as much lighter or darker than it as it was
+// than the sheet's middle tone (so a black or navy kit keeps its shading)
+function recolour(img, suit, base = 'red') {
   const c = document.createElement('canvas');
   c.width = img.naturalWidth || img.width; c.height = img.naturalHeight || img.height;
   const g = c.getContext('2d', {willReadFrequently: true});
   g.drawImage(img, 0, 0);
   let px;
   try { px = g.getImageData(0, 0, c.width, c.height); } catch (_) { return null; }
-  const d = px.data, H = suit.h / 360;
-  for (let i = 0; i < d.length; i += 4) {
+  const d = px.data, test = base === 'blue' ? isBlue : isRed, hit = new Uint8Array(d.length >> 2), ls = [];
+  for (let i = 0, j = 0; i < d.length; i += 4, j++) {
     if (d[i + 3] < 8) continue;
-    const r = d[i] / 255, gg = d[i + 1] / 255, b = d[i + 2] / 255;
-    const mx = Math.max(r, gg, b), mn = Math.min(r, gg, b), l = (mx + mn) / 2, dd = mx - mn;
-    if (dd < 0.08 || mx !== r) continue; // (grey or not red-led: nothing to do)
-    const sat = l > 0.5 ? dd / (2 - mx - mn) : dd / (mx + mn);
-    let h = ((gg - b) / dd) % 6; h *= 60; if (h < 0) h += 360;
-    if (!isRed(h, sat, l)) continue;
-    const S2 = Math.min(1, sat * suit.s), L2 = Math.max(0, Math.min(0.95, l * suit.l));
+    const [h, sat, l] = toHSL(d[i] / 255, d[i + 1] / 255, d[i + 2] / 255);
+    if (sat < 0.08 || !test(h, sat, l)) continue;
+    hit[j] = 1;
+    if ((j & 7) === 0) ls.push(l);
+  }
+  let H, T;
+  if (suit.c) {
+    T = toHSL(...hexRGB(suit.c));
+    ls.sort((a, b) => a - b);
+    T.push(ls.length ? ls[ls.length >> 1] : 0.4); // (the sheet's middle tone)
+  } else H = suit.h / 360;
+  for (let i = 0, j = 0; i < d.length; i += 4, j++) {
+    if (!hit[j]) continue;
+    const [, sat, l] = toHSL(d[i] / 255, d[i + 1] / 255, d[i + 2] / 255);
+    let S2, L2, hh = H;
+    if (T) { hh = T[0] / 360; S2 = T[1]; L2 = Math.max(0.03, Math.min(0.92, T[2] + (l - T[3]) * (T[2] < 0.2 ? 0.75 : 1))); }
+    else { S2 = Math.min(1, sat * suit.s); L2 = Math.max(0, Math.min(0.95, l * suit.l)); }
     // HSL to RGB
     const q = L2 < 0.5 ? L2 * (1 + S2) : L2 + S2 - L2 * S2, p = 2 * L2 - q;
     const ch = t => { t = (t + 1) % 1; return t < 1 / 6 ? p + (q - p) * 6 * t : t < 1 / 2 ? q : t < 2 / 3 ? p + (q - p) * (2 / 3 - t) * 6 : p; };
-    d[i] = ch(H + 1 / 3) * 255; d[i + 1] = ch(H) * 255; d[i + 2] = ch(H - 1 / 3) * 255;
+    d[i] = ch(hh + 1 / 3) * 255; d[i + 1] = ch(hh) * 255; d[i + 2] = ch(hh - 1 / 3) * 255;
   }
   g.putImageData(px, 0, 0);
   return c;
@@ -145,7 +171,7 @@ export function suitImage(name) {
   const s = S[name];
   if (!SUIT || !s || !s.ok) return null;
   s.suits = s.suits || {};
-  if (!(SUIT.id in s.suits)) s.suits[SUIT.id] = recolour(s.img, SUIT);
+  if (!(SUIT.id in s.suits)) s.suits[SUIT.id] = recolour(s.img, SUIT, BASE[name]);
   return s.suits[SUIT.id];
 }
 // (for the checks: the uniforms each sheet has kept)

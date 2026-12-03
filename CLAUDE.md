@@ -1,5 +1,25 @@
 # Gridiron Gangbang: rules for working on this app
 
+## Blitz Breakout: the #11 and the 32 NFL team uniforms (December 3, 2026)
+
+Evan sent two more sheets: "Insert these as well". Everyone. Kept as sent: `tools/blitz/src/sprites/team11.png` and `teams32.png`.
+- **The blue #11** is a fifth shop player, Blue #11 (2,000; `HEROES` `eleven`). `sheets_v3.py` cuts `img/blitz/sprites/eleven-v1`:
+  run, takeoff, fly, glide, land (the jetpack's landing), and the equip row.
+  - His idle and stance are the equip row's last frame, with the pack on.
+  - He has no hit, so he goes down like the old sheets, his stance turned.
+  - His glide strips only the fire and its smoke (`warm`), so his blue legs stay.
+- **The 32 NFL teams** are uniforms in the Uniforms tab, under an "NFL teams" heading, 600 coins each.
+  - Ids are `nfl<abbr>` (`suit:nflgb`), in the sheet's order (LV, LAC, LA).
+  - Each shows its own skin from the sheet (`teams-icon-v1.webp`, a strip of 32 cells 72 px each; `.bb-team-ic`).
+  - Wearing one turns the jersey and helmet to the team's colour `c`, shaded as the old colour was
+    (`blitz-sprites.js` `recolour`, the sheet's middle tone). Pants and whites stay.
+  - A uniform recolours a sheet's own colour: red, or blue on the #11 (`BASE`). The colour uniforms turn his blue too.
+- Not cut:
+  - The sheet's vehicles: their rider is the #11, and the animation rows are small.
+  - The effects, the power-ups, the obstacles, and `teams32.png` (its jetpack portraits and tiny frames).
+Verify `python3 tools/blitz/sprites/sheets_v3.py eleven teams --previews=<dir>`, `node tools/blitz/check-blitz.cjs` (now: six
+players, 32 teams with their pictures, the #11 in the Packers' green) and `tools/blitz/check-challenges.cjs`.
+
 ## Blitz Breakout: the second set of sprites (December 3, 2026)
 
 Evan sent eight sheets: "Update Breakout Blitz using new sprites". Everyone. They're kept as sent in `tools/blitz/src/sprites/`

@@ -161,6 +161,9 @@ const linksHTML = (r = B.load()) => `<div class="bb-links">`
 // The shop: Gear (the Coin Magnet, Head Starts, Second Winds), Uniforms and Jet flames; what you have to spend on top
 const SHOP_TABS = [['gear', 'Gear'], ['heroes', 'Players'], ['suits', 'Uniforms'], ['flames', 'Jet flames']];
 // a player's picture (his stance, cut with his sheet: tools/blitz/sprites/sheets_v3.py)
+// a team uniform's picture: its cell of the 32 team skins (img/blitz/sprites/teams-icon-v1.webp, cut by sheets_v3.py)
+const teamIcon = x => `<i class="bb-team-ic" style="--i:${x.i}"></i>`;
+const suitSW = x => (x.team ? teamIcon(x) : jerseySVG(x.sw));
 const heroIcon = x => `<img class="bb-hero-ic" src="img/blitz/sprites/${x.sheet}-icon-v1.webp" alt="" width="40" height="40" decoding="async" loading="lazy">`;
 function cardShop(s) {
   const tab = SHOP_TABS.some(([k]) => k === s.shopTab) ? s.shopTab : 'gear', r = B.load();
@@ -205,13 +208,14 @@ function shopBody(tab, r) {
   }
   const kind = tab === 'suits' ? 'suit' : 'flame', list = kind === 'suit' ? SHOP.SUITS : SHOP.FLAMES;
   return `<ul class="bb-items">` + list.map(x => {
+    const head = kind === 'suit' && x.team && x.i === 0 ? `</ul><h3 class="bb-sub">NFL teams</h3><ul class="bb-items">` : '';
     const what = `${kind}:${x.id}`, on = sh[kind] === x.id && SHOP.owns(r, what), owned = SHOP.owns(r, what), lock = SHOP.lockOf(what);
     const act = on ? `<span class="bb-tag is-on">${ui.icon('check')}<span>On</span></span>`
       : owned ? `<button type="button" class="bb-buy is-wear" data-bb-equip="${what}" aria-label="${esc(`Put on ${x.name}`)}">${kind === 'suit' ? 'Wear' : 'Use'}</button>`
       : lock ? `<span class="bb-tag is-lock">Level ${lock}</span>` // (levels only: never sold)
       : buyButton(what, x.name, x.price, r.coins);
     const line = on ? (kind === 'suit' ? 'Wearing' : 'Using') : owned ? (lock ? 'Yours: a level unlocked it' : 'Yours') : lock ? `Unlocks at level ${lock}` : `${nf(x.price)} coins`;
-    return itemLI(what, kind === 'suit' ? jerseySVG(x.sw) : flameSVG(x), x.name, line, act);
+    return head + itemLI(what, kind === 'suit' ? suitSW(x) : flameSVG(x), x.name, line, act);
   }).join('') + `</ul>`;
 }
 // The leaderboard: Today (everyone's best run today) and the Season (everyone's best run so far)
@@ -342,7 +346,7 @@ function cardLevel(s) {
     const x = kind === 'suit' ? SHOP.suitOf(what.slice(5)) : SHOP.flameOf(what.slice(6));
     const act = on ? `<span class="bb-tag is-on">${ui.icon('check')}<span>On</span></span>`
       : `<button type="button" class="bb-buy is-wear" data-bb-lvwear="${what}" aria-label="${esc(`Put on ${x.name}`)}">${kind === 'suit' ? 'Wear' : 'Use'}</button>`;
-    rows += row(kind === 'suit' ? jerseySVG(x.sw) : flameSVG(x), esc(x.name), 'Levels only', act);
+    rows += row(kind === 'suit' ? suitSW(x) : flameSVG(x), esc(x.name), 'Levels only', act);
   });
   const doneN = g.done.length;
   return `<div class="bb-card bb-board-card bb-up" role="dialog" aria-labelledby="bb-up-h">`
