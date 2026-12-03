@@ -420,6 +420,14 @@ html.rm .bb-up-b .bb-badge { animation: none; }
 .bb-hint span { background:#0b1e2de8;border:1px solid #8ce8df66;box-shadow:0 5px 20px #07122444;border-radius:9px;font-size:15px;letter-spacing:.13em; }
 .bb-link { border:1px solid #bdebf024;border-radius:11px!important;background:#102b36!important; }
 .bb-link b { color:#f1e9cf; }.bb-link.is-shop b { color:#96e8df; }
+/* Score sharing stays on the same row, clear of the countdown and Leave. */
+.bb-links.has-share { grid-template-columns: minmax(0, 1.25fr) minmax(0, .85fr) minmax(0, 1fr); gap: 6px; }
+.bb-links.has-share .bb-link { min-height: 44px; gap: 5px; padding-inline: 6px; }
+.bb-links.has-share .bb-link > svg { width: 14px; height: 14px; flex-basis: 14px; }
+.bb-links.has-share .bb-link b { font-size: 14px; letter-spacing: .025em; }
+.bb-links.has-share .bb-link em { font-size: 11px; }
+.bb-link.is-share, .bb-link.is-share b { color: #b8f0e6; }
+@container (max-width: 300px) { .bb-links.has-share .bb-link > svg { display: none; } }
 .bb-tab[aria-selected=true],.bb-shop-tabs [aria-selected=true] { color:#a6eee5; }
 .bb-route { position:absolute;z-index:1;left:max(16px,var(--sa-l));top:calc(var(--sa-t) + 62px);pointer-events:none;width:126px;padding:8px 10px;border-left:2px solid #84e1d3;background:linear-gradient(90deg,#0b1b2bd4,#0b1b2b00); }
 .bb-route small { display:block;font:700 8px/1.4 system-ui;letter-spacing:.16em;color:#92bbbF; }
