@@ -1,5 +1,24 @@
 # Gridiron Gangbang: rules for working on this app
 
+## Blitz Breakout: the jetpack on the ground, and clear air round a ride (December 3, 2026)
+
+Evan: "the player should be wearing a Jetpack even when they are running on the ground. If there is a vehicle pop up it
+needs to be clear of any obstacles so the player doesn't crash immediately after picking it up." Everyone.
+- **The jetpack**: the new sheets' run and landing rows have no pack, so `sheets_v3.py` puts one on (`packs()`: seven packs
+  cut from `teams32.png`'s jetpack row, their flames taken off; `wear_pack`: sized to his height, tilted with his back's
+  lean, behind him) and writes `runpack` and `landpack` (the `packed` landing frames; the rest already wear it). Each
+  player's `pack` picks one; Holiday Hauler has none (his gift sack is on his back). `clear` boxes blank a label stuck to
+  a frame (Holiday's run 1, "RUN (8 FRAMES)" on his hat). New atlases: `runner-v4`, `caped-v2`, `holiday-v2`, `purple-v2`,
+  `rodeo-v2`, `eleven-v2` (`blitz-sprites.js` `VER`); the older ones stay on disk. The view already used `runpack`/`landpack`.
+- **A ride's crate** (`core/blitz.js` `crate`, `mount`, `RIDE_CLEAR` [150, 720], `RIDE_CALM` 1.8): it goes 150 units past any
+  chain still ahead, no chain is laid till 720 past it, nothing is fired at him on his way to it, and getting on takes off
+  any football and unfired beam and holds the clock 1.8 s. Only places and clocks move (the rng is drawn as before).
+  `s.rideClear` (on; `newRun`'s `opts.rideClear: false` turns it off) lets check-challenges' "rules" still compare seeded
+  runs with the older core.
+Verify `python3 tools/blitz/sprites/sheets_v3.py --previews=<dir>`, `node tools/blitz/check-challenges.cjs` (now: 60 seeded
+runs, 500+ crates, no chain by a crate, nothing fired and no wreck in a ride's first 1.8 s; it fails with the switch off),
+`node tools/blitz/check-blitz.cjs` (landing on `landpack`, running on `runpack`) and `tools/blitz/check-fair.cjs`.
+
 ## Blitz Breakout: the #11 and the 32 NFL team uniforms (December 3, 2026)
 
 Evan sent two more sheets: "Insert these as well". Everyone. Kept as sent: `tools/blitz/src/sprites/team11.png` and `teams32.png`.

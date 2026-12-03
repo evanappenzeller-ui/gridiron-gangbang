@@ -833,7 +833,7 @@ const BANNED = /mission|joyride|barry|\bstars?\b/i;
     const sum = {dodge: 0, skim: 0, sweep: 0, lines: 0, hops: 0, air: 0, turf: 0, c: 0}, far = [], natural = [];
     let steps = 0;
     for (const cfg of CFG) for (let seed = 1; seed <= 20; seed++) {
-      const runs = [B, H].map(M => { const s = M.newRun(seed, cfg.vw || 260, cfg.opts || {}); if (cfg.endless) s.wind = 1e6; if (cfg.noRides) s.nextTok = Infinity; return s; });
+      const runs = [B, H].map(M => { const s = M.newRun(seed, cfg.vw || 260, M === B ? {...(cfg.opts || {}), rideClear: false} : (cfg.opts || {})); if (cfg.endless) s.wind = 1e6; if (cfg.noRides) s.nextTok = Infinity; return s; });
       const [a, b] = runs;
       let prevT = null;
       for (let i = 0; a.phase !== 'over' && B.yards(a) < 2000 && i < 60 * 900; i++) {
@@ -860,6 +860,35 @@ const BANNED = /mission|joyride|barry|\bstars?\b/i;
     if (VERBOSE) console.log(`  rules: ${steps} steps a copy; natural runs ended at ${natural.join(', ')} yd; endless reached ${Math.min(...far)}+ yd; their tallies ${JSON.stringify(sum)}`);
     assert.ok(far.every(y => y >= 2000), `endless runs reach 2,000 yards (${Math.min(...far)})`);
     for (const k of ['dodge', 'skim', 'sweep', 'hops', 'air', 'turf', 'c']) assert.ok(sum[k] > 0, `real play counts ${k} (${JSON.stringify(sum)})`);
+  });
+
+  // =================================================================== 10b. A ride's crate comes with clear air
+  await t('rules', 'a ride\'s crate: no chain from 150 before it to 720 past it, nothing fired at him on his way to it or for 1.8 s on it, no wreck in his first 1.8 s', () => {
+    const [C0, C1] = B.RIDE_CLEAR;
+    let crates = 0, mounts = 0;
+    const held = i => (i % 50) < 20 + Math.round(6 * Math.sin(i / 400));
+    for (let seed = 1; seed <= 60; seed++) {
+      const s = B.newRun(seed, seed % 2 ? 260 : 400, {});
+      s.wind = 1e6;
+      const toks = [];
+      let mountT = -1, seen = new Set();
+      for (let i = 0; s.phase !== 'over' && B.yards(s) < 2500 && i < 60 * 900; i++) {
+        B.step(s, DT, held(i));
+        for (const e of s.ents) if (e.k === 'tok' && !seen.has(e)) { seen.add(e); toks.push(e); crates++; }
+        for (const ev of s.ev) {
+          if (ev.k === 'mount') { mountT = s.t; mounts++; }
+          if (ev.k === 'crash' && mountT >= 0 && s.t - mountT < B.RIDE_CALM) assert.fail(`seed ${seed}: wrecked ${(s.t - mountT).toFixed(2)} s after getting on`);
+          if ((ev.k === 'fire' || ev.k === 'laser') && mountT >= 0 && s.t - mountT < B.RIDE_CALM) assert.fail(`seed ${seed}: ${ev.k} ${(s.t - mountT).toFixed(2)} s after getting on`);
+        }
+        s.ev.length = 0;
+        for (const tk of toks) for (const e of s.ents) if (e.k === 'zap') {
+          const lo = e.x - e.len / 2, hi = e.x + e.len / 2;
+          if (hi > tk.x - C0 + 1 && lo < tk.x + C1 - 60 - 1) assert.fail(`seed ${seed}: a chain at ${Math.round(e.x)} by the crate at ${Math.round(tk.x)}`);
+        }
+      }
+    }
+    assert.ok(crates >= 40 && mounts >= 20, `crates and rides happen (${crates}, ${mounts})`);
+    if (VERBOSE) console.log(`  clear air: ${crates} crates, ${mounts} rides`);
   });
 
   // =================================================================== 11. The leaderboard's level (core/blitz-board.js, a stand-in board)

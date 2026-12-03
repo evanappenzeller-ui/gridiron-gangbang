@@ -45,12 +45,14 @@ SRC = ROOT / 'tools/blitz/src/sprites'
 OUT = ROOT / 'img/blitz/sprites'
 SOLID, SOFT, BIG = 128, 40, 2200
 
-# down: the hit's frame where he lies (held while the run is over)
+# down: the hit's frame where he lies (held while the run is over); pack, packed: his jetpack on the ground (below);
+# clear: boxes of the sheet emptied first (a label touching a frame). Holiday Hauler carries his gift sack on the ground
+# already: no tanks for him
 # (anim, box x0, y0, x1, y1, frames, fps, loop, kind): kind 'ground' (anchor on the row's ground line), 'air' (under
 # the body's middle), 'wing' (a flying ride: under its middle too), 'take' (on the ground line, the air frames too)
 G, AIR, TAKE = 'ground', 'air', 'take'
 PLAYERS = {
-    'runner': {'src': 'runner3.png', 'ver': 3, 'down': 4, 'anims': [
+    'runner': {'src': 'runner3.png', 'ver': 4, 'pack': 2, 'packed': [4, 5], 'down': 4, 'anims': [
         ('run', 8, 50, 662, 180, 8, 14, True, G),
         ('takeoff', 600, 240, 1112, 380, 6, 14, False, TAKE),
         ('fly', 1132, 240, 1768, 362, 6, 14, True, AIR),
@@ -60,7 +62,7 @@ PLAYERS = {
         ('idle', 812, 622, 1192, 748, 4, 6, True, G),
         ('jump', 676, 48, 1208, 180, 6, 12, False, TAKE),
         ('slide', 1232, 78, 1768, 180, 4, 10, False, G)]},
-    'caped': {'src': 'caped.png', 'ver': 1, 'down': 3, 'anims': [
+    'caped': {'src': 'caped.png', 'ver': 2, 'pack': 5, 'packed': [4, 5], 'down': 3, 'anims': [
         ('run', 10, 44, 1215, 182, 8, 14, True, G),
         ('idle', 1238, 40, 1768, 182, 4, 6, True, G),
         ('takeoff', 8, 190, 835, 364, 6, 14, False, TAKE),
@@ -68,21 +70,21 @@ PLAYERS = {
         ('land', 8, 420, 700, 550, 6, 14, False, TAKE),
         ('hit', 8, 604, 480, 724, 4, 10, False, G),
         ('celebrate', 1030, 600, 1768, 724, 6, 8, True, G)]},
-    'holiday': {'src': 'holiday.png', 'ver': 1, 'down': 0, 'anims': [
+    'holiday': {'src': 'holiday.png', 'ver': 2, 'clear': [(260, 0, 480, 38)], 'down': 0, 'anims': [
         ('run', 262, 20, 1600, 170, 8, 14, True, G),
         ('idle', 255, 222, 690, 358, 4, 6, True, G),
         ('takeoff', 6, 440, 592, 586, 6, 14, False, TAKE),
         ('fly', 598, 440, 1190, 556, 5, 14, True, AIR),
         ('land', 1198, 440, 1768, 588, 6, 14, False, TAKE),
         ('hit', 1560, 598, 1705, 738, 1, 10, False, G)]},
-    'purple': {'src': 'purple.png', 'ver': 1, 'down': 3, 'anims': [
+    'purple': {'src': 'purple.png', 'ver': 2, 'pack': 3, 'packed': [], 'down': 3, 'anims': [
         ('run', 275, 45, 1212, 196, 8, 14, True, G),
         ('idle', 1245, 45, 1768, 196, 4, 6, True, G),
         ('takeoff', 8, 220, 600, 404, 6, 14, False, TAKE),
         ('fly', 612, 262, 1196, 364, 6, 14, True, AIR),
         ('land', 1222, 250, 1768, 406, 6, 14, False, TAKE),
         ('hit', 1228, 450, 1768, 562, 6, 10, False, G)]},
-    'rodeo': {'src': 'rodeo.png', 'ver': 1, 'down': 4, 'anims': [
+    'rodeo': {'src': 'rodeo.png', 'ver': 2, 'pack': 6, 'packed': [3], 'down': 4, 'anims': [
         ('idle', 10, 5, 440, 200, 3, 6, True, G),
         ('run', 440, 25, 1140, 200, 5, 12, True, G),
         ('takeoff', 6, 200, 700, 410, 6, 14, False, TAKE),
@@ -92,7 +94,7 @@ PLAYERS = {
     # Dec 3 2026's second message ("Insert these as well"): the blue #11 (team11.png, 1536 x 1024): no hit and no idle
     # loop on his sheet, so he stands as the jetpack's equip ends (the pack on) and is knocked down as the others
     # without one (views/blitz.js: his stance, turned); the jetpack's landing is his landing
-    'eleven': {'src': 'team11.png', 'ver': 1, 'down': 0, 'warm': True, 'anims': [
+    'eleven': {'src': 'team11.png', 'ver': 2, 'pack': 5, 'packed': [2, 3, 4], 'down': 0, 'warm': True, 'anims': [
         ('run', 8, 38, 712, 156, 8, 14, True, G),
         ('equip', 14, 200, 292, 326, 4, 6, False, G),
         ('takeoff', 300, 200, 712, 326, 6, 14, False, TAKE),
@@ -320,8 +322,69 @@ def strip_flame(px, cx, warm=False):
     return out, [round(nx, 1), round(ny, 1), round(ang, 3)]
 
 
+# His jetpack on the ground (Dec 3 2026, Evan: "the player should be wearing a Jetpack even when they are running on the
+# ground"): the sheets draw the pack only once he takes off, so the run and the landing's last frames go without one.
+# teams32.png's bottom row has seven packs on their own (twin tanks: blue, red, gold, purple, green, steel, chrome); each
+# player wears the one most like his own (`pack`, an index), its flames taken off, narrowed to read side-on, tilted with
+# his back and tucked behind it (`runpack`, and `landpack` for the landing frames listed in `packed`).
+PACK_ROW = (1080, 860, 1536, 960)
+_PACKS = []
+
+
+def packs(log):
+    if _PACKS:
+        return _PACKS
+    px = load('teams32.png')
+    for f, X, Y in cut(px, PACK_ROW, 7, log, 'packs'):
+        flame, _, _ = kinds(f)
+        h, sa, v = hsv(f)
+        hot = (flame | ((h >= 8) & (h <= 62) & (sa > 0.5) & (v > 0.75))) & (f[..., 3] > 0)
+        ys = np.arange(f.shape[0])[:, None]
+        g = f.copy()
+        g[..., 3] = np.where(hot & (ys > f.shape[0] * 0.72), 0, g[..., 3])  # (the flames under the nozzles)
+        lab, n = label(g[..., 3] >= SOLID)
+        area = np.bincount(lab.ravel()); area[0] = 0
+        keep = dilate(lab == int(area.argmax()), 1) & (g[..., 3] > 0)
+        g[..., 3] = np.where(keep, g[..., 3], 0)
+        yy, xx = np.nonzero(g[..., 3])
+        _PACKS.append(finish(g[yy.min():yy.max() + 1, xx.min():xx.max() + 1]))
+    return _PACKS
+
+
+def wear_pack(f, ax, ay, pack, H):
+    """The frame (facing right) with the pack behind his back; returns (frame, ax, ay) on the grown canvas."""
+    a = f[..., 3] >= SOLID
+    rows = np.nonzero(a.any(1))[0]
+    yt = int(rows.min())
+    def back(y):
+        y = int(min(max(y, 0), f.shape[0] - 1))
+        xs = np.nonzero(a[y])[0]
+        return float(xs.min()) if len(xs) else None
+    y1, y2 = yt + 0.24 * H, yt + 0.5 * H
+    b1, b2 = back(y1), back(y2)
+    if b1 is None or b2 is None:
+        return f, ax, ay
+    lean = float(np.degrees(np.arctan2(b1 - b2, y2 - y1)))  # (forward: the top of his back further on)
+    ph = 0.44 * H
+    q = Image.fromarray(pack, 'RGBA')
+    q = q.resize((max(1, round(q.width * ph / q.height * 0.5)), max(1, round(ph))), Image.LANCZOS)
+    q = q.rotate(-lean, resample=Image.BICUBIC, expand=True)
+    bm = (b1 + b2) / 2
+    px0 = round(bm + 0.3 * q.width - q.width)
+    py0 = round(yt + 0.16 * H - (q.height - ph) / 2)
+    L, T = max(0, -px0), max(0, -py0)
+    W = max(f.shape[1] + L, px0 + L + q.width)
+    Hh = max(f.shape[0] + T, py0 + T + q.height)
+    canvas = Image.new('RGBA', (W, Hh), (0, 0, 0, 0))
+    canvas.alpha_composite(q, (px0 + L, py0 + T))
+    canvas.alpha_composite(Image.fromarray(f, 'RGBA'), (L, T))
+    return np.array(canvas), ax + L, ay + T
+
+
 def build_player(name, cfg, log):
     px = load(cfg['src'])
+    for x0, y0, x1, y1 in cfg.get('clear', []):  # (a label touching a frame: the holiday run's first)
+        px[y0:y1, x0:x1, 3] = 0
     raw = {}
     for anim, x0, y0, x1, y1, count, fps, loop, kind in cfg['anims']:
         raw[anim] = cut(px, (x0, y0, x1, y1), count, log, '%s.%s' % (name, anim))
@@ -365,6 +428,13 @@ def build_player(name, cfg, log):
         meta[anim] = (meta[src][0], len(ids) > 1)
     frames['stance'] = [frames['idle'][0]]
     meta['stance'] = (1, False)
+    if cfg.get('pack') is not None:
+        pk = packs(log)[cfg['pack']]
+        H = float(np.median(hts))
+        for anim, which in (('run', 'all'), ('land', cfg.get('packed', []))):
+            frames[anim + 'pack'] = [wear_pack(f, ax, ay, pk, H) if which == 'all' or k in which else (f, ax, ay)
+                                     for k, (f, ax, ay) in enumerate(frames[anim])]
+            meta[anim + 'pack'] = meta[anim]
     log.append('%s: run %d px tall, body middle %.1f px up' % (name, int(np.median(hts)), drop))
     return frames, meta, {'height': int(np.median(hts)), 'down': cfg['down']}
 

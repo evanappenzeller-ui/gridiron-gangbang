@@ -24,7 +24,7 @@ const BASE = {eleven: 'blue'};
 const S = {};
 // each sheet's version (a changed atlas gets a new one): the runner's v2 added his flight frames holding the jetpack's
 // control arm (tools/blitz/sprites/runner_hover.py); v3 and the rides' v2 are the second set
-const VER = {runner: 3, eagle: 2, buggy: 2, truck: 2};
+const VER = {runner: 4, eagle: 2, buggy: 2, truck: 2, caped: 2, holiday: 2, purple: 2, rodeo: 2, eleven: 2};
 const url = (name, ext) => `img/blitz/sprites/${name}-v${VER[name] || 1}.${ext}`;
 
 /** Loads a sheet (its JSON, then its picture), once; resolves true when it can be drawn. */

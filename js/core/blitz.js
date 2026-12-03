@@ -124,7 +124,7 @@ export function newRun(seed = (Date.now() ^ (Math.random() * 1e9)) >>> 0, vw = 2
   const s = {
     seed, rng: rngOf(seed), vw, t: 0, phase: 'intro', pt: 0, x: 0, dist: 0, speed: 0,
     p: {y: FLOOR, vy: 0, ground: true, land: 0, thrust: false, inv: 0, ix: STANCE_X, spin: 0, ang: 0, air: 0, bounce: 0, held: false},
-    veh: null, ents: [], ev: [], coins: 0, nextAt: 0, nextTok: 0, defT: 0, laserUntil: 0, why: '', zone: 0,
+    veh: null, ents: [], ev: [], coins: 0, rideClear: opts.rideClear !== false, nextAt: 0, nextTok: 0, defT: 0, laserUntil: 0, why: '', zone: 0,
     wallX: 0, vehicles: 0, crashes: 0,
     magR: Math.max(0, +opts.magnet || 0), headYd: Math.max(0, +opts.head || 0), wind: opts.wind ? 1 : 0, winds: 0, boostTo: 0,
     // what the challenges count (core/blitz-challenges.js, through tallyOf): coins (not in a Head Start), whole coin patterns,
@@ -227,8 +227,19 @@ function chunk(s) {
   s.ents.push(...out);
   s.nextAt = s.x + s.vw + 60 + w + R(s, 70, 160) * (1.15 - d * 0.55);
 }
+// A ride's crate comes with clear air (s.rideClear, on unless a check turns it off to compare with older builds): it goes
+// past any chain still ahead, nothing new is laid for RIDE_CLEAR[1] units after it, no beam or football is fired until
+// he's reached it, and putting the ride on clears whatever's still to be fired and holds the clock RIDE_CALM seconds.
+// Only places and clocks move: the rng is drawn exactly as before.
+export const RIDE_CLEAR = [150, 720], RIDE_CALM = 1.8;
 function crate(s) {
-  const x = s.x + s.vw + 40;
+  let x = s.x + s.vw + 40;
+  if (s.rideClear) {
+    for (const e of s.ents) if (e.k === 'zap') x = Math.max(x, e.x + e.len / 2 + RIDE_CLEAR[0]);
+    s.nextAt = Math.max(s.nextAt, x + RIDE_CLEAR[1] - 60);
+    const travel = (x - s.x - playerX(s.vw)) / Math.max(1, s.speed);
+    s.laserUntil = Math.max(s.laserUntil, s.t + travel + 0.3);
+  }
   s.ents.push({k: 'tok', x, y: R(s, CEIL + 70, FLOOR - 60), kind: pick(s, VEHICLES), b: s.rng() * 6});
   s.nextTok = s.dist + R(s, 2600, 3800);
 }
@@ -289,6 +300,10 @@ function mount(s, kind) {
   s.veh = {kind, t: 0, jump: false};
   s.vehicles++;
   s.p.vy = 0; s.p.inv = Math.max(s.p.inv, 0.3);
+  if (s.rideClear) {
+    for (const e of s.ents) if (e.k === 'ball' || (e.k === 'laser' && s.t < e.t0 + e.warn + e.on)) e.dead = true;
+    s.laserUntil = Math.max(s.laserUntil, s.t + RIDE_CALM);
+  }
   s.ev.push({k: 'mount', kind});
 }
 function movePlayer(s, dt, held) {

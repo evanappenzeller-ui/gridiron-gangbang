@@ -226,6 +226,10 @@ const real = e => !/ERR_FAILED|net::/.test(e); // (off-site requests are blocked
     await shot(p, '05-fall');
     await until(p, 's.run.p.ground && s.run.p.land > 0', 3000);
     await shot(p, '06-land');
+    // on the ground he wears the jetpack (Dec 3 2026: the runpack and landpack frames, the pack put on by sheets_v3.py)
+    assert.equal(await st(p, s => s.pose), 'landpack', 'landing, the jetpack stays on');
+    await until(p, 's.run.p.ground && s.run.p.land <= 0', 2000); await p.waitForTimeout(60);
+    assert.equal(await st(p, s => s.pose), 'runpack', 'running, he wears the jetpack');
     // keyboard holds too
     await p.keyboard.down('Space'); await p.waitForTimeout(300);
     assert.ok(await st(p, s => s.run.p.thrust), 'Space fires the jets');
@@ -992,7 +996,7 @@ const real = e => !/ERR_FAILED|net::/.test(e); // (off-site requests are blocked
         const B = await import('/js/core/blitz.js'), SP = await import('/js/views/blitz-sprites.js');
         await SP.loadAll();
         const reds = c => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200 && d[i] > 140 && d[i + 1] < 70 && d[i + 2] < 70) n++; return n; };
-        const plain = await new Promise(res => { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; c.getContext('2d').drawImage(im, 0, 0); res(c); }; im.src = 'img/blitz/sprites/runner-v3.webp'; });
+        const plain = await new Promise(res => { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; c.getContext('2d').drawImage(im, 0, 0); res(c); }; im.src = 'img/blitz/sprites/runner-v4.webp'; });
         return {suit: B.load('m_mason').shop.suit, red: reds(SP.suitImage('runner')), was: reds(plain), on: !!document.querySelector('.bb-up-r .bb-tag.is-on')};
       });
       assert.ok(silver.suit === 'silver' && silver.red < silver.was / 10 && silver.on, `Silver Streak on: his red is gone (${JSON.stringify(silver)})`);
