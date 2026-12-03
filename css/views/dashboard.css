@@ -266,6 +266,50 @@ html.rm .dh-lv.is-pressed { transform: none; }
 .dh-playg > .ic { width: 12px; height: 12px; margin-left: 1px; }
 .dh-prog { left: 0; right: 0; bottom: 0; height: 3px; background: rgba(255,255,255,.3); }
 .dh-prog > b { display: block; height: 100%; background: #E5383B; }
+/* A daily game finished today: today's scoreboard in place of its cover (Dec 3 2026), the cover faint behind it. At the
+   top its title (the game's name) and "Today's scoreboard", the mark, dot or star beside them; then up to five rows,
+   yours lit; the medal colours on the first three ranks. Dark on every skin, as the art is. */
+.dh-art.has-sb > img { opacity: .14; filter: saturate(.5); }
+.dh-sb {
+  position: absolute; inset: 0; display: flex; flex-direction: column; gap: 6px; padding: 8px 7px 7px; color: #fff;
+  background: linear-gradient(180deg, rgba(4,8,18,.55) 0, rgba(4,8,18,.82) 46%, rgba(4,8,18,.9));
+}
+.dh-sb-h { display: flex; flex-direction: column; padding: 0 1px 6px; border-bottom: 2px solid var(--gc, #7CF058); }
+.dh-sb-tt { display: flex; align-items: flex-start; gap: 4px; }
+.dh-sb-t { flex: 1 1 auto; min-width: 0;
+  overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere;
+  font: 800 15px/16px var(--font-num); font-stretch: condensed; letter-spacing: .02em; text-transform: uppercase;
+}
+.dh-sb-s { margin-top: 2px; font: 600 10px/12px var(--font-text); color: rgba(255,255,255,.72); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dh-sb-x { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.dh-sb-x > i { position: static; font-style: normal; }
+.dh-sb-x > .dh-mark { max-width: none; font-size: 9px; }
+.dh-sb-x > .dh-dot { margin: 2px 1px 0 0; }
+.dh-sb-x > .dh-star { width: 18px; height: 18px; }
+.dh-sb-x > .dh-star > .ic { width: 11px; height: 11px; }
+.dh-sb-rows { flex: 1 1 0; display: flex; flex-direction: column; gap: 2px; min-height: 0; overflow: hidden; }
+.dh-sb-r.is-cut { display: none; }
+.dh-sb-r {
+  display: flex; align-items: center; gap: 5px; min-width: 0; padding: 1px 4px 1px 2px; border-radius: 6px;
+  font: 500 11px/16px var(--font-text); font-variant-numeric: tabular-nums; color: rgba(255,255,255,.88);
+}
+.dh-sb-r.is-me { background: rgba(255,255,255,.16); color: #fff; font-weight: 700; box-shadow: inset 2px 0 0 var(--gc, #7CF058); }
+.dh-sb-k { flex: none; width: 16px; height: 16px; display: grid; place-items: center; border-radius: 50%; font: 700 9px/1 var(--font-text); color: rgba(255,255,255,.8); background: rgba(255,255,255,.1); }
+.dh-sb-r.is-r1 .dh-sb-k { background: #FFC531; color: #241A00; }
+.dh-sb-r.is-r2 .dh-sb-k { background: #C9D2DC; color: #1A2230; }
+.dh-sb-r.is-r3 .dh-sb-k { background: #D08A4E; color: #2A1405; }
+.dh-sb-n { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dh-sb-v { flex: none; max-width: 56%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; color: #fff; }
+.dh-sb-note { font: 500 11px/15px var(--font-text); color: rgba(255,255,255,.72); }
+/* (a 108 px tile: the title and its line smaller, the rows closer; a title on two lines leaves room for four rows) */
+@container app (max-width: 359px) {
+  .dh-sb { padding: 7px 6px 6px; gap: 4px; }
+  .dh-sb-h { padding-bottom: 4px; }
+  .dh-sb-t { font-size: 13px; line-height: 15px; }
+  .dh-sb-s { font-size: 9px; line-height: 11px; }
+  .dh-sb-r { font-size: 10px; line-height: 15px; gap: 4px; padding: 0 3px 0 1px; }
+  .dh-sb-k { width: 14px; height: 14px; font-size: 8px; }
+}
 /* Favorites before anything's pinned: a dashed tile that says how, and a cross to put it away */
 .dh-tip {
   position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 3 / 4; padding: 26px 10px 12px; border-radius: var(--r-card);

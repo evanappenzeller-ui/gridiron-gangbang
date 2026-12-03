@@ -90,6 +90,58 @@ const {serve, phone, boot, settle, dash, SHOTS} = require('./common.cjs');
       assert.equal(d.hero, null);
       await p.screenshot({path: path.join(SHOTS, 'flow-6-board.png')});
     });
+    // (Dec 3 2026, Evan: "Once a daily game is completed, the user should see the scoreboard in place of its cover.
+    //  There should be a title at the top so users know what the scoreboard is referring to")
+    const sbOf = key => p.evaluate(k => {
+      const li = document.querySelector(`.dh-row[data-row="daily"] .dh-cell[data-key="${k}"]`), art = li.querySelector('.dh-art'), sb = art.querySelector('.dh-sb');
+      const box = art.getBoundingClientRect(), inside = el => { const r = el.getBoundingClientRect(); return r.top >= box.top - .5 && r.bottom <= box.bottom + .5 && r.left >= box.left - .5 && r.right <= box.right + .5; };
+      return {on: art.classList.contains('has-sb'), sb: !!sb, title: sb && sb.querySelector('.dh-sb-t').textContent, sub: sb && sb.querySelector('.dh-sb-s').textContent,
+        rows: sb ? [...sb.querySelectorAll('.dh-sb-r')].map(r => [r.querySelector('.dh-sb-k').textContent, r.querySelector('.dh-sb-n').textContent, r.querySelector('.dh-sb-v').textContent, r.classList.contains('is-me')]) : [],
+        note: sb && sb.querySelector('.dh-sb-note') ? sb.querySelector('.dh-sb-note').textContent : '',
+        shown: sb ? [...sb.querySelectorAll('.dh-sb-r')].filter(r => r.getClientRects().length).map(r => r.querySelector('.dh-sb-k').textContent) : [],
+        fits: sb ? [...sb.querySelectorAll('.dh-sb-h, .dh-sb-r, .dh-sb-x > i')].filter(e => e.getClientRects().length).every(inside) : null,
+        cut: sb ? [...sb.querySelectorAll('.dh-sb-v, .dh-sb-k')].some(e => e.scrollWidth > e.clientWidth + 1) : null,
+        label: li.querySelector('.dh-tile').getAttribute('aria-label')};
+    }, key);
+    await ok('a finished daily game shows today’s scoreboard in place of its cover, titled with the game; the others their covers', async () => {
+      const pz = await sbOf('puzzles'), kk = await sbOf('kick');
+      assert.ok(pz.on && pz.sb); assert.equal(pz.title, 'Daily Puzzles'); assert.equal(pz.sub, 'Today’s scoreboard');
+      assert.deepEqual(pz.rows, [['1', 'Evan', '700', false], ['2', 'Mason', '640', true], ['3', 'Zed', '500', false]], 'the board as this phone may see it (no one’s row left out)');
+      assert.match(pz.label, /Today's scoreboard: 1st Evan, 700; 2nd you, 640; 3rd Zed, 500\.$/);
+      assert.equal(kk.title, 'Kick It'); assert.deepEqual(kk.rows.map(r => r[1]), ['Evan', 'Mason']); assert.equal(kk.rows[1][3], true);
+      for (const k of ['17-0', 'drill', 'return', 'blitz']) { const t = await sbOf(k); assert.ok(!t.on && !t.sb, k + ' is still to play: its cover'); }
+      assert.ok(pz.fits && kk.fits && !pz.cut && !kk.cut);
+    });
+    await ok('a long board: the first four and your row; it fits a 320 px phone; back to five once you climb', async () => {
+      await p.setViewportSize({width: 320, height: 568}); await p.waitForTimeout(400);
+      await p.evaluate(async () => {
+        const D = await import('/js/core/daily.js');
+        const entry = {...D.boardEntry(), r: D.relOf(D.PNUM)};
+        const names = ['Evan', 'Jayton', 'Dresden', 'Corbin', 'Benjamin Longname-Smithson', 'Ryan S', 'Mason', 'Jacob'];
+        const pts = [990, 960, 930, 900, 870, 840, 640, 300];
+        const docs = names.map((nick, i) => ({id: nick === 'Mason' ? 'doc-mason' : 'doc-' + i, nick, days: {[D.PNUM]: {...entry, p: pts[i]}}, total: pts[i], played: 1}));
+        Object.assign(D.LB, {raw: docs, all: docs, players: docs});
+        D.__dev.emit('lb', {prev: [], why: 'snapshot'});
+      });
+      await p.waitForTimeout(700);
+      await p.evaluate(() => { document.querySelector('.dh-row[data-row="daily"] [data-dh-game="puzzles"]').scrollIntoView({block: 'center', inline: 'center'}); });
+      await p.waitForTimeout(300);
+      await p.screenshot({path: path.join(SHOTS, 'flow-7-board-320.png')});
+      let pz = await sbOf('puzzles');
+      assert.deepEqual(pz.rows.map(r => r[0]), ['1', '2', '3', '4', '7']); assert.equal(pz.rows[4][1], 'Mason'); assert.equal(pz.rows[4][3], true);
+      assert.ok(pz.shown.includes('7'), 'your row stays whatever is cut'); console.log('     shown at 320:', pz.shown.join(','));
+      assert.ok(pz.fits, 'every row inside the art at 320'); assert.ok(!pz.cut, 'no score cut off');
+      await p.evaluate(async () => {
+        const D = await import('/js/core/daily.js');
+        D.LB.raw = D.LB.raw.map(d => (d.id === 'doc-mason' ? {...d, days: {[D.PNUM]: {...d.days[D.PNUM], p: 999}}, total: 999} : d));
+        D.LB.players = D.LB.all = D.LB.raw;
+        D.__dev.emit('lb', {prev: [], why: 'snapshot'});
+      });
+      await p.waitForTimeout(700);
+      pz = await sbOf('puzzles');
+      assert.deepEqual(pz.rows.map(r => [r[0], r[1], r[3]]), [['1', 'Mason', true], ['2', 'Evan', false], ['3', 'Jayton', false], ['4', 'Dresden', false], ['5', 'Corbin', false]], 'patched in place');
+      await p.setViewportSize({width: 390, height: 844}); await p.waitForTimeout(300);
+    });
     console.log('errors:', JSON.stringify(errors));
     await c.close();
   } finally { await b.close(); s.close(); }

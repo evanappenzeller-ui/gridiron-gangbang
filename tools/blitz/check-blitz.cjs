@@ -1095,10 +1095,11 @@ const real = e => !/ERR_FAILED|net::/.test(e); // (off-site requests are blocked
       assert.ok(over.mark.done === 1 && over.rec.days[3] && over.rec.days[3].y >= 240 && over.rec.runs === 1, `banked once, the day's marker done (${JSON.stringify(over)})`);
       await p.waitForFunction(() => window.__posts.length === 1, null, {timeout: 4000});
       await shot(p, '50-daily-over');
-      // Home: Blitz played today, at the end of Daily games with its yards
+      // Home: Blitz played today, at the end of Daily games, its tile today's scoreboard (titled Blitz Breakout, your
+      // row's yards lit; Dec 3 2026) in place of its cover
       await p.click('.bb-over-card [data-bb-leave]');
       await p.waitForSelector('.dh [data-row="daily"] [data-dh-game="blitz"]', {state: 'attached', timeout: 20000});
-      await p.waitForFunction(() => /YDS$/.test((document.querySelector('.dh [data-row="daily"] [data-dh-game="blitz"] .dh-chip') || {}).textContent || ''), null, {timeout: 8000});
+      await p.waitForFunction(() => { const t = document.querySelector('.dh [data-row="daily"] [data-dh-game="blitz"]'), me = t && t.querySelector('.dh-sb-r.is-me .dh-sb-v'); return !!me && /^[\d,]+$/.test(me.textContent) && t.querySelector('.dh-sb-t').textContent === 'Blitz Breakout'; }, null, {timeout: 8000});
       const home = await p.evaluate(() => ({ids: [...document.querySelectorAll('.dh [data-row="daily"] [data-dh-game]')].map(e => e.dataset.dhGame), any: [...document.querySelectorAll('.dh [data-row="anytime"] [data-dh-game]')].map(e => e.dataset.dhGame)}));
       assert.ok(!home.any.includes('blitz') && home.any.every(id => id === 'dynasty' || id === 'keep'), `only Rivals and Keepfall play anytime (${JSON.stringify(home)})`);
       // back in: today's run is in, no Break out, and a press of Space starts nothing

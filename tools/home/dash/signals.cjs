@@ -208,7 +208,10 @@ const {serve, phone, boot, settle, dash, SHOTS} = require('./common.cjs');
         const k = cell(d, 'kick');
         const daily = d.rows.find(x => x.id === 'daily').cells.map(x => x.key);
         assert.deepEqual([k.row, k.i, k.st], ['daily', daily.length - d.fin.length, 'Evan passed you'], `after the ones to play, first of the finished (${daily} | ${d.fin})`);
-        assert.equal(d.fin[0], 'kick'); assert.match(k.deco, /chip is-wait:PASSED/);
+        // (finished: its tile is today's scoreboard, Evan over you, the signal's gold dot by its title in place of the
+        //  PASSED chip, which would cover the rows; the tile's label still says "Evan passed you")
+        assert.equal(d.fin[0], 'kick'); assert.match(k.deco, /dot is-wait/); assert.doesNotMatch(k.deco, /chip/);
+        assert.deepEqual(k.board, {title: 'Kick It', rows: [['1', 'Evan', '9', false], ['2', 'Mason', '7', true]]});
         assert.equal(d.hero, null);
         await p.evaluate(() => document.querySelector('.dh-row[data-row="daily"] [data-dh-game="kick"]').scrollIntoView({block: 'center', inline: 'center'})); await p.waitForTimeout(300);
         await p.screenshot({path: path.join(SHOTS, 'sig-8-passed.png')});

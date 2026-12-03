@@ -224,10 +224,25 @@ function decoHTML(c) {
     return (c.mark ? `<i class="dh-mark is-ep">${esc(c.mark)}</i>` : '') + (c.dot ? `<i class="dh-dot is-${c.dot}"></i>` : '')
       + (c.share > 0 && c.share < 1 ? `<i class="dh-prog"><b style="width:${(c.share * 100).toFixed(1)}%"></b></i>` : '');
   }
+  if (c.board) return boardHTML(c);
   return (c.mark ? `<i class="dh-mark is-${c.mark.toLowerCase()}">${esc(c.mark)}</i>` : '')
     + (c.dot ? `<i class="dh-dot is-${c.dot}"></i>` : c.star ? `<i class="dh-star">${ui.icon('star-fill')}</i>` : '')
     + (c.chip ? `<i class="dh-chip is-${c.chip.tone}${c.chip.gold ? ' is-gold' : ''}${c.bar ? ' has-bar' : ''}">${esc(c.chip.text)}</i>` : '')
     + (c.bar ? barHTML(c.bar, 'dh-bar') : '');
+}
+// A daily game finished today: today's scoreboard over its cover (model boardOfTile), its title (the game's name) and
+// "Today's scoreboard" at the top, with the mark, the dot or the star beside them; the rows under, yours lit; while
+// there are none, what stands in their place and your result's chip.
+function boardHTML(c) {
+  const b = c.board, mark = c.mark ? `<i class="dh-mark is-${c.mark.toLowerCase()}">${esc(c.mark)}</i>` : '';
+  const side = c.dot ? `<i class="dh-dot is-${c.dot}"></i>` : c.star ? `<i class="dh-star">${ui.icon('star-fill')}</i>` : '';
+  const rows = b.rows.length
+    ? `<span class="dh-sb-rows">${b.rows.map(r => `<span class="dh-sb-r${r.me ? ' is-me' : ''}${r.rank >= 1 && r.rank <= 3 ? ' is-r' + r.rank : ''}">`
+      + `<b class="dh-sb-k">${r.rank || ''}</b><span class="dh-sb-n">${esc(r.name)}</span><span class="dh-sb-v">${esc(r.val)}</span></span>`).join('')}</span>`
+    : `<span class="dh-sb-note">${esc(b.note)}</span>`;
+  return `<span class="dh-sb"><span class="dh-sb-h"><span class="dh-sb-tt"><b class="dh-sb-t">${esc(b.title)}</b>`
+    + `${mark || side ? `<span class="dh-sb-x">${mark}${side}</span>` : ''}</span><small class="dh-sb-s">${esc(b.sub)}</small></span>${rows}</span>`
+    + (!b.rows.length && c.chip ? `<i class="dh-chip is-${c.chip.tone}${c.chip.gold ? ' is-gold' : ''}">${esc(c.chip.text)}</i>` : '');
 }
 function cellHTML(c, tab = -1) {
   if (c.kind === 'tip') {
@@ -238,7 +253,7 @@ function cellHTML(c, tab = -1) {
   const load = `loading="${c.eager ? 'eager' : 'lazy'}" decoding="async" draggable="false"`;
   return `<li class="dh-cell" data-key="${esc(c.key)}">`
     + `<button type="button" class="dh-tile" data-dh-game="${esc(c.id)}" aria-describedby="${c.hint}" tabindex="${tab}" aria-label="${esc(c.label)}">`
-    + `<span class="dh-art" aria-hidden="true"${c.gc ? ` style="--gc:${esc(c.gc)}"` : ''}><img src="${esc(c.art)}" width="456" height="608" alt="" ${load}>${decoHTML(c)}</span>`
+    + `<span class="dh-art${c.board ? ' has-sb' : ''}" aria-hidden="true"${c.gc ? ` style="--gc:${esc(c.gc)}"` : ''}><img src="${esc(c.art)}" width="456" height="608" alt="" ${load}>${decoHTML(c)}</span>`
     + `<span class="dh-nm" aria-hidden="true">${esc(c.name)}</span><span class="dh-st${c.hot && c.note ? ' is-hot' : ''}" aria-hidden="true">${esc(c.note || '')}</span></button></li>`;
 }
 // The Media Room's one card, the width of the page: the newest video's poster, then what it is and a Watch (the whole
@@ -287,7 +302,7 @@ export function mountDash(el, ctx, opts = {}) {
     plan: null, pending: null, latest: null, rec: null, sigs: {}, facts: {}, live: null,
     cells: new Map(), hero: null, roving: {}, retrying: false, swap: null, liveSig: '',
     ptrs: new Set(), ptrType: '', ptrAt: -1e9, touchAt: -1e9, menuAt: -1e9, swallow: 0, letGo: null, hold: null, after: null, afterT: 0, sheets: 0, hub: null,
-    scrolls: null, offs: [], idles: [], pressOff: null, pressIdle: null, arrowT: 0, arrowRaf: 0, quietT: 0};
+    scrolls: null, offs: [], idles: [], pressOff: null, pressIdle: null, arrowT: 0, arrowRaf: 0, quietT: 0, fitRaf: 0};
   ui.ssSet('gg-shelf', null); // (the shelf's place this visit: nothing reads it any more)
 
   // ---------------------------------------------------------------- the plan this markup shows
@@ -304,6 +319,7 @@ export function mountDash(el, ctx, opts = {}) {
     r.cells.forEach(c => { const li = st.cells.get(c.key); if (li) { li._sig = cellSig(c); li._st = c.st; } });
   });
   if (st.hero) { st.hero._p = heroParts(plan.hero); st.hero._h = plan.hero; }
+  if (el.querySelector('.dh-art.has-sb')) requestAnimationFrame(() => fitSoon());
 
   function rowEl(id) { return el.querySelector(`.dh-row[data-row="${id}"]`); }
   const fromHTML = html => { const t = document.createElement('template'); t.innerHTML = html; return t.content.firstElementChild; };
@@ -313,6 +329,21 @@ export function mountDash(el, ctx, opts = {}) {
   // (the hero's Play; with no hero, the first tile)
   const playBtn = () => (st.hero ? st.hero.querySelector('[data-dh-play]') : el.querySelector('.dh-tile'));
   const focusOn = t => { if (t) try { t.focus({preventScroll: true}); } catch (_) {} };
+
+  // A finished game's scoreboard keeps to its tile: while its rows run past the art (a small phone, a title on two
+  // lines), the lowest row that isn't yours goes (yours stays, so you always see where you are). One pass a frame, only
+  // when a board is drawn or changed, or the page is shown or resized; never while Home is hidden (nothing to measure).
+  function fitBoards() {
+    st.fitRaf = 0;
+    if (st.dead) return;
+    el.querySelectorAll('.dh-art.has-sb .dh-sb-rows').forEach(box => {
+      if (!box.clientHeight) return;
+      const rows = [...box.children];
+      rows.forEach(r => r.classList.remove('is-cut'));
+      for (let i = rows.length - 1; i >= 0 && box.scrollHeight > box.clientHeight + 1; i--) if (!rows[i].classList.contains('is-me')) rows[i].classList.add('is-cut');
+    });
+  }
+  function fitSoon() { if (!st.fitRaf && !st.dead) st.fitRaf = requestAnimationFrame(fitBoards); }
 
   // ---------------------------------------------------------------- patching what's there
   function patchCell(li, c) {
@@ -326,10 +357,12 @@ export function mountDash(el, ctx, opts = {}) {
     if (img.getAttribute('src') !== src) { art.classList.remove('is-broken'); img.setAttribute('src', src); }
     if (lv && img.style.objectPosition !== c.artPos) img.style.objectPosition = c.artPos;
     const deco = decoHTML(c);
+    if (!lv && art.classList.contains('has-sb') !== !!c.board) art.classList.toggle('has-sb', !!c.board);
     if (art._deco !== deco) {
       art._deco = deco;
       while (img.nextSibling) img.nextSibling.remove();
       art.insertAdjacentHTML('beforeend', deco);
+      if (c.board) fitSoon();
     }
     if (lv) {
       if (b.dataset.dhEp !== c.id) b.dataset.dhEp = c.id;
@@ -440,7 +473,7 @@ export function mountDash(el, ctx, opts = {}) {
       r.cells.forEach(c => {
         let li = left.get(c.key);
         if (li) { left.delete(c.key); patchCell(li, c); }
-        else { li = fromHTML(cellHTML(c)); li._sig = cellSig(c); li._st = c.st; }
+        else { li = fromHTML(cellHTML(c)); li._sig = cellSig(c); li._st = c.st; if (c.board) fitSoon(); }
         const at = prev ? prev.nextElementSibling : rail.firstElementChild;
         if (at !== li) rail.insertBefore(li, at);
         prev = li;
@@ -980,7 +1013,7 @@ export function mountDash(el, ctx, opts = {}) {
     stamp();
     rail.scrollBy({left: (Number(b.dataset.dhArr) || 1) * Math.max(120, rail.clientWidth - 48), behavior: ui.RM ? 'auto' : 'smooth'});
   }
-  const onResize = () => { fitName(); arrowsSoon(); };
+  const onResize = () => { fitName(); arrowsSoon(); fitSoon(); };
 
   // ---------------------------------------------------------------- the press conferences (while Home shows)
   function watchPress() {
@@ -1051,6 +1084,7 @@ export function mountDash(el, ctx, opts = {}) {
       // back where each rail was (a put-away tab can lose it)
       if (st.scrolls) el.querySelectorAll('.dh-row').forEach(sec => { const x = st.scrolls[sec.dataset.row], rail = sec.querySelector('.dh-rail'); if (x > 0 && rail.scrollLeft === 0) rail.scrollLeft = x; });
       st.scrolls = null;
+      fitSoon();
       refresh('show'); // (what waited is applied now: a game just finished moves along Daily games, the hero moves on)
       if (!st.pressOff && !st.pressIdle) st.pressIdle = ui.whenIdle(watchPress);
     },
@@ -1071,7 +1105,7 @@ export function mountDash(el, ctx, opts = {}) {
     destroy() {
       if (st.dead) return;
       st.dead = true;
-      cancelAnimationFrame(st.raf); cancelAnimationFrame(st.arrowRaf); clearTimeout(st.arrowT); clearTimeout(st.quietT); clearTimeout(st.afterT);
+      cancelAnimationFrame(st.raf); cancelAnimationFrame(st.arrowRaf); cancelAnimationFrame(st.fitRaf || 0); clearTimeout(st.arrowT); clearTimeout(st.quietT); clearTimeout(st.afterT);
       endHold();
       if (hubOpen()) try { st.hub.close(); } catch (_) {}
       st.hub = null;

@@ -72,7 +72,9 @@
 //             signal's: the note in gold), chip: {text, tone: 'neutral' | 'wait' | 'live', gold} | null, mark: 'TEST' | 'BETA'
 //             | 'NEW' | '', dot: 'live' | 'wait' | '', star (pinned, shown outside Favorites when there's no dot),
 //             pinned, bar: [{f, p}] | null, label (the whole tile, spoken), hint: 'dh-hint-pin' | 'dh-hint-move',
-//             art, gc, eager (one of the first rendered row's first four), to: {kind: 'hub', id}}
+//             art, gc, eager (one of the first rendered row's first four), to: {kind: 'hub', id},
+//             board: a daily game finished today, today's scoreboard in place of its cover (boardOfTile; the label
+//             reads it out) | null}
 //            {kind: 'latest', key: 'latest', id (the video's item id; '' till the videos are in), row: 'watch', eyebrow
 //             ('LATEST VIDEO' | 'NEW VIDEO' | 'MEDIA ROOM'), name, st ('Week 13 · 12 min left'), sub (the game line
 //             under it, or ''), mark ('WK 13'), dot ('wait' while new | ''), share (0..1 watched), go ('Watch' |
@@ -98,6 +100,10 @@ export const SHOW_HERO = false;
 export const NEW_UNOPENED = true;
 /** "Jump back in" reaches this far back. */
 export const RECENT_MS = 7 * 864e5;
+/** A finished daily game's tile: how many of today's scoreboard's rows it shows (your row the last when you're lower),
+ *  and the line under its title. */
+export const BOARD_ROWS = 5;
+export const BOARD_SUB = 'Today’s scoreboard';
 /** The signals: w, the weight (the heavier leads its row and, of two on a game, is the one shown); chip and its tone. */
 export const SIG = {
   live: {w: 100, chip: 'CHALLENGE', tone: 'live'}, // (BATTLE once it's under way)
@@ -492,9 +498,29 @@ function latestCell(c) {
 }
 
 // ============================================================================ The rows (§4)
+// A daily game finished today shows today's scoreboard in place of its cover (Dec 3 2026, Evan: "Once a daily game is
+// completed, the user should see the scoreboard in place of its cover. There should be a title at the top so users know
+// what the scoreboard is referring to"): {title (the game's name), sub ("Today's scoreboard"), rows (the first
+// BOARD_ROWS of today's board, your row in the last place when you're further down: [{rank, name, val, me}]), of (how
+// many are on it), note (what stands in the rows' place: 'Loading…' while the board or the game's core isn't in,
+// 'Scoreboard offline', 'No scores yet'), say (the board in words, for the tile's label)}. Its rows are the state's,
+// which each game's core takes from the board as this phone may see it (daily.LB.raw: views/games.js).
+function boardOfTile(c, g) {
+  const s = c.state(g.id), all = (Array.isArray(s.rows) ? s.rows : []).filter(r => r && typeof r === 'object');
+  const me = all.find(r => r.me);
+  let top = all.slice(0, BOARD_ROWS);
+  if (me && !top.includes(me)) top = [...all.slice(0, BOARD_ROWS - 1), me];
+  const rows = top.map(r => ({rank: Number(r.rank) || 0, name: String(r.name || ''), val: String(r.val == null ? '' : r.val), me: !!r.me}));
+  const note = rows.length ? '' : s.cached || s.pending || !s.board || s.board === 'loading' ? 'Loading…' : s.board === 'ready' ? 'No scores yet' : 'Scoreboard offline';
+  const say = rows.length ? `Today's scoreboard: ${rows.map(r => `${ordinal(r.rank)} ${r.me ? 'you' : r.name}, ${r.val}`).join('; ')}.` : '';
+  return {title: g.name || '', sub: BOARD_SUB, rows, of: all.length, note, say};
+}
 function gameCell(c, g, row) {
   const w = tileWords(c, g, row);
-  return {kind: 'game', key: row === 'pins' ? 'fav:' + g.id : g.id, id: g.id, row, fin: g.kind === 'daily' && c.state(g.id).kind === 'done' && !(g.id === 'puzzles' && c.newDay), ...w, hint: row === 'pins' ? 'dh-hint-move' : 'dh-hint-pin',
+  const fin = g.kind === 'daily' && c.state(g.id).kind === 'done' && !(g.id === 'puzzles' && c.newDay);
+  const board = fin ? boardOfTile(c, g) : null;
+  return {kind: 'game', key: row === 'pins' ? 'fav:' + g.id : g.id, id: g.id, row, fin, ...w, board,
+    label: board && board.say ? `${w.label} ${board.say}` : w.label, hint: row === 'pins' ? 'dh-hint-move' : 'dh-hint-pin',
     art: g.tile || '', gc: c.accent[g.id] || '', eager: false,
     to: g.kind === 'watch' ? {kind: 'path', path: `/puzzles/${g.id}`, id: g.id} : {kind: 'hub', id: g.id}};
 }
@@ -542,7 +568,8 @@ export function cellSig(x) {
   if (!x) return '';
   if (x.kind === 'tip') return 'tip|' + x.text;
   if (x.kind === 'latest') return ['lv', x.id, x.eyebrow, x.mark, x.dot, x.share ? x.share.toFixed(3) : 0, x.name, x.st, x.sub || '', x.go, x.label, x.poster, x.artPos].join('|');
-  return [x.mark, x.dot, x.star ? 1 : 0, x.chip ? `${x.chip.text}/${x.chip.tone}/${x.chip.gold ? 1 : 0}` : '', x.bar ? x.bar.map(b => `${(Number(b.f) || 0).toFixed(3)}${b.p ? 'p' : ''}`).join(',') : '',
+  const b = x.board ? ['B', x.board.title, x.board.note, x.board.of, ...x.board.rows.map(r => `${r.rank}/${r.name}/${r.val}/${r.me ? 1 : 0}`)].join('~') : '';
+  return [b, x.mark, x.dot, x.star ? 1 : 0, x.chip ? `${x.chip.text}/${x.chip.tone}/${x.chip.gold ? 1 : 0}` : '', x.bar ? x.bar.map(b => `${(Number(b.f) || 0).toFixed(3)}${b.p ? 'p' : ''}`).join(',') : '',
     x.name, x.st, x.note, x.hot ? 1 : 0, x.label, x.art, x.hint].join('|');
 }
 /** Home as it should stand now: {hero, rows, pages, cache, ids, shape} (the top of this file has every field). */

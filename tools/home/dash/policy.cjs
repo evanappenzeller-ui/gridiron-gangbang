@@ -32,8 +32,9 @@ const {serve, phone, boot, settle, dash, SHOTS} = require('./common.cjs');
         assert.equal(d.shape, d0.shape, 'what’s drawn kept its shape');
         assert.deepEqual(await rects(p), before, 'no tile moved');
         const kick = d.rows.find(x => x.id === 'daily').cells.find(x => x.key === 'kick');
-        assert.deepEqual([kick.st, kick.deco], ['7 made · 1st of 1', 'chip is-neutral:7 MADE'], 'its words changed where it stands');
-        assert.match(kick.label, /^Kick It\. Played today: 7 made, 1st of 1\.$/);
+        // (finished: today's scoreboard in place of its cover, in place too)
+        assert.deepEqual([kick.st, kick.deco, kick.board], ['7 made · 1st of 1', '', {title: 'Kick It', rows: [['1', 'Mason', '7', true]]}], 'its words changed where it stands');
+        assert.match(kick.label, /^Kick It\. Played today: 7 made, 1st of 1\. Today's scoreboard: 1st you, 7\.$/);
         await p.screenshot({path: path.join(SHOTS, 'policy-1-waiting.png')});
         await cdp.send('Input.dispatchTouchEvent', {type: 'touchEnd', touchPoints: []});
         // still within 8 s of the touch: a refresh doesn't apply it

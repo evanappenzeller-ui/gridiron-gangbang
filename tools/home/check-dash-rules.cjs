@@ -853,6 +853,47 @@ async function t(area, name, fn) {
     assert.equal(cell(e, 'daily', 'puzzles').st, 'Offline'); assert.equal(e.pages.puzzles.play.label, 'Try again');
   });
 
+  // Dec 3 2026, Evan: "Once a daily game is completed, the user should see the scoreboard in place of its cover. There
+  // should be a title at the top so users know what the scoreboard is referring to"
+  await t('rows', 'a finished daily game\'s tile is today\'s scoreboard, titled with the game: the first five, yours in the last place when lower; what stands in while there are none; read out', () => {
+    const R = (n, me) => Array.from({length: n}, (_, i) => ({rank: i + 1, name: 'P' + (i + 1), val: String(900 - i * 10), me: i + 1 === me, key: 'k' + i}));
+    const kick = rows => ({...ST.kick.done, board: 'ready', rows});
+    const b = o => cell(M.arrange(world({hero: undefined, ...o})), 'daily', 'kick').board;
+    assert.equal(M.BOARD_ROWS, 5); assert.equal(M.BOARD_SUB, 'Today’s scoreboard');
+    // not finished: its cover
+    assert.equal(cell(plan({kinds: {kick: 'started'}}), 'daily', 'kick').board, null);
+    for (const id of ['puzzles', '17-0', 'drill', 'return', 'blitz']) assert.equal(cell(M.arrange(world({hero: undefined, kinds: ALL_DONE})), 'daily', id).board.title, GAMES.find(g => g.id === id).name);
+    // you 2nd of 8: the first five
+    let x = b({states: {kick: kick(R(8, 2))}});
+    assert.equal(x.title, 'Kick It'); assert.equal(x.sub, 'Today’s scoreboard'); assert.equal(x.of, 8); assert.equal(x.note, '');
+    assert.deepEqual(x.rows.map(r => [r.rank, r.me]), [[1, false], [2, true], [3, false], [4, false], [5, false]]);
+    assert.deepEqual(Object.keys(x.rows[0]).sort(), ['me', 'name', 'rank', 'val'], 'only what the tile shows');
+    // you 7th: the first four and you
+    x = b({states: {kick: kick(R(8, 7))}});
+    assert.deepEqual(x.rows.map(r => r.rank), [1, 2, 3, 4, 7]); assert.equal(x.rows[4].me, true);
+    // off the board (played, not posted): the first five; two on it: two
+    assert.deepEqual(b({states: {kick: kick(R(9, 0))}}).rows.map(r => r.rank), [1, 2, 3, 4, 5]);
+    assert.equal(b({states: {kick: kick(R(2, 1))}}).rows.length, 2);
+    // no rows: what stands in (a core not in, with today's kept: Loading)
+    assert.equal(b({states: {kick: {...ST.kick.done, board: 'loading', rows: []}}}).note, 'Loading…');
+    assert.equal(b({states: {kick: {...ST.kick.done, board: 'off', rows: []}}}).note, 'Scoreboard offline');
+    assert.equal(b({states: {kick: {...ST.kick.done, board: 'ready', rows: []}}}).note, 'No scores yet');
+    assert.equal(b({states: {kick: {kind: 'new', pending: true}}, rec: {k: {kick: {kind: 'done', st: '7 made', chip: '7 MADE', gold: 0}}}}).note, 'Loading…');
+    // its label reads the board out after the tile's own words
+    const c = cell(M.arrange(world({hero: undefined, states: {kick: kick(R(3, 2))}})), 'daily', 'kick');
+    assert.match(c.label, /Today's scoreboard: 1st P1, 900; 2nd you, 890; 3rd P3, 880\.$/);
+    assert.ok(!/scoreboard/.test(cell(M.arrange(world({hero: undefined, states: {kick: kick([])}})), 'daily', 'kick').label), 'nothing to read out with no rows');
+    // a new day waiting: Daily Puzzles is to play again, its cover back
+    assert.equal(cell(M.arrange(world({hero: undefined, kinds: ALL_DONE, newDay: true})), 'daily', 'puzzles').board, null);
+    // a pinned finished game: its Favorite is the board too
+    assert.equal(cell(M.arrange(world({hero: undefined, states: {kick: kick(R(3, 2))}, rec: {pins: ['kick']}})), 'pins', 'fav:kick').board.rows.length, 3);
+    // any change on the board is a change to draw (cellSig)
+    const s1 = M.cellSig(cell(M.arrange(world({hero: undefined, states: {kick: kick(R(3, 2))}})), 'daily', 'kick'));
+    const r2 = R(3, 2); r2[0] = {...r2[0], val: '901'};
+    const s2 = M.cellSig(cell(M.arrange(world({hero: undefined, states: {kick: kick(r2)}})), 'daily', 'kick'));
+    assert.notEqual(s1, s2);
+  });
+
   const secs = ((Date.now() - t0) / 1000).toFixed(1);
   if (fails.length) {
     console.log(`check-dash-rules: ${fails.length} of ${checks} checks FAILED in ${areas.size} areas (${secs} s): ${fails.join('; ')}`);

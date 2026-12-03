@@ -1,5 +1,28 @@
 # Gridiron Gangbang: rules for working on this app
 
+## Home: a finished daily game's tile is today's scoreboard (December 3, 2026)
+
+Evan: "Once a daily game is completed, the user should see the scoreboard in place of its cover. There should be a title
+at the top so users know what the scoreboard is referring to." Everyone. A daily game finished today (its cell's `fin`:
+Daily Puzzles, 17–0, the Two-Minute Drill, Kick It, Return Man, Blitz Breakout; in Daily games and in Favorites) shows
+today's scoreboard over its art (`dash-model.js` `boardOfTile`, the cell's `board`; `dashboard.js` `boardHTML`, `.dh-sb*`
+in `css/views/dashboard.css`, dark on every skin, the cover faint behind): at the top the game's name (the title, over a rule in
+the game's colour) and "Today’s scoreboard", the mark (TEST, BETA) and the dot or pinned star beside the title; then
+up to `BOARD_ROWS` (5) rows, rank (medal colours for 1-3), name, score, yours lit; lower than 5th, the first four and you.
+The rows are the game's state's `rows` (each core's from `daily.LB.raw`, the board as this phone may see it; never
+`LB.all`). With none: "Loading…" (the board or the game's core not in yet), "Scoreboard offline" or "No scores yet", and
+the result's chip (7 MADE) at the foot. A tile too short for every row (a 108 px tile on a 320 px phone, a title on two
+lines) drops the lowest rows that aren't yours (`fitBoards`, one pass a frame, only when a board is drawn or changed or
+Home is shown or resized). The PASSED signal shows as its gold dot by the title (its chip would cover the rows). The
+tile's label reads the board after its own words ("Today's scoreboard: 1st Evan, 700; 2nd you, 640."). A game still to
+play, and Daily Puzzles on a new day, keep their covers. The game's page (its Leaderboard, Today | Season) is unchanged.
+Verify `node tools/home/check-dash-rules.cjs` (the board: five rows, yours last when lower, what stands in, the label,
+`cellSig`, Favorites, a new day), `node tools/home/check-dashboard.cjs` (`dash/flow.cjs`: the board titled with the game
+on the finished tiles only, a long board fitting 320 px with your row kept, patched in place; `signals`, `policy`) and
+`tools/blitz/check-blitz.cjs` (Home after today's run). The hub scripts (`tools/home/hub/check*.cjs`) stage Dec 2 2026's
+puzzle lineup (College, Word Wheel, Higher or Lower) and fail on Dec 3's (Mystery, Grid, Connections, Number Trivia)
+with or without this change; with the clock pinned to Dec 2 the same two of each fail either way.
+
 ## Home: no suggested game at the top (December 2, 2026)
 
 Evan, with Home showing Return Man as "Up next": "Remove the suggested game at the top". Everyone. Home is the date, then
