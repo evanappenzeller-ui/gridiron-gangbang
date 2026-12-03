@@ -19,6 +19,19 @@ Verify `python3 tools/blitz/sprites/sheets_v3.py --previews=<dir>`, `node tools/
 runs, 500+ crates, no chain by a crate, nothing fired and no wreck in a ride's first 1.8 s; it fails with the switch off),
 `node tools/blitz/check-blitz.cjs` (landing on `landpack`, running on `runpack`) and `tools/blitz/check-fair.cjs`.
 
+## Blitz Breakout: arcade presentation (December 3, 2026)
+
+Evan requested a Jetpack Joyride-inspired visual upgrade. Shared with everyone under the standing rollout instruction.
+- Retains the supplied runner, uniforms, vehicle sheets and seven scene panoramas. Adds sprite shadows, jet lighting,
+  airborne speed streaks and a dashed temporary-protection shield through `views/blitz-presentation.js`.
+- Backgrounds gain scene-specific grading, parallax light pools, dust and numbered foreground floor plates.
+- Coins have metallic football faces; vehicle capsules have beveled frames and energy cores. Pickups sparkle and
+  expand into rings, debris has highlighted edges, and smoke is lighter so the course remains readable.
+- Graphite/amber title, shop and results panels, equipped-player title portrait, shorter instructions, and a compact
+  sector/progress indicator. Small-phone title rules and reduced-motion support are retained.
+- Visual code only: seeded rules, collision bounds, prices, daily limits and saved progress are unchanged.
+- Verify `tools/blitz/check-blitz.cjs` and `tools/blitz/check-challenges.cjs`; the new module is in the service-worker shell.
+
 ## Blitz Breakout: the #11 and the 32 NFL team uniforms (December 3, 2026)
 
 Evan sent two more sheets: "Insert these as well". Everyone. Kept as sent: `tools/blitz/src/sprites/team11.png` and `teams32.png`.

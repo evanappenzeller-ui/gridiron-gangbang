@@ -651,6 +651,8 @@ const real = e => !/ERR_FAILED|net::/.test(e); // (off-site requests are blocked
       // Players (Dec 3 2026, Evan's second set): the red #7 on, the others for coins (600 won't buy one); one given him
       // plays: his sheet loads and he's the one drawn; then the #7 again
       await p.click('[data-bb-stab="heroes"]');
+      // Images load asynchronously after switching tabs; wait for decode before checking them.
+      await p.waitForFunction(() => [...document.querySelectorAll('.bb-shop-card [data-bb-item^="hero:"] img')].every(img => img.complete && img.naturalWidth > 0));
       const heroes = await p.$$eval('.bb-shop-card [data-bb-item^="hero:"]', els => els.map(e => [e.dataset.bbItem, !!e.querySelector('.bb-tag.is-on'), !!e.querySelector('.bb-buy[disabled]'), e.querySelector('img').complete && e.querySelector('img').naturalWidth > 0]));
       assert.ok(heroes.length === 6 && heroes[0][1] && heroes.slice(1).every(h => h[2]) && heroes.every(h => h[3]), `Players: the #7 on, the rest out of reach, every picture loaded (${JSON.stringify(heroes)})`);
       await p.evaluate(async () => { const B = await import('/js/core/blitz.js'), r = B.load('m_mason'); B.save({...r, shop: {...r.shop, own: r.shop.own.concat('hero:caped')}}, 'm_mason'); });

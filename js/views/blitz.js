@@ -32,6 +32,7 @@ import * as A from './blitz-art.js';
 import * as SFX from './blitz-sound.js';
 import * as SC from './blitz-scenes.js';
 import * as SP from './blitz-sprites.js';
+import * as PRESENT from './blitz-presentation.js';
 
 const esc = data.esc;
 const nf = n => Number(n || 0).toLocaleString('en-US');
@@ -113,8 +114,8 @@ function cardTitle(s) {
   s.daySig = daySig();
   return `<div class="bb-card bb-title-card">`
     + `<p class="bb-kick">${test ? 'TEST PLAY' : done ? 'TODAY’S RUN IS IN' : 'ONE RUN A DAY'} <i>BETA</i></p>`
-    + `<h1 class="bb-logo"><span>BLITZ</span><b>BREAKOUT</b></h1>`
-    + (r.runs ? chListHTML(r) : `<p class="bb-how">Hold to fire the jetpack, let go to fall. Dodge the chains, the first-down line and the flaming footballs. A crate gives you a ride that takes one hit for you.</p>`)
+    + `<div class="bb-title-art"><div><p class="bb-eyebrow">THE GETAWAY STARTS HERE</p><h1 class="bb-logo"><span>BLITZ</span><b>BREAKOUT</b></h1></div><img class="bb-title-hero" src="img/blitz/sprites/${SHOP.heroOf(r.shop.hero).sheet}-icon-v1.webp" alt="" width="112" height="136"></div>`
+    + (r.runs ? chListHTML(r) : `<p class="bb-how">Hold to fly. Release to drop. Grab coins, dodge danger, and steal a ride.</p>`)
     + `<div class="bb-stats"><span><b>${nf(r.best)}</b><small>Best yards</small></span>${lvlCellHTML(r)}</div>`
     + (done ? todayHTML(t)
       : `<div class="bb-gorow"><button type="button" class="bb-btn is-go" data-bb-play>${ui.icon('play-fill')}<span>Break out</span></button>${test ? '' : headChipHTML(r)}</div>`)
@@ -578,10 +579,10 @@ function drawFx(ctx, s) {
   for (const f of s.fx) {
     const a = Math.max(0, Math.min(1, f.life / (f.max * 0.5)));
     ctx.globalAlpha = a;
-    if (f.k === 'brick' || f.k === 'debris') { ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.r); ctx.fillStyle = f.c; ctx.fillRect(-f.w / 2, -f.h / 2, f.w, f.h); ctx.restore(); }
-    else if (f.k === 'smoke') { const k = 1 - f.life / f.max; ctx.globalAlpha = a * 0.5; ctx.fillStyle = `rgb(${f.c})`; ctx.beginPath(); ctx.arc(f.x, f.y, f.r0 * (1 + k * 1.6), 0, Math.PI * 2); ctx.fill(); }
+    if (f.k === 'brick' || f.k === 'debris') { ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(f.r); ctx.fillStyle = f.c; ctx.fillRect(-f.w / 2, -f.h / 2, f.w, f.h); ctx.fillStyle='rgba(255,240,216,.3)';ctx.fillRect(-f.w/2,-f.h/2,f.w,1); ctx.restore(); }
+    else if (f.k === 'smoke') { const k = 1 - f.life / f.max; ctx.globalAlpha = a * 0.25; ctx.fillStyle = `rgb(${f.c})`; ctx.beginPath(); ctx.arc(f.x, f.y, f.r0 * (1 + k * 1.6), 0, Math.PI * 2); ctx.fill(); }
     else if (f.k === 'flame') { ctx.fillStyle = f.life > 0.12 ? (f.ca || '#FFE27A') : (f.cb || '#FF8A1E'); ctx.beginPath(); ctx.arc(f.x, f.y, f.r0, 0, Math.PI * 2); ctx.fill(); }
-    else if (f.k === 'spark') { ctx.fillStyle = f.c || '#FFE27A'; ctx.fillRect(f.x - 1, f.y - 1, 2, 2); }
+    else if (f.k === 'spark') { ctx.fillStyle = f.c || '#FFE27A';const r=2.8*a;ctx.beginPath();ctx.moveTo(f.x-r,f.y);ctx.lineTo(f.x-.5,f.y-.5);ctx.lineTo(f.x,f.y-r);ctx.lineTo(f.x+.5,f.y-.5);ctx.lineTo(f.x+r,f.y);ctx.lineTo(f.x+.5,f.y+.5);ctx.lineTo(f.x,f.y+r);ctx.lineTo(f.x-.5,f.y+.5);ctx.closePath();ctx.fill(); }
     else if (f.k === 'dust') { ctx.globalAlpha = a * 0.6; ctx.fillStyle = f.c || '#d9d2c6'; ctx.beginPath(); ctx.arc(f.x, f.y, f.r0 * (1.6 - a * 0.6), 0, Math.PI * 2); ctx.fill(); }
     else if (f.k === 'ring') { const k = 1 - f.life / f.max; ctx.strokeStyle = f.c; ctx.lineWidth = 2 * (1 - k); ctx.beginPath(); ctx.arc(f.x, f.y, 6 + k * 40, 0, Math.PI * 2); ctx.stroke(); }
   }
@@ -596,7 +597,7 @@ function takeEvents(s) {
     if (e.k === 'skim') { if (openGoal(s, 'skim')) { snd.play('skim'); if (!ui.RM) burst(s, 3, () => ({k: 'spark', x: px + rnd(-6, 10), y: run.p.y - 34 * B.SIZE + rnd(-6, 6), vx: rnd(-40, 80), vy: rnd(-90, 10), life: 0.3, max: 0.3, c: '#FFFFFF'})); } }
     else if (e.k === 'sweep') { if (openGoal(s, 'sweep') && !ui.RM) burst(s, 1, () => ({k: 'ring', x: e.x, y: e.y, vx: 0, vy: 0, life: 0.45, max: 0.45, c: '#FFD23F'})); }
     else if (e.k === 'smash') { smash(s, e.x); hint(s, !run.headYd); snd.play('smash'); } // (a Head Start flies him: the banner after it says when to hold)
-    else if (e.k === 'coin') { s.coinPop = 1; snd.play('coin'); burst(s, 4, () => ({k: 'spark', x: e.x, y: e.y, vx: rnd(-60, 60), vy: rnd(-80, 30), life: 0.3, max: 0.3, c: '#FFE27A'})); }
+    else if (e.k === 'coin') { if(!ui.RM) burst(s,1,()=>({k:'ring',x:e.x,y:e.y,vx:0,vy:-12,life:.25,max:.25,c:'#ffe7a1'})); s.coinPop = 1; snd.play('coin'); burst(s, 4, () => ({k: 'spark', x: e.x, y: e.y, vx: rnd(-60, 60), vy: rnd(-80, 30), life: 0.3, max: 0.3, c: '#FFE27A'})); }
     else if (e.k === 'land') {
       snd.play('thud', {k: Math.min(1, e.v / 900) * 0.6});
       burst(s, 8, i => ({k: 'dust', x: px + (i < 4 ? -1 : 1) * rnd(2, 10), y: B.FLOOR - 2, vx: (i < 4 ? -1 : 1) * rnd(20, 60) - run.speed * 0.3, vy: rnd(-30, -6), life: 0.4, max: 0.4, r0: rnd(2, 4)}));
@@ -825,6 +826,8 @@ function hud(s, force) {
   const run = s.run, yd = run ? B.yards(run) : 0, coins = run ? run.coins : 0;
   if (!force && yd === s.hudYd && coins === s.hudCoins) return;
   s.hudYd = yd; s.hudCoins = coins;
+  const route=PRESENT.route(run), loc=s.el.querySelector('[data-bb-route]');
+  if(loc){loc.querySelector('b').textContent=route.name;loc.querySelector('small').textContent=`SECTOR ${String(route.n).padStart(2,'0')}`;loc.querySelector('i').style.transform=`scaleX(${route.progress})`;}
   s.el.querySelector('[data-bb-yd]').textContent = nf(yd);
   s.el.querySelector('[data-bb-coins]').textContent = nf(coins);
   if (force) s.el.querySelector('[data-bb-best]').textContent = `BEST ${nf(B.load().best)}`;
@@ -877,11 +880,13 @@ function draw(s) {
   const cam = run && run.phase !== 'intro' ? run.x : 0;
   const sx = s.shake ? (Math.random() - 0.5) * s.shake : 0, sy = s.shake ? (Math.random() - 0.5) * s.shake : 0;
   const k = s.dpr * s.sc;
+  ctx.imageSmoothingEnabled=true; ctx.imageSmoothingQuality='high';
   ctx.setTransform(k, 0, 0, k, s.dpr * sx, s.dpr * (s.oy + sy));
   const v = {cam, vw: s.vw, top: -s.oy / s.sc - 10, bot: (s.Hc - s.oy) / s.sc + 10, t};
   ctx.save(); ctx.translate(-cam, 0);
   // the scenery: Evan's panoramas, each place anchored to the world, the next blending in (views/blitz-scenes.js)
   SC.draw(ctx, v);
+  PRESENT.atmosphere(ctx, v, !ui.RM);
   // a Head Start: speed lines streaming past
   if (run && run.boostTo) {
     ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineCap = 'round';
@@ -903,7 +908,9 @@ function draw(s) {
     }
   }
   // the runner
-  drawPlayer(s, ctx, t);
+  PRESENT.runnerLight(ctx, run, v, t, !ui.RM);
+  ctx.save(); ctx.shadowColor='rgba(8,18,30,.75)'; ctx.shadowBlur=3; ctx.shadowOffsetY=2;
+  drawPlayer(s, ctx, t); ctx.restore();
   if (run) {
     for (const e of run.ents) {
       const age = run.t - e.t0;
@@ -1172,6 +1179,7 @@ export default {
       + `<button type="button" class="bb-icon" data-bb-sound aria-label="Sound" aria-pressed="${SFX.soundOn()}">${SPEAKER(SFX.soundOn())}</button>`
       + `<button type="button" class="bb-icon" data-bb-pause hidden aria-label="Pause">${ui.icon('pause-fill')}</button>`
       + `</div>`
+      + `<div class="bb-route" data-bb-route aria-hidden="true"><small>SECTOR 01</small><b>Locker Room</b><span><i></i></span></div>`
       + `<div class="bb-banner" data-bb-banner aria-hidden="true"></div>`
       + `<div class="bb-hint" data-bb-hint aria-hidden="true"><span>HOLD TO FLY</span></div>`
       + `<div class="bb-done" data-bb-done role="status" aria-live="polite"></div>`

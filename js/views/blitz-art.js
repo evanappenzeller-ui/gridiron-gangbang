@@ -325,7 +325,7 @@ export function drawZap(ctx, ax, ay, bx, by, t, seed = 0) {
 function marker(ctx, x, y, t) {
   ctx.save(); ctx.translate(x, y);
   ctx.fillStyle = 'rgba(120,225,255,.35)'; ctx.beginPath(); ctx.arc(0, 0, 9 + Math.sin(t * 20) * 1.2, 0, TAU); ctx.fill();
-  ctx.fillStyle = '#FF7A1A'; roundRect(ctx, -6, -6, 12, 12, 3); ctx.fill();
+  const housing=ctx.createLinearGradient(-6,-6,6,6);housing.addColorStop(0,'#ffe7ac');housing.addColorStop(.3,'#ffae43');housing.addColorStop(1,'#b95621');ctx.fillStyle=housing; roundRect(ctx, -6, -6, 12, 12, 3); ctx.fill();
   ctx.fillStyle = '#1A1C22'; ctx.fillRect(-6, -1.4, 12, 2.8);
   ctx.strokeStyle = '#FFE2C8'; ctx.lineWidth = 1; roundRect(ctx, -6, -6, 12, 12, 3); ctx.stroke();
   ctx.restore();
@@ -358,28 +358,31 @@ export function drawLaser(ctx, x0, x1, y, t, k, on, fade = 1) {
 }
 /** A coin, spinning. */
 export function drawCoin(ctx, x, y, t, r = 6) {
-  const w = Math.max(0.18, Math.abs(Math.cos(t * 4 + x * 0.045)));
-  ctx.save(); ctx.translate(x, y); ctx.scale(w, 1);
-  ctx.fillStyle = '#B07A0A'; ctx.beginPath(); ctx.arc(0, 0.6, r, 0, TAU); ctx.fill();
-  ctx.fillStyle = '#FFD23F'; ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.fill();
-  ctx.strokeStyle = '#E8A912'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(0, 0, r - 1.8, 0, TAU); ctx.stroke();
-  // a little football on its face
-  ctx.fillStyle = '#C98A10'; ctx.beginPath(); ctx.ellipse(0, 0, r * 0.45, r * 0.27, -0.6, 0, TAU); ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.beginPath(); ctx.ellipse(-r * 0.35, -r * 0.4, r * 0.3, r * 0.16, -0.6, 0, TAU); ctx.fill();
-  ctx.restore();
+  const w = Math.max(.24, Math.abs(Math.cos(t * 3.5 + x * .045)));
+  ctx.save();ctx.translate(x,y);
+  const aura=ctx.createRadialGradient(0,0,r*.2,0,0,r*2.4);aura.addColorStop(0,'rgba(255,212,68,.26)');aura.addColorStop(1,'rgba(255,212,68,0)');
+  ctx.fillStyle=aura;ctx.fillRect(-r*2.4,-r*2.4,r*4.8,r*4.8);
+  ctx.scale(w,1);
+  ctx.fillStyle='#80521b';ctx.beginPath();ctx.ellipse(1,1,r,r,0,0,TAU);ctx.fill();
+  const metal=ctx.createLinearGradient(-r,-r,r,r);metal.addColorStop(0,'#fff9d4');metal.addColorStop(.25,'#ffe67b');metal.addColorStop(.55,'#f4ba32');metal.addColorStop(.8,'#e69720');metal.addColorStop(1,'#fff0a0');
+  ctx.fillStyle=metal;ctx.beginPath();ctx.arc(0,0,r,0,TAU);ctx.fill();
+  ctx.strokeStyle='#fff3ad';ctx.lineWidth=.65;ctx.stroke();ctx.strokeStyle='#ae711c';ctx.lineWidth=.8;ctx.beginPath();ctx.arc(0,0,r-1.4,0,TAU);ctx.stroke();
+  ctx.fillStyle='#a4681d';ctx.beginPath();ctx.ellipse(0,0,r*.47,r*.28,-.6,0,TAU);ctx.fill();
+  ctx.strokeStyle='#fff6c7';ctx.lineWidth=.7;ctx.beginPath();ctx.moveTo(-1.7,1);ctx.lineTo(1.7,-1);ctx.stroke();
+  ctx.fillStyle='rgba(255,255,255,.85)';ctx.beginPath();ctx.ellipse(-r*.3,-r*.45,r*.35,r*.13,-.3,0,TAU);ctx.fill();ctx.restore();
 }
-/** The gear crate (a vehicle inside), bobbing and glowing. */
+/** A beveled power capsule: a blue energy core in an orange hazard frame. Same pickup bounds. */
 export function drawCrate(ctx, x, y, t) {
-  ctx.save(); ctx.translate(x, y);
-  const g = 0.5 + 0.5 * Math.sin(t * 5);
-  ctx.fillStyle = `rgba(255,214,64,${0.18 + 0.18 * g})`; ctx.beginPath(); ctx.arc(0, 0, 17 + g * 3, 0, TAU); ctx.fill();
-  ctx.rotate(Math.sin(t * 2.2) * 0.12);
-  ctx.fillStyle = '#1F4FC4'; roundRect(ctx, -11, -11, 22, 22, 4); ctx.fill();
-  ctx.strokeStyle = '#FFD23F'; ctx.lineWidth = 1.8; roundRect(ctx, -11, -11, 22, 22, 4); ctx.stroke();
-  ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 1; line(ctx, -11, -11, 11, 11); line(ctx, 11, -11, -11, 11);
-  // a wheel and a bolt: a ride inside
-  ctx.fillStyle = '#FFD23F'; ctx.beginPath(); ctx.moveTo(2, -8); ctx.lineTo(-4, 1); ctx.lineTo(0, 1); ctx.lineTo(-2, 8); ctx.lineTo(5, -2); ctx.lineTo(1, -2); ctx.closePath(); ctx.fill();
-  ctx.restore();
+  ctx.save();ctx.translate(x,y);const pulse=.5+.5*Math.sin(t*4);
+  const aura=ctx.createRadialGradient(0,0,3,0,0,27);aura.addColorStop(0,`rgba(71,230,237,${.2+pulse*.1})`);aura.addColorStop(1,'rgba(71,230,237,0)');ctx.fillStyle=aura;ctx.fillRect(-27,-27,54,54);
+  ctx.strokeStyle='rgba(126,242,245,.38)';ctx.lineWidth=.7;ctx.setLineDash([3,4]);ctx.beginPath();ctx.arc(0,0,21+pulse,0,TAU);ctx.stroke();ctx.setLineDash([]);
+  ctx.rotate(Math.sin(t*2.2)*.07);
+  ctx.fillStyle='#071725';roundRect(ctx,-13,-13,26,26,5);ctx.fill();
+  const frame=ctx.createLinearGradient(0,-13,0,13);frame.addColorStop(0,'#fff0ad');frame.addColorStop(.25,'#ffcd63');frame.addColorStop(1,'#ce7b30');ctx.strokeStyle=frame;ctx.lineWidth=2.2;roundRect(ctx,-12,-12,24,24,4);ctx.stroke();
+  const core=ctx.createLinearGradient(-8,-8,8,8);core.addColorStop(0,'#46e4e1');core.addColorStop(1,'#116574');ctx.fillStyle=core;roundRect(ctx,-8,-8,16,16,2);ctx.fill();
+  ctx.fillStyle='#efffff';ctx.beginPath();ctx.moveTo(2,-7);ctx.lineTo(-4,1);ctx.lineTo(0,1);ctx.lineTo(-2,7);ctx.lineTo(5,-2);ctx.lineTo(1,-2);ctx.closePath();ctx.fill();
+  for(const xx of [-10,10])for(const yy of [-10,10]){ctx.fillStyle='#071725';ctx.beginPath();ctx.arc(xx,yy,1.1,0,TAU);ctx.fill();}
+  ctx.fillStyle='#fff7cc';ctx.fillRect(-7,-14,14,1);ctx.restore();
 }
 
 // ============================================================================ Vehicles (x, y: where his feet would be)
