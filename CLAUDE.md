@@ -1,5 +1,41 @@
 # Gridiron Gangbang: rules for working on this app
 
+## Blitz Breakout: the second set of sprites (December 3, 2026)
+
+Evan sent eight sheets: "Update Breakout Blitz using new sprites". Everyone. They're kept as sent in `tools/blitz/src/sprites/`
+(`runner3`, `rides3`, `caped`, `holiday`, `purple`, `rodeo`, plus `fx3` and `skins3`, not cut). `tools/blitz/sprites/sheets_v3.py`
+cuts them. Each animation is a box on its sheet, and its frames are the biggest pieces in that box. Labels go, and so do ground
+shadows. Pixels under alpha 200 are recoloured from the solid ones, so no red or pink fringe is left. The atlases are
+`img/blitz/sprites/runner-v3`, `buggy-v2`, `truck-v2`, `eagle-v2`, `jetbike-v1`, `caped-v1`, `holiday-v1`, `purple-v1` and
+`rodeo-v1` (`.webp` and `.json`), plus each player's shop picture, `<name>-icon-v1.webp`. `--previews=<dir>` draws each
+animation on its anchors.
+- **The runner** has run, takeoff, fly, glide, land, hit, idle, celebrate, jump and slide.
+  - Fly is the sheet's flight loop: headfirst, jets firing. It replaces Dec 1's hover/glide frames, which were built because
+    the old sheet's flight was a running stride.
+  - Glide is that loop with its flame and speed lines taken off. It's used when he falls, and under a shop flame, which is drawn
+    from the frame's `nz` (where the flame left the pack, and its angle; `views/blitz.js` `nozzleAt`).
+  - When he's hit, he plays the sheet's knockback, then holds the frame where he lies (`down` in the JSON).
+  - The title shows his idle loop.
+  - v1 and v2 stay on disk for old caches.
+- **The rides** keep the core's three kinds (`core/blitz.js` `VEHICLES`, `VEH` and the seeded rules are unchanged): the Off-Road
+  ATV is the buggy, the Muscle Car is the truck, the Warhawk is the eagle. The Jet Bike flies as the eagle does, on every other
+  ride he takes (`run.vehicles % 2 === 0`, the view's choice; `s.rideSheet`).
+  - The pickup banners and the hop challenge name the new rides: The ATV, The Muscle Car, The Warhawk, The Jet Bike
+    (`VEH_NAME`, `rideSheetOf`; the hop challenge says "the ATV or the Muscle Car").
+  - `RIDE_FIT` is ATV 86, car 94, Warhawk and Jet Bike 80 units wide (the new rides are about as tall as they are wide).
+  - Not cut, because their frames run into each other on the sheet: the mount and dismount row, the car's burnout, and the Jet
+    Bike's boost. The ATV's boost is cut but not played (as before: only the truck plays its boost).
+- **Players**: a fourth shop tab (`core/blitz-shop.js` `HEROES`; the shop's `hero`, `hero:<id>` in `own`). The red #7 is free.
+  The others are Captain Blitz (2,500, a caped hero), Holiday Hauler (3,000, Santa-hatted #1), Purple Rush (3,500, purple #18)
+  and Rodeo Rampage (5,000, cowboy hat and fringe jacket; named generically).
+  - A player's sheet loads when he's put on (`views/blitz-sprites.js` `PLAYERS`, `load`). Each sheet is scaled by its own run
+    (`scaleOf`).
+  - A uniform recolours whoever is on.
+  - A tab still on an older build that writes the shop drops `hero` (its `cleanShop` doesn't know it).
+Verify `python3 tools/blitz/sprites/sheets_v3.py --previews=<dir>`, `node tools/blitz/check-blitz.cjs` (now: fly and glide, the
+eagle on the Warhawk or the Jet Bike, the Players tab: the #7 on, the rest out of reach, one played and his sheet drawn, the #7
+again; four tabs centred and holding still) and `node tools/blitz/check-challenges.cjs` (the rules unchanged).
+
 ## Home: a finished daily game's tile is today's scoreboard (December 3, 2026)
 
 Evan: "Once a daily game is completed, the user should see the scoreboard in place of its cover. There should be a title

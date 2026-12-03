@@ -8,14 +8,21 @@
 // Uniforms (the shop's, core/blitz-shop.js SUITS): setSuit(suit) recolours every sheet's red (his jersey, helmet and
 // stripes, his rides' red) to the suit's hue, once per sheet and suit (kept), and draw() uses it; skin, the jetpack, the
 // flame and the whites never change. setSuit(null) or Home Red draws the sheets as they are.
-// Exports: SHEETS, load(name), loadAll(), ready(name), anim(name, a), frameAt(name, a, t, {fps, loop}),
+// Exports: SHEETS, PLAYERS, meta(name, k), load(name), loadAll(), ready(name), anim(name, a), frameAt(name, a, t, {fps, loop}),
 // draw(ctx, name, a, i, x, y, k, {rot, alpha, flip, pivot}), scaleOf('runner', height), fitScale(name, a, ref, width),
 // setSuit(suit), warm(), suitImage(name), __dev.
-export const SHEETS = ['runner', 'eagle', 'buggy', 'truck'];
+// Dec 3 2026 (Evan: "Update Breakout Blitz using new sprites"): his second set, cut by tools/blitz/sprites/sheets_v3.py:
+// the runner (v3: run, takeoff, a flight loop with the jets firing, glide (that loop without its flame; each frame's `nz`
+// where the flame leaves the pack), land, hit (`down`: the frame he lies on), idle, celebrate), the rides (the Off-Road
+// ATV as the buggy, the Muscle Car as the truck, the Warhawk as the eagle; the Jet Bike flies as the eagle does) and the
+// shop's players (core/blitz-shop.js HEROES: caped, holiday, purple, rodeo), each a sheet in the runner's shape, loaded
+// when he's put on (load(name)).
+export const SHEETS = ['runner', 'eagle', 'buggy', 'truck', 'jetbike'];
+export const PLAYERS = ['caped', 'holiday', 'purple', 'rodeo'];
 const S = {};
-// each sheet's version (a changed atlas gets a new one): the runner's v2 adds his flight frames, holding the jetpack's
-// control arm (tools/blitz/sprites/runner_hover.py)
-const VER = {runner: 2};
+// each sheet's version (a changed atlas gets a new one): the runner's v2 added his flight frames holding the jetpack's
+// control arm (tools/blitz/sprites/runner_hover.py); v3 and the rides' v2 are the second set
+const VER = {runner: 3, eagle: 2, buggy: 2, truck: 2};
 const url = (name, ext) => `img/blitz/sprites/${name}-v${VER[name] || 1}.${ext}`;
 
 /** Loads a sheet (its JSON, then its picture), once; resolves true when it can be drawn. */
@@ -45,18 +52,16 @@ export function frameAt(name, a, t, {fps, loop} = {}) {
   const n = A.frames.length, i = Math.floor(Math.max(0, t) * (fps || A.fps || 12));
   return (loop != null ? loop : A.loop !== false) ? i % n : Math.min(n - 1, i);
 }
-/** World units per sheet pixel for `name`, so the runner's run frames stand `runnerHeight` units tall and every
- *  other sheet's player matches him (by helmet width). */
+/** World units per sheet pixel for a player's sheet (the runner's or one of PLAYERS), so his run frames stand
+ *  `runnerHeight` units tall (each sheet by its own run: the artists drew them at different sizes). */
 export function scaleOf(name, runnerHeight) {
-  if (!ready('runner') || !ready(name)) return 0;
-  const run = anim('runner', 'runpack').length ? anim('runner', 'runpack') : anim('runner', 'run');
+  if (!ready(name)) return 0;
+  const run = anim(name, 'runpack').length ? anim(name, 'runpack') : anim(name, 'run');
   const hs = run.map(f => f.ay).sort((a, b) => a - b), h = hs[hs.length >> 1] || 1; // (anchor at the feet: ay ~ height)
-  const kRun = runnerHeight / h;
-  if (name === 'runner') return kRun;
-  const R = S.runner.data.helmet, D = S[name].data;
-  if (D.helmet && R) return kRun * R / D.helmet;
-  return D.scale ? kRun * D.scale : kRun;
+  return runnerHeight / h;
 }
+/** A sheet's own data beside its animations (the runner's `down`, `height`). */
+export const meta = (name, k) => (ready(name) ? S[name].data[k] : undefined);
 /** World units per sheet pixel for animation a of a ride, so its `ref` animation's frames are `width` units wide; a row
  *  the artist drew smaller (its own `helmet`) is brought up to match. */
 export function fitScale(name, a, ref, width) {
@@ -91,7 +96,7 @@ let SUIT = null;
  *  the sheet as it is till then. */
 export function setSuit(suit) {
   SUIT = suit && suit.h != null ? suit : null;
-  for (const n of SHEETS) {
+  for (const n of SHEETS.concat(PLAYERS)) {
     const s = S[n];
     if (s && s.suits) for (const id of Object.keys(s.suits)) if (!SUIT || id !== SUIT.id) delete s.suits[id];
   }
@@ -106,7 +111,7 @@ function suitReady(name) {
   return null;
 }
 /** Recolours the loaded sheets for the uniform on, if they aren't yet. */
-export function warm() { SHEETS.forEach(suitImage); }
+export function warm() { SHEETS.concat(PLAYERS).forEach(suitImage); }
 // his red, by hue (either side of 0), saturation and lightness: the jersey (#C2202C), helmet, stripes and their shading,
 // never skin (hue about 24), the jetpack's yellow, the flame's orange, white or grey
 const isRed = (h, sat, l) => (h >= 345 || h <= 12) && sat > 0.4 && l > 0.1 && l < 0.82;
@@ -144,4 +149,4 @@ export function suitImage(name) {
   return s.suits[SUIT.id];
 }
 // (for the checks: the uniforms each sheet has kept)
-export const __dev = {cached: () => SHEETS.map(n => Object.keys((S[n] && S[n].suits) || {}))};
+export const __dev = {cached: () => SHEETS.concat(PLAYERS).map(n => Object.keys((S[n] && S[n].suits) || {}))};

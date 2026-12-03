@@ -87,8 +87,10 @@ function rewardWords(r) {
   return out.length > 1 ? `${out.slice(0, -1).join(', ')} and ${out[out.length - 1]}` : out[0] || '';
 }
 const ST = new Map();
-const VEH_NAME = {eagle: 'The Eagle', buggy: 'The Buggy', truck: 'The Truck'};
-const VEH_HINT = {eagle: 'Hold to climb', buggy: 'Tap to hop', truck: 'Tap to hop · faster'};
+// (the second set's rides, Dec 3 2026: the eagle kind flies on the Warhawk, or the Jet Bike every other ride: rideSheetOf)
+const VEH_NAME = {eagle: 'The Warhawk', jetbike: 'The Jet Bike', buggy: 'The ATV', truck: 'The Muscle Car'};
+const rideSheetOf = run => (run.veh && run.veh.kind === 'eagle' && run.vehicles % 2 === 0 && SP.ready('jetbike') ? 'jetbike' : run.veh && run.veh.kind);
+const VEH_HINT = {eagle: 'Hold to climb', jetbike: 'Hold to climb', buggy: 'Tap to hop', truck: 'Tap to hop · faster'};
 const WHY = {zap: 'Zapped by the chains', laser: 'Caught on the first-down line', fire: 'Torched by a flaming football'};
 // The day's run (one a day): today's as this profile has it, here or on the board; and the time to the next one
 // (the checks' phones may run as often as they like: __dev.many; never set by the app)
@@ -157,13 +159,15 @@ const linksHTML = (r = B.load()) => `<div class="bb-links">`
   + `<button type="button" class="bb-link is-shop" data-bb-shop>${BAG}<span><b>Shop</b><em data-bb-wallet>${esc(plural(r.coins, 'coin'))}</em></span></button>`
   + `</div>`;
 // The shop: Gear (the Coin Magnet, Head Starts, Second Winds), Uniforms and Jet flames; what you have to spend on top
-const SHOP_TABS = [['gear', 'Gear'], ['suits', 'Uniforms'], ['flames', 'Jet flames']];
+const SHOP_TABS = [['gear', 'Gear'], ['heroes', 'Players'], ['suits', 'Uniforms'], ['flames', 'Jet flames']];
+// a player's picture (his stance, cut with his sheet: tools/blitz/sprites/sheets_v3.py)
+const heroIcon = x => `<img class="bb-hero-ic" src="img/blitz/sprites/${x.sheet}-icon-v1.webp" alt="" width="40" height="40" decoding="async" loading="lazy">`;
 function cardShop(s) {
   const tab = SHOP_TABS.some(([k]) => k === s.shopTab) ? s.shopTab : 'gear', r = B.load();
   return `<div class="bb-card bb-board-card bb-shop-card" role="dialog" aria-label="Shop">`
     + `<div class="bb-shop-top"><h2 class="bb-h bb-board-h">${BAG}<span>Shop</span></h2>`
     + `<span class="bb-wallet" data-bb-purse aria-label="${esc(plural(r.coins, 'coin'))} to spend"><i class="bb-coin" aria-hidden="true"></i><b aria-hidden="true">${nf(r.coins)}</b></span></div>`
-    + `<div class="bb-tabs is-3" role="tablist" aria-label="Shop">`
+    + `<div class="bb-tabs is-${SHOP_TABS.length}" role="tablist" aria-label="Shop">`
     + SHOP_TABS.map(([k, w]) => `<button type="button" role="tab" class="bb-tab" id="bb-stab-${k}" aria-controls="bb-shop" aria-selected="${k === tab}" tabindex="${k === tab ? 0 : -1}" data-bb-stab="${k}">${w}</button>`).join('')
     + `</div><div class="bb-board" id="bb-shop" role="tabpanel" tabindex="0" aria-labelledby="bb-stab-${tab}" data-bb-shoprows>${shopBody(tab, r)}</div>`
     + `<button type="button" class="bb-btn" data-bb-shop-done>${ui.icon('chevron-left')}<span>Back</span></button>`
@@ -189,6 +193,15 @@ function shopBody(tab, r) {
       + itemLI('head', GEAR_ICON.head, `${H.name} ×${nf(sh.head)}`, H.line, buyButton('head', H.name, SHOP.priceOf(r, 'head'), r.coins))
       + itemLI('wind', GEAR_ICON.wind, `${W.name} ×${nf(sh.wind)}`, W.line, buyButton('wind', W.name, SHOP.priceOf(r, 'wind'), r.coins))
       + `</ul><p class="bb-note is-small">One of each a run. A Head Start goes on when its switch by Break out is on.</p>`;
+  }
+  if (tab === 'heroes') {
+    return `<ul class="bb-items">` + SHOP.HEROES.map(x => {
+      const what = `hero:${x.id}`, owned = SHOP.owns(r, what), on = owned && sh.hero === x.id;
+      const act = on ? `<span class="bb-tag is-on">${ui.icon('check')}<span>On</span></span>`
+        : owned ? `<button type="button" class="bb-buy is-wear" data-bb-equip="${what}" aria-label="${esc(`Play as ${x.name}`)}">Play</button>`
+        : buyButton(what, x.name, x.price, r.coins);
+      return itemLI(what, heroIcon(x), x.name, on ? `Playing · ${x.line}` : owned ? `Yours · ${x.line}` : x.line, act);
+    }).join('') + `</ul><p class="bb-note is-small">A uniform recolours whoever is on.</p>`;
   }
   const kind = tab === 'suits' ? 'suit' : 'flame', list = kind === 'suit' ? SHOP.SUITS : SHOP.FLAMES;
   return `<ul class="bb-items">` + list.map(x => {
@@ -482,13 +495,19 @@ function smash(s, x) {
   buzz(s, 'medium');
 }
 function shake(s, a) { if (!ui.RM) s.shake = Math.max(s.shake, a); }
-// Where his jetpack's nozzle is (world units): in the hover frame, its sheet pixel (NOZZLE, in takeoff 6's box) carried
-// through the frame's anchor, scale and turn as SP.draw does; the drawn rig's (or an older atlas's) by a fixed offset.
+// Where his jetpack's nozzle is (world units) and which way its flame points: the frame's own `nz` (where the sheet's
+// flame left the pack, tools/blitz/sprites/sheets_v3.py) carried through its anchor, scale and turn as SP.draw does;
+// an older atlas's hover frame by NOZZLE; the drawn rig's by a fixed offset.
 const NOZZLE = [45, 60], NOZZLE_ANG = Math.atan2(31, -27); // (the flame's line out of it, down and back, in the frame)
+const heroOf = s => (s.hero && SP.ready(s.hero) ? s.hero : 'runner');
 function nozzleAt(s, px, y) {
-  const f = SP.anim('runner', 'hover')[0], k = SP.ready('runner') ? SP.scaleOf('runner', RUN_H) : 0;
-  if (!f || !k || (s.pose !== 'hover' && s.pose !== 'glide' && s.pose !== 'takeoff')) return [px - 9 * B.SIZE, y - 13 * B.SIZE];
-  const lx = (NOZZLE[0] - f.ax) * k, ly = (NOZZLE[1] - f.ay) * k + RUN_H * 0.5, r = s.rot || 0;
+  const H = heroOf(s), k = SP.ready(H) ? SP.scaleOf(H, RUN_H) : 0;
+  const F = SP.anim(H, s.pose === 'takeoff' ? 'glide' : s.pose || 'glide'), f = F[Math.min(F.length - 1, s.poseI || 0)] || SP.anim(H, 'glide')[0];
+  const nz = f && f.nz ? f.nz : SP.anim(H, 'hover').length ? [NOZZLE[0], NOZZLE[1], NOZZLE_ANG] : null;
+  const g = nz && (f.nz ? f : SP.anim(H, 'hover')[0]);
+  if (!g || !k || !['hover', 'glide', 'fly', 'takeoff'].includes(s.pose)) { s.nzAng = NOZZLE_ANG; return [px - 9 * B.SIZE, y - 13 * B.SIZE]; }
+  const lx = (nz[0] - g.ax) * k, ly = (nz[1] - g.ay) * k + RUN_H * 0.5, r = s.rot || 0;
+  s.nzAng = nz[2];
   return [px + lx * Math.cos(r) - ly * Math.sin(r), y - RUN_H * 0.5 + lx * Math.sin(r) + ly * Math.cos(r)];
 }
 function exhaust(s, dt) {
@@ -579,7 +598,7 @@ function takeEvents(s) {
       burst(s, 8, i => ({k: 'dust', x: px + (i < 4 ? -1 : 1) * rnd(2, 10), y: B.FLOOR - 2, vx: (i < 4 ? -1 : 1) * rnd(20, 60) - run.speed * 0.3, vy: rnd(-30, -6), life: 0.4, max: 0.4, r0: rnd(2, 4)}));
     }
     else if (e.k === 'mount') {
-      banner(s, VEH_NAME[e.kind], VEH_HINT[e.kind]); buzz(s, 'success'); snd.play('mount');
+      { const k = (run.veh && rideSheetOf(run)) || e.kind; banner(s, VEH_NAME[k], VEH_HINT[k]); } buzz(s, 'success'); snd.play('mount');
       burst(s, 1, () => ({k: 'ring', x: px, y: run.p.y - 20, vx: 0, vy: 0, life: 0.5, max: 0.5, c: '#FFD23F'}));
     } else if (e.k === 'crash') {
       shake(s, 7); s.flash = 0.5; buzz(s, 'warning'); snd.play('crash');
@@ -696,7 +715,7 @@ function shopChanged(s, what) {
   looks(s);
 }
 const nameOf = what => (what === 'magnet' ? SHOP.MAGNET.name : SHOP.ITEMS[what] ? SHOP.ITEMS[what].name
-  : what.startsWith('suit:') ? SHOP.suitOf(what.slice(5)).name : SHOP.flameOf(what.slice(6)).name);
+  : what.startsWith('suit:') ? SHOP.suitOf(what.slice(5)).name : what.startsWith('hero:') ? SHOP.heroOf(what.slice(5)).name : SHOP.flameOf(what.slice(6)).name);
 function doBuy(s, what) {
   const res = SHOP.buy(what);
   if (!res.ok) { ui.toast(res.why === 'storage' ? 'This phone couldn’t save that, so nothing was bought.' : res.why === 'coins' ? 'Not enough coins yet.' : 'You have that already.'); return; }
@@ -714,12 +733,17 @@ function doEquip(s, what) {
 // the flame style
 function looks(s) {
   const r = B.load(), suit = SHOP.owns(r, 'suit:' + r.shop.suit) ? r.shop.suit : 'home', flame = SHOP.owns(r, 'flame:' + r.shop.flame) ? r.shop.flame : 'classic';
+  const hero = SHOP.heroOf(SHOP.owns(r, 'hero:' + r.shop.hero) ? r.shop.hero : 'seven');
   SP.setSuit(SHOP.suitOf(suit));
   s.flame = SHOP.flameOf(flame);
+  // the player on: his own sheet, loaded when he's put on (the red #7 until it's in)
+  s.hero = hero.sheet;
+  if (hero.sheet !== 'runner') SP.load(hero.sheet).then(ok => { if (ok && !s.dead && s.hero === hero.sheet) { clearTimeout(s.warmT); s.warmT = setTimeout(() => { if (!s.dead) SP.suitImage(hero.sheet); }, 30); } });
   // (the sheets loaded are recoloured one at a time, between frames, never mid-run)
   clearTimeout(s.warmT);
   let i = 0;
-  const next = () => { if (s.dead || i >= SP.SHEETS.length) return; SP.suitImage(SP.SHEETS[i++]); s.warmT = setTimeout(next, 40); };
+  const list = hero.sheet !== 'runner' ? SP.SHEETS.concat(hero.sheet) : SP.SHEETS;
+  const next = () => { if (s.dead || i >= list.length) return; SP.suitImage(list[i++]); s.warmT = setTimeout(next, 40); };
   s.warmT = setTimeout(next, 30);
 }
 // the board as it comes in or changes: the rows (focus stays where it is) and the place by the Leaderboard button
@@ -902,14 +926,16 @@ const RUN_H = 36 * B.SIZE; // (58 units: about a sixth of the band)
 const FALLBACK_RIDE = {eagle: 'drawBlimp', buggy: 'drawCart', truck: 'drawSled'};
 const FALLBACK_POSE = {eagle: 'blimp', buggy: 'cart', truck: 'sled'};
 // each ride's size: its reference animation's width in world units (core/blitz.js VEH's hit circles fit these)
-const RIDE_FIT = {eagle: ['ride', 74], buggy: ['drive', 94], truck: ['drive', 96]};
+// (the second set's rides, Dec 3 2026, are drawn about as tall as wide with their rider: the ATV 86 wide, the car 94,
+// the Warhawk and the Jet Bike 80, so they stand over their hit circles without dwarfing him on foot)
+const RIDE_FIT = {eagle: ['ride', 80], buggy: ['drive', 86], truck: ['drive', 94], jetbike: ['ride', 80]};
 const rideScale = (kind, a) => SP.fitScale(kind, a, RIDE_FIT[kind][0], RIDE_FIT[kind][1]);
 // a ride's frame for this moment: [animation, frame]
 function rideFrame(kind, p, t) {
-  if (kind === 'eagle') {
-    if (p.thrust) return ['boost', SP.frameAt('eagle', 'boost', t, {fps: 14, loop: true})];
-    if (p.ground) { const n = SP.anim('eagle', 'land').length; return ['land', n - 1]; }
-    return ['ride', SP.frameAt('eagle', 'ride', t, {fps: 12, loop: true})];
+  if (kind === 'eagle' || kind === 'jetbike') {
+    if (p.thrust) return ['boost', SP.frameAt(kind, 'boost', t, {fps: 14, loop: true})];
+    if (p.ground) { const n = SP.anim(kind, 'land').length; return ['land', n - 1]; }
+    return ['ride', SP.frameAt(kind, 'ride', t, {fps: 12, loop: true})];
   }
   if (!p.ground) { const n = SP.anim(kind, 'air').length || 1; const i = Math.max(0, Math.min(n - 1, Math.floor((p.vy + 700) / 1400 * n))); return ['air', i]; }
   if (p.land > 0) { const n = SP.anim(kind, 'touchdown').length; return ['touchdown', Math.min(n - 1, Math.floor((1 - p.land / 0.24) * n))]; }
@@ -918,27 +944,33 @@ function rideFrame(kind, p, t) {
   return ['drive', SP.frameAt(kind, 'drive', t, {fps: 14, loop: true})];
 }
 function drawPlayer(s, ctx, t) {
-  const run = s.run, sp = SP.ready('runner'), kR = sp ? SP.scaleOf('runner', RUN_H) : 0;
-  const pack = SP.anim('runner', 'runpack').length ? 'runpack' : 'run';
+  const run = s.run, H = heroOf(s), sp = SP.ready(H), kR = sp ? SP.scaleOf(H, RUN_H) : 0;
+  const pack = SP.anim(H, 'runpack').length ? 'runpack' : 'run', idle = SP.anim(H, 'idle').length ? 'idle' : 'stance';
   if (!run) {
-    if (sp) SP.draw(ctx, 'runner', 'stance', 0, B.STANCE_X, B.FLOOR, kR);
+    if (sp) SP.draw(ctx, H, idle, SP.frameAt(H, idle, t, {fps: 5, loop: true}), B.STANCE_X, B.FLOOR, kR);
     else at(ctx, B.STANCE_X, B.FLOOR, () => A.drawRunner(ctx, A.poseOf('stance', t), 0, 0, t));
     return;
   }
   const p = run.p, x = run.phase === 'intro' ? p.ix : run.x + B.playerX(run.vw);
   const alpha = p.inv > 0 && !run.boostTo && run.phase === 'run' && Math.floor(t * 16) % 2 ? 0.45 : 1; // (no blinking while a Head Start carries him)
   s.alpha = alpha;
-  const stride = s.stride || 0;
+  const stride = s.stride || 0, nRun = SP.anim(H, pack).length || 8;
   if (run.phase === 'intro') {
     const u = run.pt / 0.62;
-    if (sp) SP.draw(ctx, 'runner', pack, SP.frameAt('runner', pack, run.pt, {fps: 18, loop: true}), x, B.FLOOR, kR);
+    if (sp) SP.draw(ctx, H, pack, SP.frameAt(H, pack, run.pt, {fps: 18, loop: true}), x, B.FLOOR, kR);
     else at(ctx, x, B.FLOOR, () => A.drawRunner(ctx, A.poseOf(u > 0.55 ? 'charge' : 'run', t, run.pt * 22), 0, 0, t));
     return;
   }
   if (run.phase === 'down' || run.phase === 'over') {
     const rot = p.ang;
-    if (sp) {
-      SP.draw(ctx, 'runner', 'stance', 0, x, p.y, kR, {rot, pivot: RUN_H * 0.35});
+    if (sp && SP.anim(H, 'hit').length) {
+      // the second set's hit: knocked back and down (its frames, then held on the one where he lies); his bounce is the core's
+      const n = SP.anim(H, 'hit').length, d = Math.min(n - 1, SP.meta(H, 'down') ?? n - 1);
+      const i = run.phase === 'over' ? d : Math.min(d, Math.floor(run.pt * 10));
+      s.pose = 'hit'; s.poseI = i;
+      SP.draw(ctx, H, 'hit', i, x, p.y, kR);
+    } else if (sp) {
+      SP.draw(ctx, H, 'stance', 0, x, p.y, kR, {rot, pivot: RUN_H * 0.35});
     } else {
       at(ctx, x, p.y, () => A.drawRunner(ctx, A.poseOf('tumble', t), 0, 0, t, {rot}));
     }
@@ -946,42 +978,50 @@ function drawPlayer(s, ctx, t) {
   }
   const v = run.veh;
   if (v) {
-    if (SP.ready(v.kind) && sp) {
-      const [a, i] = rideFrame(v.kind, p, t);
-      SP.draw(ctx, v.kind, a, i, x, p.y, rideScale(v.kind, a), {alpha});
+    // (the eagle's flight on the Warhawk, or on the Jet Bike every other ride he takes: the core's rides stay three)
+    const sheet = rideSheetOf(run);
+    s.rideSheet = sheet;
+    if (SP.ready(sheet) && sp) {
+      const [a, i] = rideFrame(sheet, p, t);
+      SP.draw(ctx, sheet, a, i, x, p.y, rideScale(sheet, a), {alpha});
     } else {
       at(ctx, x, p.y, () => A[FALLBACK_RIDE[v.kind]](ctx, 0, 0, t, A.poseOf(FALLBACK_POSE[v.kind], t), p.thrust || run.x));
     }
     return;
   }
   if (sp) {
-    // the runner's moves: run (with the pack), the takeoff, then in the air he holds the jetpack's control arm (hover,
-    // the jets on; glide, let go: Evan, Dec 1 2026: "The player looks like he's running mid air when he flies. Make it
-    // look like he's holding onto/controlling the Jetpack mid air"; the sheet's flight loop is a running stride, so it's
-    // no longer played), the landing (its last frames), and back to the run
+    // his moves: the run, the takeoff, then in the air the sheet's flight with the jets firing while held (Evan's second
+    // set flies him headfirst, holding on: Dec 3 2026) and the same without the flame when let go (glide); the landing
+    // (its last frames), and back to the run. An older atlas (hover, no fly loop of the second set's kind) as before.
     let a, i, bob = 0, sway = 0;
-    const air = SP.anim('runner', 'hover').length > 0;
+    const set2 = SP.anim(H, 'glide').length > 0 && SP.anim(H, 'fly').length > 0 && !!SP.anim(H, 'glide')[0].nz;
+    const air = set2 || SP.anim(H, 'hover').length > 0;
     // a flame of the shop's (not Classic), or a Head Start's big one, is drawn: he flies on glide (no painted flame) with
-    // it coming out of the nozzle behind him; Classic keeps the sheet's own (hover, the takeoff's)
+    // it coming out of the nozzle behind him; Classic keeps the sheet's own
     const drawn = air && (s.flame && s.flame.id !== 'classic' || !!run.boostTo);
     if (p.ground) {
-      if (p.land > 0) { a = SP.anim('runner', 'landpack').length ? 'landpack' : 'land'; const n = SP.anim('runner', a).length; i = Math.min(n - 1, n - 3 + Math.floor((1 - p.land / 0.24) * 3)); } // (landpack: the last frame keeps the jetpack on)
-      else { a = pack; i = SP.frameAt('runner', pack, stride / (Math.PI * 2) * 8, {fps: 1, loop: true}); } // (8 frames a stride)
-    } else if (p.thrust && p.air < 0.24 && !drawn) { a = 'takeoff'; const n = SP.anim('runner', 'takeoff').length; i = Math.min(n - 1, 2 + Math.floor(p.air / 0.24 * (n - 2))); }
-    else if (air) {
+      if (p.land > 0) { a = SP.anim(H, 'landpack').length ? 'landpack' : 'land'; const n = SP.anim(H, a).length; i = Math.min(n - 1, n - 3 + Math.floor((1 - p.land / 0.24) * 3)); } // (landpack: the last frame keeps the jetpack on)
+      else { a = pack; i = SP.frameAt(H, pack, stride / (Math.PI * 2) * nRun, {fps: 1, loop: true}); } // (one stride a loop)
+    } else if (p.thrust && p.air < 0.24 && !drawn) { a = 'takeoff'; const n = SP.anim(H, 'takeoff').length; i = Math.min(n - 1, 2 + Math.floor(p.air / 0.24 * (n - 2))); }
+    else if (set2) {
+      a = p.thrust && !drawn ? 'fly' : 'glide';
+      i = SP.frameAt(H, a, t, {fps: a === 'fly' ? 14 : 8, loop: true});
+      if (drawn) i = 0; // (the drawn flame comes out of one nozzle, steady)
+      if (!ui.RM) { bob = Math.sin(t * 6.5) * 1.1; sway = Math.sin(t * 4.3) * 0.03; }
+    } else if (air) {
       // held in the air by the pack: a gentle bob and sway as it carries him (none under reduced motion)
       a = p.thrust && !drawn ? 'hover' : 'glide'; i = 0;
       if (!ui.RM) { bob = Math.sin(t * 6.5) * 1.1; sway = Math.sin(t * 4.3) * 0.03; }
-    } else if (p.thrust) { a = 'fly'; i = SP.frameAt('runner', 'fly', t, {fps: 14, loop: true}); } // (an older atlas)
+    } else if (p.thrust) { a = 'fly'; i = SP.frameAt(H, 'fly', t, {fps: 14, loop: true}); } // (an older atlas)
     else { a = 'land'; i = Math.min(2, Math.floor(t * 8) % 3); }
     const rot = p.ground ? 0 : Math.max(-0.18, Math.min(0.18, p.vy / 2400)) + sway;
-    s.pose = a; s.rot = rot; // (for the exhaust, and the checks)
+    s.pose = a; s.poseI = i; s.rot = rot; // (for the exhaust, and the checks)
     if (drawn && a === 'glide' && p.thrust) {
       const [nx, ny] = nozzleAt(s, x, p.y + bob), boost = !!run.boostTo;
       s.flameDrawn = true;
-      A.drawJetFlame(ctx, nx, ny, NOZZLE_ANG + rot, (boost ? 34 : 17) * (0.92 + 0.08 * Math.sin(t * 29)), t, s.flame && s.flame.id !== 'classic' ? s.flame : SHOP.flameOf('classic'));
+      A.drawJetFlame(ctx, nx, ny, (s.nzAng ?? NOZZLE_ANG) + rot, (boost ? 34 : 17) * (0.92 + 0.08 * Math.sin(t * 29)), t, s.flame && s.flame.id !== 'classic' ? s.flame : SHOP.flameOf('classic'));
     } else s.flameDrawn = false;
-    SP.draw(ctx, 'runner', a, i, x, p.y + bob, kR, {alpha, rot, pivot: RUN_H * 0.5});
+    SP.draw(ctx, H, a, i, x, p.y + bob, kR, {alpha, rot, pivot: RUN_H * 0.5});
     return;
   }
   let pose;

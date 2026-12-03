@@ -63,7 +63,7 @@ const SPEC = {
   skim: ['chains', 'run', 'Skim past {n} chains in one run', 'Skim {n} chains in a run', [2, 4, 7, 10, 14], 2, 'skim'],
   rides: ['rides', 'run', 'Pick up {n} rides in one run', 'Pick up {n} rides in a run', [1, 2, 3, 4, 5], 1, 'rides'],
   wrecks: ['rides', 'all', 'Wreck {n} rides in all', 'Wreck {n} rides in all', [1, 3, 5, 8, 12], 2, 'wrecks'],
-  hops: ['rides', 'all', 'Hop {n} times on the Buggy or the Truck', 'Hop {n} times on a ride', [8, 15, 25, 40, 60], 2, 'hops'],
+  hops: ['rides', 'all', 'Hop {n} times on the ATV or the Muscle Car', 'Hop {n} times on a ride', [8, 15, 25, 40, 60], 2, 'hops'],
   lines: ['line', 'all', 'Get past the first-down line {n} times', 'Beat the line {n} times', [1, 1, 2, 3, 5], 7, 'lines'],
   air: ['style', 'run', 'Fly {n} yards in one flight without landing', 'Fly {n} yds without landing', [75, 150, 250, 400, 600], 1, 'air'],
   turf: ['style', 'run', 'Run {n} yards on the turf in one run', 'Run {n} yds on the turf', [40, 100, 200, 350, 550], 2, 'turf']
@@ -76,7 +76,7 @@ const HELP = {
   sweep: 'Every coin of a pattern, none left behind.',
   dodge: "Counts once it's flown past you, not while you're blinking.", dodges: "Counts once it's flown past you, not while you're blinking.",
   skim: 'Fly within a hand of a chain without touching it.', rides: 'Crates give rides.', wrecks: 'A ride wrecks when it takes a hit for you.',
-  hops: 'Tap to hop on the Buggy or the Truck.', lines: 'Every beam of it gone off without touching you or blinking through you. It comes from 267 yards on.',
+  hops: 'Tap to hop on the ATV or the Muscle Car.', lines: 'Every beam of it gone off without touching you or blinking through you. It comes from 267 yards on.',
   air: 'On foot, from leaving the turf to landing. A ride or a Second Wind starts it over.', turf: 'Feet on the turf, not on a ride.'
 };
 // level: [title, XP to reach, coins, head, wind, item]

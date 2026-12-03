@@ -5,10 +5,12 @@
 //   one of each used a run.
 //   Uniforms: his red #7 in another colour (his rides' red too); views/blitz-sprites.js recolours the sheets.
 //   Jet flames: the jetpack's fire in another colour (views/blitz-art.js drawJetFlame, the exhaust's sparks).
+//   Players (Dec 3 2026, Evan's sprite sheets): who runs, flies and rides; each his own sheet (views/blitz-sprites.js,
+//   tools/blitz/sprites/sheets_v3.py), the red #7 free. A uniform recolours whoever is on (his red).
 // A purchase or a change only counts once it's saved: storage that refuses it changes nothing, coins included.
 //   Some looks aren't sold: levels unlock them (core/blitz-challenges.js rewardsOf; lv: the level), owned once the
 //   profile's challenges have reached it (derived, never stored).
-// Exports: SUITS, FLAMES, MAGNET, ITEMS, suitOf(id), flameOf(id), owns(rec, what), lockOf(what), priceOf(rec, what),
+// Exports: SUITS, FLAMES, HEROES, heroOf(id), MAGNET, ITEMS, suitOf(id), flameOf(id), owns(rec, what), lockOf(what), priceOf(rec, what),
 // buy(what, profile), equip(what, profile), useItem(kind, profile), setUseHead(on, profile), runOptions(rec).
 import * as B from './blitz.js';
 
@@ -39,6 +41,14 @@ export const FLAMES = [
   {id: 'comet', name: 'Comet', price: 0, lv: 10, c: ['255,255,255', '160,235,255', '255,96,196']},
   {id: 'nova', name: 'Supernova', price: 0, lv: 20, c: ['255,252,240', '255,128,64', '170,60,255']}
 ];
+// sheet: the player's sprite sheet; line: what the shop says of him
+export const HEROES = [
+  {id: 'seven', name: 'Red #7', price: 0, sheet: 'runner', line: 'The original'},
+  {id: 'caped', name: 'Captain Blitz', price: 2500, sheet: 'caped', line: 'Gold armour and a red cape'},
+  {id: 'holiday', name: 'Holiday Hauler', price: 3000, sheet: 'holiday', line: 'Number 1, with a sack of presents'},
+  {id: 'purple', name: 'Purple Rush', price: 3500, sheet: 'purple', line: 'Number 18 in purple and gold'},
+  {id: 'rodeo', name: 'Rodeo Rampage', price: 5000, sheet: 'rodeo', line: 'Hat, shades and a fringe jacket'}
+];
 // the Coin Magnet: each level's price, and its reach (world units from him; 0 without one)
 export const MAGNET = {name: 'Coin Magnet', prices: [400, 1000, 2200], reach: [0, 70, 105, 145]};
 export const ITEMS = {
@@ -47,22 +57,24 @@ export const ITEMS = {
 };
 export const suitOf = id => SUITS.find(x => x.id === id) || SUITS[0];
 export const flameOf = id => FLAMES.find(x => x.id === id) || FLAMES[0];
+export const heroOf = id => HEROES.find(x => x.id === id) || HEROES[0];
 const catalogOf = what => {
   const [kind, id] = String(what).split(':');
   if (kind === 'suit') { const x = SUITS.find(s => s.id === id); return x && {kind, item: x, price: x.price}; }
   if (kind === 'flame') { const x = FLAMES.find(f => f.id === id); return x && {kind, item: x, price: x.price}; }
+  if (kind === 'hero') { const x = HEROES.find(f => f.id === id); return x && {kind, item: x, price: x.price}; }
   return null;
 };
 /** The level a look unlocks at (0: it's sold, or unknown). */
 export const lockOf = what => { const c = catalogOf(what); return (c && c.item.lv) || 0; };
 /** Whether a record has a look: Home Red and Classic, what it bought, and a level look once its level is reached. */
 export function owns(rec, what) {
-  if (what === 'suit:home' || what === 'flame:classic') return true;
+  if (what === 'suit:home' || what === 'flame:classic' || what === 'hero:seven') return true;
   const lv = lockOf(what);
   if (lv) return !!(rec.ch && rec.ch.lv >= lv);
   return rec.shop.own.includes(what);
 }
-/** The price of `what` for this record: 'suit:<id>', 'flame:<id>', 'magnet' (its next level), 'head', 'wind'; null when
+/** The price of `what` for this record: 'suit:<id>', 'flame:<id>', 'hero:<id>', 'magnet' (its next level), 'head', 'wind'; null when
  *  it can't be bought (unknown, owned, or the magnet at its top level). */
 export function priceOf(rec, what) {
   if (what === 'magnet') return rec.shop.mag < MAGNET.prices.length ? MAGNET.prices[rec.shop.mag] : null;
@@ -87,7 +99,7 @@ export function buy(what, profile = B.profileKey()) {
   if (!B.save(next, profile)) return {ok: false, rec, why: 'storage'};
   return {ok: true, rec: B.load(profile), price};
 }
-/** Puts on an owned uniform or flame: {ok, rec}. */
+/** Puts on an owned uniform, flame or player: {ok, rec}. */
 export function equip(what, profile = B.profileKey()) {
   const rec = B.load(profile), c = catalogOf(what);
   if (!c || !owns(rec, what)) return {ok: false, rec, why: c ? 'locked' : 'unknown'};

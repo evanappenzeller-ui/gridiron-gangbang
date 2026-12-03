@@ -4,7 +4,7 @@
 // scrolls right to left, faster the further he gets; the scenery is Evan's panoramas, one place after another (SCENES).
 // Hazards: the chain gang's electrified chains (fixed, tilted or spinning), the first-down line (a warning, then a beam
 // right across the field) and flaming footballs fired in from the right (a warning at the edge that follows him, locks,
-// then the ball comes in on fire; Dec 1 2026, Evan: "Replace defenders with flaming footballs"). Coins in patterns; a crate gives a ride (the Eagle, the Buggy, the Truck: VEH) that takes
+// then the ball comes in on fire; Dec 1 2026, Evan: "Replace defenders with flaming footballs"). Coins in patterns; a crate gives a ride (the Eagle (the Warhawk or the Jet Bike), the Buggy (the ATV), the Truck (the Muscle Car): VEH) that takes
 // one hit for him: it crashes and he flies on. Anything else ends the run: he tumbles, skids to a stop, the card shows.
 // World units: y down, the band 0..H (ceiling CEIL, the floor FLOOR under his feet); x along the run, the camera's left
 // edge at s.x. 12 units are a yard.
@@ -508,9 +508,9 @@ function cleanDays(v) {
 export const ITEM_MAX = 99;
 function cleanShop(v) {
   const o = v && typeof v === 'object' ? v : {};
-  const own = [...new Set((Array.isArray(o.own) ? o.own : []).filter(x => typeof x === 'string' && /^(suit|flame):[a-z]{2,16}$/.test(x)))];
+  const own = [...new Set((Array.isArray(o.own) ? o.own : []).filter(x => typeof x === 'string' && /^(suit|flame|hero):[a-z]{2,16}$/.test(x)))];
   const id = (x, d) => (typeof x === 'string' && /^[a-z]{2,16}$/.test(x) ? x : d);
-  return {own, suit: id(o.suit, 'home'), flame: id(o.flame, 'classic'), mag: whole(o.mag, 3), head: whole(o.head, ITEM_MAX),
+  return {own, suit: id(o.suit, 'home'), flame: id(o.flame, 'classic'), hero: id(o.hero, 'seven'), mag: whole(o.mag, 3), head: whole(o.head, ITEM_MAX),
     wind: whole(o.wind, ITEM_MAX), useHead: o.useHead !== false};
 }
 /** The challenges' record, its shape only (whatever it held: a sane one). */
@@ -563,7 +563,7 @@ export function moveRecord(from, to) {
     // (the shop's too: everything either bought, what the new name wears unless it wears nothing yet, the better magnet,
     // the items held added, the Head Start switch as the new name had it, or as the old one did when the new name is new)
     const sa = a.shop, sb = b.shop;
-    const shop = {own: [...new Set(sb.own.concat(sa.own))], suit: sb.suit !== 'home' ? sb.suit : sa.suit, flame: sb.flame !== 'classic' ? sb.flame : sa.flame,
+    const shop = {own: [...new Set(sb.own.concat(sa.own))], suit: sb.suit !== 'home' ? sb.suit : sa.suit, flame: sb.flame !== 'classic' ? sb.flame : sa.flame, hero: sb.hero !== 'seven' ? sb.hero : sa.hero,
       mag: Math.max(sa.mag, sb.mag), head: Math.min(ITEM_MAX, sa.head + sb.head), wind: Math.min(ITEM_MAX, sa.wind + sb.wind), useHead: fresh ? sa.useHead : sb.useHead};
     // (and the challenges: the higher XP, level, deals and swap day, never the sum, so no level comes unearned or is paid
     // twice; the slots the new name has, if it has any, else the old name's)

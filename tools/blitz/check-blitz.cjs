@@ -215,14 +215,14 @@ const real = e => !/ERR_FAILED|net::/.test(e); // (off-site requests are blocked
     await p.mouse.down(); await p.waitForTimeout(450);
     const fly = await st(p, s => ({y: s.run.p.y, thrust: s.run.p.thrust, exhaust: s.fx.filter(f => f.k === 'flame' || f.k === 'smoke').length, drops: s.fx.filter(f => f.k === 'drop').length}));
     assert.ok(fly.y < y0 - 40 && fly.thrust && fly.exhaust > 3 && !fly.drops, `holding fires the jetpack and he rises (${JSON.stringify(fly)}, from ${y0})`);
-    // in the air he holds the jetpack's control arm (hover), never the sheet's running flight loop; the exhaust leaves its nozzle
-    const pose = await st(p, s => ({pose: s.pose, sheet: (() => { const i = [...document.images].find(im => /runner-v\d/.test(im.src)); return i ? i.src.match(/runner-v\d/)[0] : ''; })()}));
-    assert.equal(pose.pose, 'hover', `flying, he's on the hover frame (${JSON.stringify(pose)})`);
+    // in the air (the second set's sheet, Dec 3 2026) he flies headfirst on the flight loop, its jets firing, never a run
+    const pose = await st(p, s => ({pose: s.pose, i: s.poseI}));
+    assert.equal(pose.pose, 'fly', `flying, he's on the flight loop (${JSON.stringify(pose)})`);
     await shot(p, '04-fly');
     await p.evaluate(() => { window.__bbHit = true; }); await p.waitForTimeout(60); await shot(p, '04-fly-hit'); await p.evaluate(() => { window.__bbHit = false; });
     await p.mouse.up(); await p.waitForTimeout(120);
     assert.equal(await st(p, s => s.run.p.thrust), false, 'letting go: he falls');
-    assert.equal(await st(p, s => s.pose), 'glide', 'falling, he still holds the control arm, the jets off (glide)');
+    assert.equal(await st(p, s => s.pose), 'glide', 'falling, he keeps the flight pose with the jets off (glide)');
     await shot(p, '05-fall');
     await until(p, 's.run.p.ground && s.run.p.land > 0', 3000);
     await shot(p, '06-land');
@@ -303,7 +303,7 @@ const real = e => !/ERR_FAILED|net::/.test(e); // (off-site requests are blocked
       await until(p, `s.run.veh && s.run.veh.kind === ${JSON.stringify(kind)}`);
       await p.waitForTimeout(kind === 'buggy' ? 200 : 500);
       if (kind === 'buggy') { await p.mouse.down(); await p.waitForTimeout(120); assert.ok(await st(p, s => !s.run.p.ground), 'the buggy hops'); await p.mouse.up(); }
-      if (kind === 'eagle') { const y0 = await st(p, s => s.run.p.y); await p.mouse.down(); await p.waitForTimeout(500); assert.ok(await st(p, s => s.run.p.y) < y0 - 30, 'the eagle climbs while held'); }
+      if (kind === 'eagle') { const y0 = await st(p, s => s.run.p.y); await p.mouse.down(); await p.waitForTimeout(500); assert.ok(await st(p, s => s.run.p.y) < y0 - 30, 'the eagle climbs while held'); assert.ok(['eagle', 'jetbike'].includes(await st(p, s => s.rideSheet)), 'the eagle flies on the Warhawk or the Jet Bike'); }
       if (kind === 'truck') { assert.ok(await p.evaluate(async () => { const B = await import('/js/core/blitz.js'), s = window.__bbS(); return s.run.speed > 1.25 * B.speedAt(s.run.dist); }), 'the truck is faster'); await p.mouse.down(); await p.waitForTimeout(120); assert.ok(await st(p, s => !s.run.p.ground), 'the truck hops'); }
       await shot(p, `08-ride-${kind}`);
       await p.evaluate(() => { window.__bbHit = true; }); await p.waitForTimeout(60); await shot(p, `08-ride-${kind}-hit`); await p.evaluate(() => { window.__bbHit = false; });
@@ -599,11 +599,11 @@ const real = e => !/ERR_FAILED|net::/.test(e); // (off-site requests are blocked
       const purse = () => p.$eval('[data-bb-purse]', el => el.textContent.replace(/\D/g, ''));
       // the tabs' words sit in the middle (the global button reset starts them at the left)
       const tabs = await p.$$eval('.bb-shop-card .bb-tab', els => els.map(e => { const r = e.getBoundingClientRect(), g = document.createRange(); g.selectNodeContents(e); const t = g.getBoundingClientRect(); return Math.abs((t.left + t.right) / 2 - (r.left + r.right) / 2); }));
-      assert.ok(tabs.length === 3 && tabs.every(d => d < 3), `the tabs' words are centred (${tabs})`);
+      assert.ok(tabs.length === 4 && tabs.every(d => d < 3), `the tabs' words are centred (${tabs})`);
       // and the tabs stay put from tab to tab (a card that grew or shrank round them moved them under a finger: a tap meant
       // for a tab could buy a uniform)
       const tops = [];
-      for (const k of ['gear', 'suits', 'flames', 'gear']) { await p.click(`[data-bb-stab="${k}"]`); tops.push(await p.$eval('.bb-shop-card .bb-tabs', el => Math.round(el.getBoundingClientRect().top))); }
+      for (const k of ['gear', 'heroes', 'suits', 'flames', 'gear']) { await p.click(`[data-bb-stab="${k}"]`); tops.push(await p.$eval('.bb-shop-card .bb-tabs', el => Math.round(el.getBoundingClientRect().top))); }
       assert.ok(tops.every(t => t === tops[0]), `the tabs don't move (${tops})`);
       // gear: a Head Start, a Second Wind, the magnet's first level
       for (const what of ['head', 'wind', 'magnet']) await p.click(`[data-bb-buy="${what}"]`);
@@ -644,6 +644,22 @@ const real = e => !/ERR_FAILED|net::/.test(e); // (off-site requests are blocked
       await p.click('[data-bb-equip="suit:royal"]');
       assert.equal((await rec()).shop.suit, 'royal', 'and Royal Blue again');
       assert.ok((await p.evaluate(async () => (await import('/js/views/blitz-sprites.js')).__dev.cached())).every(ids => ids.every(id => id === 'royal')), 'only the uniform on is kept');
+      // Players (Dec 3 2026, Evan's second set): the red #7 on, the others for coins (600 won't buy one); one given him
+      // plays: his sheet loads and he's the one drawn; then the #7 again
+      await p.click('[data-bb-stab="heroes"]');
+      const heroes = await p.$$eval('.bb-shop-card [data-bb-item^="hero:"]', els => els.map(e => [e.dataset.bbItem, !!e.querySelector('.bb-tag.is-on'), !!e.querySelector('.bb-buy[disabled]'), e.querySelector('img').complete && e.querySelector('img').naturalWidth > 0]));
+      assert.ok(heroes.length === 5 && heroes[0][1] && heroes.slice(1).every(h => h[2]) && heroes.every(h => h[3]), `Players: the #7 on, the rest out of reach, every picture loaded (${JSON.stringify(heroes)})`);
+      await p.evaluate(async () => { const B = await import('/js/core/blitz.js'), r = B.load('m_mason'); B.save({...r, shop: {...r.shop, own: r.shop.own.concat('hero:caped')}}, 'm_mason'); });
+      await p.click('[data-bb-stab="suits"]'); await p.click('[data-bb-stab="heroes"]');
+      await p.click('[data-bb-equip="hero:caped"]');
+      assert.equal((await rec()).shop.hero, 'caped', 'Captain Blitz on');
+      await p.waitForFunction(async () => (await import('/js/views/blitz-sprites.js')).ready('caped'), null, {timeout: 8000});
+      assert.equal(await st(p, s => s.hero), 'caped', 'his sheet is the one drawn');
+      await shot(p, '30-shop-players');
+      await p.click('[data-bb-equip="hero:seven"]');
+      assert.ok((await rec()).shop.hero === 'seven' && await st(p, s => s.hero) === 'runner', 'and the #7 again');
+      await p.evaluate(async () => { const B = await import('/js/core/blitz.js'), r = B.load('m_mason'); B.save({...r, shop: {...r.shop, own: r.shop.own.filter(x => x !== 'hero:caped')}}, 'm_mason'); });
+      await p.click('[data-bb-stab="suits"]');
       await shot(p, '30-shop-suits');
       // his sheets in the uniform: the jersey's red turned blue, the pack's yellow kept
       const tint = await p.evaluate(async () => {
@@ -946,7 +962,7 @@ const real = e => !/ERR_FAILED|net::/.test(e); // (off-site requests are blocked
         const B = await import('/js/core/blitz.js'), SP = await import('/js/views/blitz-sprites.js');
         await SP.loadAll();
         const reds = c => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200 && d[i] > 140 && d[i + 1] < 70 && d[i + 2] < 70) n++; return n; };
-        const plain = await new Promise(res => { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; c.getContext('2d').drawImage(im, 0, 0); res(c); }; im.src = 'img/blitz/sprites/runner-v2.webp'; });
+        const plain = await new Promise(res => { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; c.getContext('2d').drawImage(im, 0, 0); res(c); }; im.src = 'img/blitz/sprites/runner-v3.webp'; });
         return {suit: B.load('m_mason').shop.suit, red: reds(SP.suitImage('runner')), was: reds(plain), on: !!document.querySelector('.bb-up-r .bb-tag.is-on')};
       });
       assert.ok(silver.suit === 'silver' && silver.red < silver.was / 10 && silver.on, `Silver Streak on: his red is gone (${JSON.stringify(silver)})`);
