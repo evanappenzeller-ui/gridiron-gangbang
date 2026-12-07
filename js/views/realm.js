@@ -23,6 +23,10 @@ import {LORE_VERSION, introHTML, mountIntro} from './realm-lore.js';
 import {CREDIT as DRAGON_CREDIT} from './realm-dragon.js';
 import {dragonPickerHTML, colorName} from './realm-dragon-picker.js';
 import * as LAY from '../core/realm-layout.js';
+import * as SLOTS from '../core/realm-layout-slots.js';
+import {expeditionRows} from '../core/realm-expedition.js';
+import {deedsHTML, bindDeeds} from './realm-deeds.js';
+import * as PRESETS from '../core/realm-loadouts.js';
 
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 const nf = n => Math.round(Number(n) || 0).toLocaleString('en-US');
@@ -790,13 +794,53 @@ export function layoutHTML(s, th) {
     + `<p class="rl-sh-note">${esc(note)}${open && walls ? ` Your ${nf(walls)} wall${walls === 1 ? '' : 's'} ring the middle first.` : ''}</p>`
     + `<div class="rl-acts"><button type="button" class="rl-act is-go" data-rl-arrange="${th}" ${open && !done ? '' : 'disabled'}>${done ? 'Already sorted' : 'Sort my base'}<small>${open ? `Castle level ${th} layout` : `Castle level ${th}`}</small></button></div>`;
 }
+function layoutSlotsHTML(s) {
+  if (!data.isOwner()) return '';
+  const slots = SLOTS.cleanSlots(s.layoutSlots);
+  return '<section class="rl-exp-section"><h3 class="rl-sh-h">Saved layouts</h3><p class="rl-sh-note">Save three arrangements to swap between later. Only building positions change.</p>'
+    + Array.from({length: SLOTS.SLOT_COUNT}, (_, i) => {
+      const slot = slots[i], next = slot ? SLOTS.previewSlot(s, i) : null;
+      const note = !slot ? 'Empty slot' : !next.ok ? next.why : !next.changed ? 'Matches your current base' : next.newer ? 'Newer buildings stay put' : 'Ready to apply';
+      return `<div class="rl-slot"><h4>Layout ${i + 1}</h4><p class="rl-sh-note">${esc(note)}</p>
+        ${next?.ok ? `<div class="rl-slot-map">${layoutMapHTML(next.plan, true)}</div>` : ''}
+        <div class="rl-slot-actions"><button type="button" class="rl-act" data-rl-save-slot="${i}" aria-label="${slot ? 'Replace' : 'Save'} layout ${i + 1}">${slot ? 'Replace' : 'Save current'}</button>
+        ${slot ? `<button type="button" class="rl-act is-go" data-rl-use-slot="${i}" aria-label="Apply layout ${i + 1}" ${next.ok && next.changed ? '' : 'disabled'}>Apply</button>` : ''}</div></div>`;
+    }).join('') + '</section>';
+}
 function layoutSheet(st, th = null) {
   if (st.place || st.dead || !F.mayPlay()) return;
   let pick = th || F.keepOf(F.mine());
-  const sh = realmSheet({title: 'Base layouts', cls: 'sh-rl', detents: ['large'], body: layoutHTML(F.mine(), pick)});
-  const draw = focus => { sh.body.innerHTML = layoutHTML(F.mine(), pick); if (focus) sh.body.querySelector(focus)?.focus({preventScroll: true}); };
+  const body = () => layoutHTML(F.mine(), pick) + layoutSlotsHTML(F.mine());
+  const sh = realmSheet({title: 'Base layouts', cls: 'sh-rl', detents: ['large'], body: body()});
+  const draw = focus => { sh.body.innerHTML = body(); if (focus) sh.body.querySelector(focus)?.focus({preventScroll: true}); };
   sh.body.addEventListener('click', e => {
     if (st.dead || !F.mayPlay()) return;
+    const save = e.target.closest('[data-rl-save-slot]');
+    const use = e.target.closest('[data-rl-use-slot]');
+    if ((save || use) && data.isOwner()) {
+      const s = F.mine();
+      if (save) {
+        const i = +save.dataset.rlSaveSlot;
+        const existing = SLOTS.cleanSlots(s.layoutSlots)[i];
+        if (existing && save.dataset.confirm !== '1') {
+          save.dataset.confirm = '1'; save.textContent = 'Confirm replace'; save.setAttribute('aria-label', `Confirm replace layout ${i + 1}`); return;
+        }
+        if (!SLOTS.saveSlot(s, i)) { ui.toast('Couldn’t save this layout', {icon: 'info'}); return; }
+        F.touch(); ui.haptic('success'); draw(`[data-rl-save-slot="${i}"]`); ui.toast(`Layout ${i + 1} saved`, {icon: 'check'}); return;
+      }
+      if (use.disabled) return;
+      const n = +use.dataset.rlUseSlot, applied = SLOTS.applySlot(s, n);
+      if (!applied.ok || !applied.changed) { if (!applied.ok) ui.toast(applied.why, {icon: 'info'}); return; }
+      F.touch(); sh.close(); select(st, null); refresh(st); st.v?.frameVillage();
+      ui.toast(`Layout ${n + 1} applied`, {icon: 'check', duration: 6000, action: {label: 'Undo', fn: () => {
+        if (st.dead || !data.isOwner()) return;
+        const live = F.mine(), after = new Map(applied.plan.b.map(b => [b.i, b]));
+        if (live.b.length === after.size && live.b.every(b => b.x === after.get(b.i)?.x && b.y === after.get(b.i)?.y) && LAY.restore(live, applied.before)) {
+          F.touch(); refresh(st); st.v?.frameVillage();
+        } else ui.toast('Your base has changed since applying the layout', {icon: 'info'});
+      }}});
+      return;
+    }
     const tab = e.target.closest('[data-rl-layout]');
     if (tab) { pick = +tab.dataset.rlLayout; draw(`[data-rl-layout="${pick}"]`); ui.haptic('light'); return; }
     const go = e.target.closest('[data-rl-arrange]');
@@ -980,13 +1024,88 @@ function armyParts(s, now) {
 }
 function armyHTML(s, now) { return Object.values(armyParts(s, now)).join(''); }
 function armySheet(st) {
-  const sh = realmSheet({title: 'Your army & heroes', cls: 'sh-rl', detents: ['large'], body: '<div data-rl-armybody></div>'});
+  const sh = realmSheet({title: 'Your army & heroes', cls: 'sh-rl', detents: ['large'], body: (data.isOwner() ? '<section class="rl-presets" data-rl-presets aria-label="Army presets"></section>' : '') + '<div data-rl-armybody></div>'});
   // (each second, only the parts that changed are put back, the rest left in place, and where you'd scrolled to kept: a
   // whole new sheet under your finger each tick threw a phone's scroll back to the top, Oct 23 2026)
   const host = sh.body.querySelector('[data-rl-armybody]'), was = {};
+  const presetHost = sh.body.querySelector('[data-rl-presets]');
+  let editing = null, lastPresets = '', presetProfile = F.profileKey();
+  const focusPreset = sel => presetHost?.querySelector(sel)?.focus({preventScroll: true});
+  const drawPresets = (s, force = false) => {
+    if (!presetHost) return;
+    presetHost.hidden = !data.isOwner();
+    if (presetHost.hidden) return;
+    const profile = F.profileKey();
+    if (profile !== presetProfile) {
+      editing = null; lastPresets = ''; presetProfile = profile;
+    }
+    // An active edit is a normal form. Ticks and sync must not replace its unsubmitted values.
+    if (editing != null && !force) return;
+    const presets = PRESETS.readPresets(profile);
+    const header = '<h3 class="rl-sh-h">Quick Train</h3>';
+    let html;
+    if (editing != null) {
+      const count = presets[editing];
+      html = header + `<form data-rl-preset-form><h4>Army ${editing + 1}</h4><div class="rl-preset-inputs">
+        ${F.TROOP_ORDER.map(t => `<label>${esc(F.TROOPS[t].name)}<input type="number" inputmode="numeric" min="0" max="${PRESETS.MAX_TROOP_COUNT}" step="1" name="${t}" value="${count[t] || 0}"></label>`).join('')}
+        </div><div class="rl-acts"><button type="button" class="rl-act" data-rl-preset-copy>Use current army</button><button type="button" class="rl-act" data-rl-preset-cancel>Cancel</button><button type="submit" class="rl-act is-go">Save preset</button></div></form>`;
+    } else {
+      html = header + '<p class="rl-sh-note">Top up a saved army mix. Ready troops and troops already training count toward it. Presets are saved on this device.</p>'
+        + presets.map((mix, i) => {
+          const plan = PRESETS.planPreset(s, mix), counts = F.TROOP_ORDER.filter(t => mix[t]).map(t => `${F.TROOPS[t].name} ×${mix[t]}`).join(' · ');
+          const note = plan.ok ? `${nf(plan.need)} to train · ${nf(plan.cost)} Ale` : plan.why;
+          return `<div class="rl-preset"><div><h4>Army ${i + 1}</h4><p>${esc(counts || 'No troops set')}${counts ? ` · ${F.roomOf(mix)} room` : ''}</p><small>${esc(note)}</small></div>
+          <div class="rl-preset-actions"><button type="button" class="rl-act" data-rl-preset-edit="${i}" aria-label="Edit Army ${i + 1}">Edit</button><button type="button" class="rl-act is-go" data-rl-preset-train="${i}" aria-label="Train Army ${i + 1}" ${plan.ok ? '' : 'disabled'}>Train</button></div></div>`;
+        }).join('');
+    }
+    if (html === lastPresets) return;
+    const focused = document.activeElement;
+    const oldAction = presetHost.contains(focused) ? ['data-rl-preset-edit', 'data-rl-preset-train'].find(key => focused.hasAttribute(key)) : null;
+    const oldSlot = oldAction && focused.getAttribute(oldAction);
+    presetHost.innerHTML = html; lastPresets = html;
+    if (oldAction) {
+      const same = presetHost.querySelector(`[${oldAction}="${oldSlot}"]:not(:disabled)`);
+      (same || presetHost.querySelector(`[data-rl-preset-edit="${oldSlot}"]`))?.focus({preventScroll: true});
+    }
+  };
+  presetHost?.addEventListener('click', e => {
+    if (st.dead || !data.isOwner() || !F.mayPlay() || F.profileKey() !== presetProfile) return;
+    const edit = e.target.closest('[data-rl-preset-edit]'), go = e.target.closest('[data-rl-preset-train]');
+    if (edit) {
+      editing = Number(edit.dataset.rlPresetEdit);
+      drawPresets(F.mine(), true); focusPreset('input');
+    } else if (e.target.closest('[data-rl-preset-cancel]')) {
+      const slot = editing; editing = null;
+      drawPresets(F.mine(), true); focusPreset(`[data-rl-preset-edit="${slot}"]`);
+    } else if (e.target.closest('[data-rl-preset-copy]')) {
+      const mix = PRESETS.enlisted(F.mine()), form = presetHost.querySelector('form');
+      for (const t of F.TROOP_ORDER) form.elements.namedItem(t).value = mix[t] || 0;
+    } else if (go && !go.disabled) {
+      const s = F.mine(), slot = Number(go.dataset.rlPresetTrain);
+      const result = PRESETS.queuePreset(s, PRESETS.readPresets(presetProfile)[slot]);
+      if (!result.ok) { ui.toast(result.why, {icon: 'info'}); draw(); return; }
+      F.touch(); ui.haptic('success'); draw(); hud(st);
+      ui.toast(`Army ${slot + 1} · ${result.need} queued for training`, {icon: 'check'});
+    }
+  });
+  presetHost?.addEventListener('submit', e => {
+    e.preventDefault();
+    if (st.dead || !data.isOwner() || !F.mayPlay() || editing == null || F.profileKey() !== presetProfile) return;
+    const form = e.target.closest('[data-rl-preset-form]');
+    if (!form || !form.reportValidity()) return;
+    const slot = editing;
+    if (!PRESETS.writePreset(presetProfile, slot, Object.fromEntries(new FormData(form)))) {
+      ui.toast('Couldn’t save this preset on this device', {icon: 'info'}); return;
+    }
+    editing = null;
+    drawPresets(F.mine(), true); focusPreset(`[data-rl-preset-edit="${slot}"]`);
+    ui.toast(`Army ${slot + 1} saved`, {icon: 'check'});
+  });
   const draw = () => {
     if (st.dead || !F.mayPlay()) return;
-    const parts = armyParts(F.mine(), Date.now());
+    const s = F.mine();
+    drawPresets(s);
+    const parts = armyParts(s, Date.now());
     const changed = Object.keys(parts).filter(k => was[k] !== parts[k]);
     if (!changed.length) return;
     const focused = document.activeElement, top = sh.body.scrollTop;
@@ -1106,10 +1225,23 @@ function toKeep(st) {
   if (st.v) { const sz = F.KINDS[b.t].size; st.v.look(b.x + sz / 2, b.y + sz / 2, Math.min(42, st.v.zoom)); }
   select(st, b.i);
 }
+function expeditionHTML(s) {
+  if (!data.isOwner()) return '';
+  return '<section class="rl-exp-section"><h3 class="rl-sh-h">The Border March</h3><p class="rl-sh-note">Practice expeditions with a supplied army. Replay for better stars without spending troops or using your daily attack.</p>'
+    + expeditionRows(s).map(row => `<div class="rl-tg${row.unlocked ? '' : ' is-locked'}">
+      <span class="rl-tg-lv">${row.th}</span><span class="rl-tg-n"><b>${esc(row.name)}</b><small>${row.unlocked ? (row.stars || row.pct ? `${row.stars}/3 stars · ${row.pct}% best destruction` : 'Ready to march') : 'Unlock the previous stage first'}</small></span>
+      <button type="button" class="rl-act is-go rl-tg-go" data-rl-expedition="${esc(row.id)}" aria-label="${row.unlocked ? 'Play' : 'Locked:'} ${esc(row.name)}" ${row.unlocked ? '' : 'disabled'}>${row.unlocked ? (row.stars || row.pct ? 'Replay' : 'Play') : 'Locked'}</button></div>`).join('') + '</section>';
+}
 function raidSheet(st, ctx) {
-  const sh = realmSheet({title: 'Attack', cls: 'sh-rl', detents: ['large'], body: raidHTML(F.mine(), Date.now())});
+  const sh = realmSheet({title: 'Attack', cls: 'sh-rl', detents: ['large'], body: expeditionHTML(F.mine()) + raidHTML(F.mine(), Date.now())});
   sh.body.addEventListener('click', e => {
     if (st.dead || !F.mayPlay()) return;
+    const exp = e.target.closest('[data-rl-expedition]');
+    if (exp && data.isOwner()) {
+      const row = expeditionRows(F.mine()).find(x => x.id === exp.dataset.rlExpedition);
+      if (!row?.unlocked) return;
+      sh.close(); ctx.nav(row.route); return;
+    }
     if (e.target.closest('[data-rl-tokeep]')) { sh.close(); toKeep(st); return; }
     const sc = e.target.closest('[data-rl-scout]');
     if (sc) { sh.close(); ctx.nav('/realm/scout/' + encodeURIComponent(sc.dataset.rlScout)); return; }
@@ -1138,12 +1270,27 @@ function visitSheet(st) {
     st.ctx.nav('/realm/visit/' + encodeURIComponent(go.dataset.rlVisitGo));
   });
 }
+const deedsEntry = () => data.isOwner() ? '<div class="rl-acts"><button type="button" class="rl-act is-go" data-rl-deeds>Deeds &amp; Contracts<small>Earn badges for village milestones and weekly raids</small></button></div>' : '';
+function deedsSheet(st) {
+  if (st.dead || !data.isOwner()) return;
+  let stop = () => {};
+  const sh = realmSheet({title: 'Deeds & Contracts', cls: 'sh-rl', detents: ['large'], body: deedsHTML(F.mine()), onClose: () => stop()});
+  stop = bindDeeds(sh.body, {
+    canClaim: () => !st.dead && data.isOwner(),
+    getRealm: () => F.mine(),
+    onChange: () => {
+      if (st.dead || !data.isOwner()) return;
+      F.touch(); sh.body.innerHTML = deedsHTML(F.mine()); ui.haptic('success');
+      sh.body.querySelector('[data-rl-claim-deed]')?.focus({preventScroll: true});
+    }
+  });
+}
 function logSheet(st) {
   // (the realm the board has now, first: a Watch tapped here finds what's listed; and drawn again whenever it changes or
   // another phone's copy comes in, while it's open)
   try { F.sync(); } catch (e) { console.error(e); }
   let stop = () => {};
-  const sh = realmSheet({title: 'The Chronicle', cls: 'sh-rl', detents: ['large'], body: `<div data-rl-logbody>${logHTML(F.mine(), Date.now())}</div>`,
+  const sh = realmSheet({title: 'The Chronicle', cls: 'sh-rl', detents: ['large'], body: deedsEntry() + `<div data-rl-logbody>${logHTML(F.mine(), Date.now())}</div>`,
     onClose: () => { stop(); if (LOG_DRAW === draw) LOG_DRAW = null; }});
   const draw = () => {
     const host = sh.body.querySelector('[data-rl-logbody]');
@@ -1155,6 +1302,7 @@ function logSheet(st) {
   LOG_DRAW = draw;
   sh.body.addEventListener('click', e => {
     if (!st || st.dead || !F.mayPlay()) return;
+    if (e.target.closest('[data-rl-deeds]') && data.isOwner()) { sh.close(); deedsSheet(st); return; }
     const w = e.target.closest('[data-rl-watch]');
     if (w) { sh.close(); st.ctx.nav('/realm/replay/' + encodeURIComponent(w.dataset.rlWatch)); return; }
     const make = e.target.closest('[data-rl-ex-new]'), clear = e.target.closest('[data-rl-ex-clear]');

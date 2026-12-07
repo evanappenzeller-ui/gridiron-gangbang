@@ -10,6 +10,7 @@ import * as daily from '../core/daily.js';
 import * as data from '../core/data.js';
 import * as F from '../core/realm.js';
 import {makeBattle} from '../core/realm-battle.js';
+import {isExpedition, expeditionTarget, recordExpedition} from '../core/realm-expedition.js';
 import {houseOf, houseName, MY_HOUSE, dur, picOf, curHTML, starsHTML} from './realm.js';
 import {heroIcon} from './realm-heroes.js';
 
@@ -31,6 +32,7 @@ function speedBtn(st) {
 /** Why realm key can't be attacked (or scouted) from realm s yet, or '': raids open at Castle level 3 (ATTACK_AT; the owner, Oct 22
  *  2026), and a realm more than a level above your Castle waits for it. */
 export function lockedWhy(s, key) {
+  if (isExpedition(key)) return data.isOwner() ? expeditionTarget(s, key).why || '' : 'That attack is unavailable.';
   if (!F.attackOpen(s)) return `Raids open at Castle level ${F.ATTACK_AT}.`;
   if (F.dailyAttackWhy(s)) return F.DAILY_ATTACK_USED;
   // (another player's realm: in reach, not raided by you today, not in a truce: core/realm.js playerRealm)
@@ -62,7 +64,7 @@ function troopsHTML(st) {
 }
 function score(st) {
   const B = st.B;
-  const html = `${starsHTML(B.stars())}<b>${B.pct()}%</b><span class="rlr-got">${curHTML('gold', B.got.gold)}${curHTML('grain', B.got.grain)}</span>`;
+  const html = `${starsHTML(B.stars())}<b>${B.pct()}%</b>${st.expedition ? '' : `<span class="rlr-got">${curHTML('gold', B.got.gold)}${curHTML('grain', B.got.grain)}</span>`}`;
   const el = st.el.querySelector('[data-rlr-score]');
   if (el.dataset.html !== html) { el.dataset.html = html; el.innerHTML = html; }
   const left = st.t0 ? Math.max(0, F.RAID_S - st.t) : F.RAID_S, clock = `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`;
@@ -108,16 +110,17 @@ function send(st, tile) {
     if (!next) return false;
     st.pick = next;
   }
-  if (!st.t0 && F.dailyAttackLimited()) {
+  if (!st.expedition && !st.t0 && F.dailyAttackLimited()) {
     F.sync();
     const why = F.attackWhy(F.mine(), st.key);
     if (why) { ui.toast(why, {icon: 'lock'}); return false; }
   }
-  const u = F.deployRaid(F.mine(), st.key, B, st.pick, tile.x, tile.y);
+  const u = st.expedition ? B.deploy(st.pick, tile.x, tile.y) : F.deployRaid(F.mine(), st.key, B, st.pick, tile.x, tile.y);
   if (!u) { st.v.showZone(true); return false; }
   if (!st.t0) {
     st.t0 = performance.now(); st.el.querySelector('[data-rlr-quit]').textContent = 'End';
-    if (F.dailyAttackLimited()) { F.touch(); F.flush(); }
+    if (st.expedition) st.el.querySelector('[data-rlr-msg]').hidden = true;
+    if (!st.expedition && F.dailyAttackLimited()) { F.touch(); F.flush(); }
   }
   ui.haptic('selection');
   st.el.querySelector('[data-rlr-troops]').innerHTML = troopsHTML(st);
@@ -130,6 +133,21 @@ function finish(st, quiet = false) {
   st.done = true;
   const B = st.B, r = B.result(), s = F.mine(), now = Date.now();
   if (!B.drops.length) return;
+  if (st.expedition) {
+    if (!data.isOwner()) return;
+    const improved = recordExpedition(s, st.key, r);
+    if (improved) { F.touch(); F.flush(); }
+    if (!quiet) {
+      const end = st.el.querySelector('[data-rlr-end]');
+      end.hidden = false;
+      end.innerHTML = `<div class="rlr-card"><p class="rlr-card-k">${r.stars ? 'Stage cleared' : 'Try again'}</p>${starsHTML(r.stars, true)}`
+        + `<p class="rlr-card-p">${r.pct}% of ${esc(st.T.name)} knocked down</p>`
+        + `<p class="rlr-card-tp">${improved ? 'New personal best · ' : ''}No troops or resources spent</p>`
+        + `<button type="button" class="btn btn-primary btn-block" data-rlr-home>Back to your realm</button></div>`;
+      ui.haptic(r.stars ? 'success' : 'warning');
+    }
+    return;
+  }
   const ta = F.gloryFor(r.stars, st.T.th);
   // (the battle goes with it, for its replay: core/realm.js snapOf keeps the lot, the drops and where it ended)
   const rec = {id: `a${now.toString(36)}`, vs: st.T.key, nm: st.T.name, at: now, st: r.stars, pc: r.pct, lt: [r.got.gold, r.got.grain], ta, hr: r.heroes};
@@ -159,7 +177,7 @@ export default {
   mount(el, ctx) {
     if (!F.mayPlay()) return;
     const key = decodeURIComponent((ctx.params && ctx.params.key) || '');
-    const st = {el, ctx, key, v: null, B: null, T: null, pick: null, t0: 0, t: 0, done: false, dead: false, hold: null, deadSig: '', coinAt: 0, speed: savedSpeed(), last: 0};
+    const st = {el, ctx, key, expedition: isExpedition(key), v: null, B: null, T: null, pick: null, t0: 0, t: 0, done: false, dead: false, hold: null, deadSig: '', coinAt: 0, speed: savedSpeed(), last: 0};
     ST.set(ctx, st);
     st.profile = F.profileKey();
     speedBtn(st);
@@ -189,25 +207,27 @@ export default {
     const begin = () => {
       if (st.dead || !F.mayPlay()) return;
       const msg = el.querySelector('[data-rlr-msg]');
+      if (st.expedition && !data.isOwner()) { msg.hidden = false; msg.textContent = 'That attack is unavailable.'; return; }
       if (!daily.LB.ready) { msg.hidden = false; msg.textContent = 'Riding out…'; const off = ctx.on('daily', type => { if (type === 'lb') { off(); begin(); } }); return; }
       F.sync();
       // (raids open at Castle level 3, and only on realms up to a level above your Castle: core/realm.js attackOpen,
       // canTarget)
       const locked = lockedWhy(F.mine(), key);
       if (locked) { msg.hidden = false; msg.textContent = locked; return; }
-      const T = targetOf(key);
+      const s = F.mine(), T = st.expedition ? expeditionTarget(s, key) : targetOf(key);
       if (T.why) { msg.hidden = false; msg.textContent = T.why; return; }
-      const s = F.mine(), army = Object.assign({}, s.ar);
-      st.heroLevels = F.heroLevels(s);
-      st.heroDragons = F.heroDragons(s);
-      if (!F.roomOf(army) && !Object.keys(F.heroArmy(s)).length) { msg.hidden = false; msg.textContent = 'Recruit the Knight Hero, choose a dragon and build its hatchery, or train troops first (Army, in your realm).'; return; }
+      const army = st.expedition ? T.army : Object.assign({}, s.ar);
+      st.heroLevels = st.expedition ? T.heroes : F.heroLevels(s);
+      st.heroDragons = st.expedition ? {} : F.heroDragons(s);
+      if (!st.expedition && !F.roomOf(army) && !Object.keys(F.heroArmy(s)).length) { msg.hidden = false; msg.textContent = 'Recruit the Knight Hero, choose a dragon and build its hatchery, or train troops first (Army, in your realm).'; return; }
       msg.hidden = true;
       st.T = T;
       if (T.pvp) T.name = houseName(T.base, T.who);
-      st.B = makeBattle(T.base, T.loot, army, {heroes: st.heroLevels, dragons: st.heroDragons});
+      st.B = makeBattle(T.base, T.loot, army, {heroes: st.heroLevels, dragons: st.heroDragons, ...(st.expedition ? {defenders: {}} : {})});
       st.pick = DEPLOY_ORDER.find(t => st.B.left[t] > 0);
-      el.querySelector('[data-rlr-who]').innerHTML = `<span class="rl-tg-lv">${T.th}</span><span><b>${esc(T.name)}</b><small>${T.loot.total.gold || T.loot.total.grain ? `To take ${curHTML('gold', T.loot.total.gold)} ${curHTML('grain', T.loot.total.grain)}` : T.pvp ? 'Nothing stored to take' : 'Sacked today: nothing left to take'}</small></span>`;
+      el.querySelector('[data-rlr-who]').innerHTML = `<span class="rl-tg-lv">${T.th}</span><span><b>${esc(T.name)}</b><small>${st.expedition ? 'Expedition · loaned troops' : T.loot.total.gold || T.loot.total.grain ? `To take ${curHTML('gold', T.loot.total.gold)} ${curHTML('grain', T.loot.total.grain)}` : T.pvp ? 'Nothing stored to take' : 'Sacked today: nothing left to take'}</small></span>`;
       el.querySelector('[data-rlr-troops]').innerHTML = troopsHTML(st);
+      if (st.expedition) { msg.hidden = false; msg.style.pointerEvents = 'none'; msg.textContent = T.tip; }
       score(st);
       start3d(st);
     };

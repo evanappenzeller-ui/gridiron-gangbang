@@ -28,7 +28,7 @@ function server() {
 
 // (in the page: the rules, on every Castle level's full base and on a realm with its buildings anywhere)
 async function rules() {
-  const F = await import('/js/core/realm.js'), L = await import('/js/core/realm-layout.js');
+  const F = await import('/js/core/realm.js'), L = await import('/js/core/realm-layout.js'), S = await import('/js/core/realm-layout-slots.js');
   const clear = s => {
     const laid = {b: []};
     return s.b.every(b => { const ok = F.fits(laid, F.KINDS[b.t].size, b.x, b.y); laid.b.push(b); return ok; });
@@ -66,12 +66,32 @@ async function rules() {
   const s = F.fresh(Date.UTC(2026, 9, 28)), was = L.arrange(s);
   s.b.pop();
   out.push({fresh: !!was && clear(s), stale: L.restore(s, was) === false});
+  const village = F.fresh(80000);
+  village.r = {gold: 88, grain: 99}; village.ar = {footman: 7}; village.b[0].u = 1e13;
+  const original = JSON.stringify(village.b), stored = S.saveSlot(village, 0, 80000), malformed = structuredClone(village.layoutSlots);
+  malformed[0].tiles[0].x = -1;
+  const cleaned = F.clean(village), other = structuredClone(village);
+  L.arrange(village, 1); S.saveSlot(other, 2, 80001);
+  const old = village.b.map(({x, y, ...d}) => d), changed = JSON.stringify(village.b) !== original;
+  const restored = S.applySlot(village, 0);
+  const blockedRealm = structuredClone(other), savedCastle = blockedRealm.b[0];
+  if (!F.move(blockedRealm, savedCastle.i, 2, 2)) throw new Error('fixture Castle move failed');
+  blockedRealm.b.push({i: 1000, t: 'wall', l: 1, x: village.b[0].x, y: village.b[0].y, u: 0});
+  const blockedBefore = JSON.stringify(blockedRealm);
+  out.push({
+    saved: stored && S.previewSlot(cleaned, 0).ok && S.previewSlot(village, 0).ok,
+    rejectMalformed: !Object.keys(S.cleanSlots(malformed)).length,
+    merged: Object.keys(S.mergeSlots(village.layoutSlots, other.layoutSlots)).join() === '0,2',
+    preserved: changed && restored.ok && restored.changed && JSON.stringify(village.b) === original
+      && JSON.stringify(village.b.map(({x, y, ...d}) => d)) === JSON.stringify(old) && village.r.gold === 88 && village.ar.footman === 7,
+    collision: S.applySlot(blockedRealm, 0).ok === false && JSON.stringify(blockedRealm) === blockedBefore
+  });
   return out;
 }
 
 async function run(url, shots) {
   const {chromium} = require('playwright');
-  const browser = await chromium.launch();
+  const browser = await chromium.launch(process.env.CHROMIUM ? {executablePath: process.env.CHROMIUM} : {});
   try {
     const only = (process.argv.find(a => a.startsWith('--only=')) || '').slice(7);
     for (const profile of ['evan', 'mason', 'guest'].filter(p => !only || p === only)) {
@@ -116,6 +136,11 @@ async function run(url, shots) {
       await page.waitForSelector('.rl-layout-tabs');
       assert.equal(await page.locator('.rl-layout-tab').count(), 8, 'a layout for each Castle level');
       assert.equal(await page.locator('.rl-layout-tab.is-on').innerText(), '5', 'your own Castle level is picked first');
+      if (profile === 'evan') {
+        assert.equal(await page.locator('[data-rl-save-slot]').count(), 3);
+        await page.locator('[data-rl-save-slot="0"]').click();
+        assert(await page.locator('[data-rl-use-slot="0"]').isDisabled(), 'saved current arrangement');
+      } else assert.equal(await page.locator('[data-rl-save-slot]').count(), 0, 'other profiles unchanged');
       if (shots) await page.screenshot({path: path.join(shots, `layouts-${profile}-5.png`)});
       await page.locator('[data-rl-layout="8"]').click();
       assert(await page.locator('[data-rl-arrange]').isDisabled(), 'a later Castle level is only to look at');
@@ -130,6 +155,16 @@ async function run(url, shots) {
       await page.waitForTimeout(200);
       const undone = await page.evaluate(async () => JSON.stringify((await import('/js/core/realm.js')).mine().b));
       assert.equal(undone, start, 'Undo puts the base back as it was');
+      if (profile === 'evan') {
+        await page.locator('[data-rl-buildings]').click();
+        await page.locator('[data-rl-layouts]').click();
+        await page.locator('[data-rl-arrange]').click();
+        await page.locator('[data-rl-buildings]').click();
+        await page.locator('[data-rl-layouts]').click();
+        await page.locator('[data-rl-use-slot="0"]').click();
+        const restored = await page.evaluate(async () => JSON.stringify((await import('/js/core/realm.js')).mine().b));
+        assert.equal(restored, start, 'saved layout restores every building without changing it otherwise');
+      }
       if (shots) {
         await page.locator('[data-rl-buildings]').click();
         await page.locator('[data-rl-layouts]').click();

@@ -23,6 +23,9 @@ import * as daily from './daily.js';
 import * as data from './data.js';
 import {RANKED, ALE_BY_PLACE, aleFor} from './realm-pay.js';
 import {DRAGON_ORDER, DRAGONS, dragonHeroKey, dragonSpeciesOfHero, validDragonChoice, dragonSnapshot} from './realm-dragons.js';
+import {cleanSlots, mergeSlots} from './realm-layout-slots.js';
+import {cleanDeeds, mergeDeeds} from './realm-deeds.js';
+import {cleanExpedition, mergeExpedition} from './realm-expedition.js';
 import {TEST_RESET, profileKey, visitWho} from './realm-active.js';
 export {TEST_RESET, profileKey, visitWho} from './realm-active.js';
 export {DRAGON_ORDER, DRAGONS, dragonHeroKey, dragonSpeciesOfHero, validDragonChoice, dragonSnapshot} from './realm-dragons.js';
@@ -646,6 +649,17 @@ const OLD_KIND = {stadium: 'keep', office: 'hut', booth: 'mine', cooler: 'farm',
 const OLD_TROOP = {receiver: 'footman', qb: 'archer', lineman: 'knight', fullback: 'sapper', mascot: 'thief', kicker: 'dragon'};
 const OLD_CUR = {gold: 'cash', grain: 'juice'};
 const copy = s => JSON.parse(JSON.stringify(s));
+const EXPANSION_FIELDS = [['layoutSlots', cleanSlots, mergeSlots], ['deeds', cleanDeeds, mergeDeeds], ['expedition', cleanExpedition, mergeExpedition]];
+function keepExpansion(target, from) {
+  if (!target || !from || target === from || !data.isOwner() || target._provisional || from._provisional) return false;
+  let changed = false;
+  for (const [key, cleanField, mergeField] of EXPANSION_FIELDS) {
+    if (!target[key] && !from[key]) continue;
+    const merged = cleanField(mergeField(target[key], from[key]));
+    if (JSON.stringify(merged) !== JSON.stringify(cleanField(target[key]))) { target[key] = merged; changed = true; }
+  }
+  return changed;
+}
 /** A realm from storage, made whole (the Franchise's names taken up, missing fields, bad numbers), or null when it
  *  isn't one. */
 export function clean(s) {
@@ -734,6 +748,11 @@ export function clean(s) {
     const m = pd[g] && typeof pd[g] === 'object' ? Object.entries(pd[g]).filter(([n, v]) => Number(n) >= 1 && Number.isInteger(v) && v >= 1) : [];
     if (m.length) o.pd[g] = Object.fromEntries(m);
   });
+  for (const [key, cleanField] of EXPANSION_FIELDS) {
+    if (!(key in o)) continue;
+    const field = cleanField(o[key]);
+    if (Object.keys(field).length) o[key] = field; else delete o[key];
+  }
   delete o.ap;
   o.nb = Math.max(num(o.nb), ...o.b.map(b => b.i + 1), 1);
   return o;
@@ -1645,6 +1664,7 @@ export function mine(now = Date.now()) {
     if (MINE === local && local && (!remote || local.at > remote.at)) dirty = true;
     if (MINE === remote && local && !local._provisional && keepMine(remote, local)) dirty = true;
     if (keepAttackDays(MINE, MINE === local ? remote : local)) dirty = true;
+    if (!PROVISIONAL && keepExpansion(MINE, MINE === local ? remote : local)) dirty = true;
     if (!MINE) {
       MINE = legacyRemote() || testRealm(null, now);
       PROVISIONAL = !boardKnown(); dirty = !!PROFILE;
@@ -1664,8 +1684,10 @@ export function sync(now = Date.now()) {
   if (remote && (PROVISIONAL || remote.at > state.at + 1000)) {
     kept = !PROVISIONAL && keepMine(remote, state);
     kept = keepAttackDays(remote, state) || kept;
+    if (!PROVISIONAL) kept = keepExpansion(remote, state) || kept;
     MINE = remote; tick(MINE, now); changed = true; writeLocal(MINE);
   }
+  if (!changed && !PROVISIONAL) kept = keepExpansion(state, remote) || kept;
   if (boardKnown()) {
     if (PROVISIONAL && !remote) dirty = true;
     PROVISIONAL = false;
