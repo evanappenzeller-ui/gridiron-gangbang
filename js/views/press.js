@@ -885,11 +885,32 @@ function promptHTML(s, v) {
 }
 // An empty archive slot for a Matchup of the Week loser who never faced the media (the seed's noShows): a vacant
 // thumbnail, no video, nothing to play. It goes once that week has a presser.
+// (Dec 8 2026, Evan: "I want them to know they failed": the slots are found from the votes as well as the seed's list,
+// say they ducked the media, and the no-show's own phone gets shameHTML.)
 function noShowHTML(n, me) {
-  const sub = [cap1(contextText(n, {week: false})) || '', 'Did not attend'].filter(Boolean).join(' · ');
+  const sub = [cap1(contextText(n, {week: false})) || '', 'Ducked the media'].filter(Boolean).join(' · ');
   const th = `<span class="c-press-th pr-row-th pr-noshow-th" aria-hidden="true"><span class="pr-noshow-ic">${ui.icon('mic')}</span><span class="pr-noshow-tag">No show</span></span>`;
   return ui.row({lead: th, title: `Week ${n.week} · ${nm(n.who)}`, sub,
-    trail: `<span class="pr-noshow-av">${ui.avatar(n.who, {size: 28, you: n.who === me})}</span>`, key: 'noshow-' + n.key, cls: 'pr-row pr-noshow'});
+    trail: `<span class="pr-noshow-av">${ui.avatar(n.who, {size: 28, you: n.who === me})}</span>`, key: 'noshow-' + n.key, cls: 'pr-row pr-noshow' + (n.who === me ? ' is-me' : ''),
+    attrs: {'aria-label': `Week ${n.week}: ${nm(n.who)} never faced the media. ${sub}. No show.`}});
+}
+// On a no-show's own phone, above the archive: the weeks they skipped, and a way to post late (a presser for the
+// week takes the empty chair away). Nothing for anyone else, nothing while loading or offline.
+function shameHTML(v) {
+  if (!v.ready || v.err) return '';
+  const me = data.me();
+  if (!me || !data.M[me]) return '';
+  const mine = press.noShows(v.byKey).filter(n => n.who === me);
+  if (!mine.length) return '';
+  const wks = mine.map(n => n.week).sort((a, b) => a - b);
+  const list = wks.length === 1 ? `Week ${wks[0]}` : `Weeks ${wks.slice(0, -1).join(', ')} and ${wks[wks.length - 1]}`;
+  const t = mine.length === 1 ? `You skipped your Week ${wks[0]} press conference` : `You skipped ${mine.length} press conferences`;
+  const sub = `You lost the Matchup of the Week and never faced the media. ${list} ${mine.length === 1 ? 'sits' : 'sit'} in the archive as an empty chair for the whole league to see.`;
+  const late = mine[0];
+  return `<section class="card pr-shame" aria-label="${esc(`${t}. ${sub}`)}">`
+    + `<span class="pr-shame-stamp" aria-hidden="true">No show</span>`
+    + `<span class="pr-shame-tx" aria-hidden="true"><span class="pr-shame-t">${esc(t)}</span><span class="pr-shame-s">${esc(sub)}</span></span>`
+    + `<button type="button" class="pr-shame-go" data-pr-post="${esc(late.key)}">${ui.icon('plus')}<span>${esc(`Post Week ${late.week} late`)}</span></button></section>`;
 }
 function archHTML(v) {
   const years = [];
@@ -949,6 +970,7 @@ function sections(s) {
     ['feat', v.feat ? featHTML(v.feat, v.err === 'denied') : featSkHTML()],
     ['qs', qsHTML(v.feat)],
     ['prompt', promptHTML(s, v)],
+    ['shame', shameHTML(v)],
     ['arch', archHTML(v)],
     ['help', helpHTML()],
     ['dev', devHTML(v)]

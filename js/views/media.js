@@ -120,9 +120,9 @@ function cardHTML(x, {wide = true, sub} = {}) {
     + `<span class="mr-card-t" aria-hidden="true">${esc(x.short)}</span>${s ? `<span class="mr-card-s" aria-hidden="true">${esc(s)}</span>` : ''}</button>`;
 }
 function noShowHTML(n) {
-  return `<div class="mr-card is-wide is-noshow" role="listitem" aria-label="${esc(`Week ${n.week}: ${nm(n.who)} did not attend`)}">`
+  return `<div class="mr-card is-wide is-noshow" role="listitem" aria-label="${esc(`Week ${n.week}: ${nm(n.who)} never faced the media`)}">`
     + `<span class="mr-art" aria-hidden="true"><span class="mr-ns">${ui.icon('mic')}<b>NO SHOW</b></span><span class="mr-badge">WK ${n.week}</span></span>`
-    + `<span class="mr-card-t" aria-hidden="true">${esc(nm(n.who))}</span><span class="mr-card-s" aria-hidden="true">Did not attend</span></div>`;
+    + `<span class="mr-card-t" aria-hidden="true">${esc(nm(n.who))}</span><span class="mr-card-s" aria-hidden="true">Ducked the media</span></div>`;
 }
 function topHTML(x) {
   // the pick, huge; a shared video's both picks ("11&12", the & small between them)

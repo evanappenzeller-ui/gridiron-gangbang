@@ -1,5 +1,24 @@
 # Gridiron Gangbang: rules for working on this app
 
+## Press Room: every no-show gets an empty chair (December 8, 2026)
+
+Evan: "Update press room with empty slots for the no shows. I want them to know they failed." Everyone. No-shows no longer
+need typing into `data/pressers.json` `noShows` (Corbin's week 7 stays there and wins its week): `core/press.js`
+`scanNoShows` (run from `noShows()`) looks up the Matchup of the Week loser (`motwLoser`: the votes, else the seed's `motw`)
+of every week of the live season from its first presser's week up to the week before the latest finished one
+(`autoNoShowWeeks`; the latest finished week is still the "hasn't faced the media yet" prompt, so a loser has until the
+next week's games are over) and keeps each real loss as a no-show (`auto: true`); a tie or a week nobody voted on is no
+one's. Looked up again when the weeks move on, the first presser changes or every 10 minutes. A presser posted late for
+the week still takes the chair away. The slot reads "Lost … to … · Ducked the media" in red (the Media Room's too); on
+the no-show's own phone their slot is marked and a red NO SHOW card sits above the archive (`views/press.js`
+`shameHTML`, `.pr-shame` in `css/views/press.css`): "You skipped your Week 12 press conference … an empty chair for the
+whole league to see" and Post Week N late (the post sheet on that week). On Dec 8 2026 the archive had no presser for
+weeks 9, 11 and 12; who lost them depends on the league's votes, which this check can't read. Verify
+`node tools/press/check-no-shows.cjs` (faked losers on every planned week: the slots, none for a week with a presser or
+the latest finished week, the count, the card only on the loser's phone at 390 and 320, Post late, the Media Room, the
+Press Room kit checks), `tools/press/check-no-questions.cjs`, `tools/media/check-media-room.cjs` and
+`tools/matchup/check-tabs.cjs`.
+
 ## Blitz Breakout: the jetpack on the ground, and clear air round a ride (December 3, 2026)
 
 Evan: "the player should be wearing a Jetpack even when they are running on the ground. If there is a vehicle pop up it

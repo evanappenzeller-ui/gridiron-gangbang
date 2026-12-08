@@ -352,6 +352,29 @@ html.rm .c-press-ifr, html.rm .c-press-btn, html.rm .c-press-vp, html.rm .c-pres
 .v-press .pr-noshow-tag { color: #d6bc89; font: 800 8.5px/1 var(--font-text); letter-spacing: 1.1px; text-transform: uppercase; }
 .v-press .pr-noshow-av { display: inline-flex; opacity: .45; filter: grayscale(1); }
 .v-press .pr-arch-g > .row + .row > .row-main::before { left: 0; }
+/* (Dec 8 2026) The no-show's own slot, and the card on their phone: the weeks they skipped, a red NO SHOW stamp, Post late. */
+.v-press .pr-noshow .row-sub { color: #d0675a; }
+.v-press .pr-noshow.is-me .row-title { color: var(--ink); }
+.v-press .pr-shame {
+  position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px;
+  margin-top: 12px; padding: 14px 14px 14px 16px;
+  background: linear-gradient(135deg, rgba(201,96,79,.16), rgba(201,96,79,.05)), var(--surface-1);
+  box-shadow: inset 0 0 0 1.5px rgba(201,96,79,.55);
+}
+.v-press .pr-shame-stamp {
+  flex: none; padding: 5px 9px; border: 2px solid #d0675a; border-radius: 4px; transform: rotate(-6deg);
+  color: #d0675a; font: 900 12px/1 var(--font-text); letter-spacing: 1.6px; text-transform: uppercase;
+}
+.v-press .pr-shame-tx { flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.v-press .pr-shame-t { font: 700 var(--fs-sub)/var(--lh-sub) var(--font-text); overflow-wrap: anywhere; }
+.v-press .pr-shame-s { font: 400 var(--fs-foot)/var(--lh-foot) var(--font-text); color: var(--ink-2); overflow-wrap: anywhere; }
+.v-press .pr-shame-go {
+  flex: none; margin-left: auto; display: inline-flex; align-items: center; gap: 4px;
+  min-height: 36px; padding: 0 12px 0 9px; border-radius: var(--r-pill);
+  background: var(--tint-soft); color: var(--tint); font: 600 var(--fs-sub)/var(--lh-sub) var(--font-text);
+}
+.v-press .pr-shame-go > .ic { width: 16px; height: 16px; }
+.v-press .pr-shame-go.is-pressed { opacity: .6; }
 
 /* How to post, and the test-mode note */
 .v-press .pr-help { margin-top: 32px; }

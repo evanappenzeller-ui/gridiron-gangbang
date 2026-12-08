@@ -622,12 +622,61 @@ export function seedNoShows(list) {
     return {key, year: P.year, week: P.week, who: n.who};
   }).filter(Boolean);
 }
-/** The weeks whose loser never faced the media (the seed's noShows), newest first; a week that has a presser now
- *  (`have`: a Set or object of week keys) is left out. [{key, year, week, who, ctx}] */
+/** The weeks whose loser never faced the media, newest first: the seed's noShows and the ones found from the votes
+ *  (autoNoShows); a week that has a presser now (`have`: a Set or object of week keys) is left out.
+ *  [{key, year, week, who, ctx, auto (found, not in the seed)}] */
 export function noShows(have) {
   if (noSeed) return [];
+  scanNoShows();
   const has = k => (have instanceof Set ? have.has(k) : !!(have && have[k]));
-  return SEED.noShows.filter(n => !has(n.key)).map(n => Object.assign({}, n, {ctx: context(n.year, n.week, n.who)})).sort((a, b) => b.year - a.year || b.week - a.week);
+  const all = new Map(SEED.noShows.map(n => [n.key, n]));
+  AUTO.map.forEach((n, k) => { if (!all.has(k)) all.set(k, n); });
+  return [...all.values()].filter(n => !has(n.key)).map(n => Object.assign({}, n, {ctx: context(n.year, n.week, n.who)})).sort((a, b) => b.year - a.year || b.week - a.week);
+}
+
+// No-shows found without anyone typing them in (Dec 8 2026, Evan: "Update press room with empty slots for the no
+// shows. I want them to know they failed"): in the live season, from its first presser's week up to the week before
+// the latest finished one (that one is still the "hasn't faced the media yet" prompt: a loser has until the next
+// week's games are over), every week whose Matchup of the Week (the votes, else the seed's motw) has a loser in the
+// data. noShows leaves out the weeks that have a presser, so a late post still takes the empty chair away. A tie or
+// a week nobody voted on is no one's. Looked up again when the weeks move on, the season's first presser changes or
+// 10 minutes have passed (a failed votes read comes back empty).
+const AUTO = {sig: '', at: 0, map: new Map(), run: 0};
+const AUTO_TTL = 10 * 60e3;
+export function autoNoShowWeeks(at = week.now(), list = currentList()) {
+  const year = seasonYear();
+  if (!year) return {year: null, weeks: []};
+  const L = latestWeek(at, year).week;
+  const done = weekOver(year, L, at) ? L : L - 1;
+  const have = (list || []).filter(p => p && p.year === year).map(p => p.week);
+  const first = have.length ? Math.min(...have) : null;
+  const weeks = [];
+  if (first) for (let w = first; w < done; w++) weeks.push(w);
+  return {year, weeks};
+}
+function scanNoShows() {
+  if (noSeed || !SEED.settled) return;
+  let plan;
+  try { plan = autoNoShowWeeks(); } catch (_) { return; }
+  const sig = `${plan.year}:${plan.weeks.join(',')}:${data.throughWeek(plan.year)}:${[...fakeLoser.keys()].join(',')}`;
+  const now = Date.now();
+  if (sig === AUTO.sig && now - AUTO.at < AUTO_TTL) return;
+  AUTO.sig = sig; AUTO.at = now;
+  const run = ++AUTO.run;
+  Promise.all(plan.weeks.map(w => motwLoser(plan.year, w).then(r => [w, r], () => [w, null]))).then(res => {
+    if (run !== AUTO.run) return;
+    const map = new Map();
+    res.forEach(([w, r]) => {
+      if (!r || typeof r.who !== 'string' || !data.M[r.who]) return;
+      const c = context(plan.year, w, r.who);
+      if (!c || !c.lost) return;
+      const key = week.weekKey(plan.year, w);
+      map.set(key, {key, year: plan.year, week: w, who: r.who, auto: true});
+    });
+    const was = [...AUTO.map.values()].map(n => n.key + n.who).join('|'), now2 = [...map.values()].map(n => n.key + n.who).join('|');
+    AUTO.map = map;
+    if (was !== now2) { invalidate(); emitAll(); }
+  });
 }
 let noSeed = false;
 if (DEV_OK) { try { noSeed = sessionStorage.getItem('gg-dev-press-noseed') === '1'; } catch (_) {} }
@@ -958,6 +1007,7 @@ export const __dev = {
     try { localStorage.removeItem(STORE); localStorage.removeItem(PQ_STORE); localStorage.removeItem(SQ_STORE); } catch (_) {}
     fakeLook.clear();
     fakeLoser.clear();
+    AUTO.sig = ''; AUTO.map = new Map(); AUTO.run++;
     S.injected = null;
     devFail = null;
     invalidate(); emitAll();
