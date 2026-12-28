@@ -15,7 +15,11 @@ html.league-first {
   --tint:var(--beam);--link:var(--beam);--tint-soft:color-mix(in srgb,var(--beam) 12%,transparent);
   --thumb:color-mix(in srgb,var(--beam) 22%,#101c2c);
   --ink-2:#d8e5f6;--ink-3:#bdcde1;--ink-4:#a7bed6;--separator:#c7e0f632;
-  --paper:linear-gradient(170deg,#050d1adc 0%,#051121be 38%,#030c19dc 100%);
+  /* Keep the tab tint near the top edge; give dense rows a nearly solid reading surface. */
+  --wash:#10221ee8;
+  --shade:95%;
+  --paper:linear-gradient(165deg,var(--wash),
+    rgb(7 16 30 / var(--shade)) 32%,rgb(5 12 24 / 97%) 100%);
   background-color:var(--bg);
   background-image:var(--paper),var(--scene);
   background-size:cover;
@@ -24,11 +28,11 @@ html.league-first {
   /* Each .screen scrolls internally. Attach to its border box, not the content. */
   background-attachment:scroll;
 }
-.league-first .screen.v-lay {--paper:linear-gradient(145deg,#031414da,#031815c7 55%,#021315df)}
-.league-first .screen.v-league {--paper:linear-gradient(130deg,#0e101ae6,#121421cd 45%,#050e1aec)}
-.league-first .screen.v-my-team {--paper:linear-gradient(150deg,#061322cc,#091827b0 35%,#03101cdd)}
-.league-first .screen.v-overview {--paper:linear-gradient(165deg,#031022cc,#03102299 32%,#041123cf 55%,#020c19e8)}
-.league-first .screen.v-more {--paper:linear-gradient(165deg,#0c091ace,#120a22bd,#070a1ad9)}
+.league-first .screen.v-lay {--wash:#082721e8}
+.league-first .screen.v-league {--wash:#1b1920e8}
+.league-first .screen.v-my-team {--wash:#0b1c30f2;--shade:98%}
+.league-first .screen.v-overview {--wash:#082237e8}
+.league-first .screen.v-more {--wash:#1c122ee8}
 .league-first .screen:is(.v-overview,.v-my-team,.v-league,.v-more,.v-lay)>.nav:has(.nav-trail:empty) {margin-bottom:-32px}
 .league-first .nav :is(.nav-trail,.nav-lead):empty {pointer-events:none}
 .league-first :is(.v-overview,.v-live,.v-league,.v-lay,.v-more) .lt {padding:8px 0 14px;min-height:0}
