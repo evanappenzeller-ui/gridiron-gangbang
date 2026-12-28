@@ -3,7 +3,7 @@ import functools, http.server, json, threading
 from datetime import datetime, timezone
 from pathlib import Path
 from playwright.sync_api import sync_playwright
-from team_browser import capture_layout, check_team, setup_team
+from team_browser import DEMO, capture_layout, check_team, setup_team
 ROOT=Path(__file__).resolve().parents[2]
 OUT=Path('/tmp/hub-checks');OUT.mkdir(exist_ok=True)
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -81,9 +81,11 @@ with sync_playwright() as p:
   page.wait_for_selector('.v-live [data-ll-g]')
   if profile!='none':
    assert page.locator('.v-live .sc-mine [data-ll-g]').count()==1
-   assert page.locator('.v-live .sc-mine [data-ll-g]').first.get_attribute('aria-label').lower().find(profile)>=0
+   assert DEMO[profile][0] in page.locator('.v-live .sc-mine [data-ll-g]').first.get_attribute('aria-label')
   else: assert page.locator('.v-live .sc-mine').count()==0
-  if profile=='evan': capture_layout(page,OUT,'scores','live',(1440,320,390))
+  if profile=='evan':
+   capture_layout(page,OUT,'scores','live',(1440,320,390))
+   assert page.locator('[data-lg-mode]').evaluate_all("""tabs => tabs.every(t=>t.innerText.trim()===t.getAttribute('aria-label')&&getComputedStyle(t,'::after').content==='none')""")
   page.locator('#tabbar [data-tab="league"]').click();page.wait_for_url('**/#/league/standings');page.wait_for_selector('.v-league .hl-body')
   if profile=='evan': capture_layout(page,OUT,'league','league',(1440,320,390))
   page.evaluate("location.hash='/league/seasons?y=2025'")
@@ -100,7 +102,7 @@ with sync_playwright() as p:
     if manager=='none':
      page.locator('.ly-entry [data-you]').get_by_text('Pick who you are',exact=True).wait_for()
     else:
-     page.locator('.ly-who').get_by_text(manager.title(),exact=True).wait_for(timeout=5000)
+     page.locator('.ly-who').get_by_text(DEMO[manager][0],exact=True).wait_for(timeout=5000)
      assert page.locator('.ly-in').input_value()=='', 'Parlay draft leaked across members'
    print('PASS: parlay draft isolation and guest profile prompt',flush=True)
   page.select_option('[data-lay-year]','2025')

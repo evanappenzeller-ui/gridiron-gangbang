@@ -43,7 +43,11 @@ function hero(raw, me, week) {
     </div>${youButtonHTML()}</div>${matchup}</div>`;
 }
 
-function suggestions(raw, advice) {
+function suggestions(raw, advice, me) {
+  const league = raw.yahoo?.league, team = raw.yahoo?.teams?.[me];
+  const link = /^\d+$/.test(league) && /^\d+$/.test(team)
+    ? `<a class="mt-yahoo" href="https://football.fantasysports.yahoo.com/f1/${league}/${team}/team" target="_blank" rel="noopener noreferrer">Open lineup in Yahoo ${arrow()}</a>`
+    : '';
   const {moves, gain, warnings, message} = advice;
   const extra = gain > 0 ? `<b class="mt-gain">+${gain.toFixed(1)} pts</b>` : '';
   const swap = m => `<article class="mt-swap" data-start="${esc(m.start)}">
@@ -53,7 +57,7 @@ function suggestions(raw, advice) {
   return `<section class="mt-panel mt-advice">${heading('Start / sit', '', extra)}
     ${moves.length ? moves.map(swap).join('') : `<p class="mt-copy">${esc(message)}</p>`}
     ${warnings.length ? `<ul class="mt-warnings">${warnings.map(w => `<li>${esc(w)}</li>`).join('')}</ul>` : ''}
-    ${raw.inProgress ? '<p class="mt-note">Suggestions only. Set your lineup in Yahoo Fantasy.</p>' : ''}
+    ${raw.inProgress ? link || '<p class="mt-note">Set your lineup in Yahoo Fantasy.</p>' : ''}
     </section>`;
 }
 
@@ -135,7 +139,7 @@ function paint(st) {
       <button type="button" data-mt-go="news">News ${badge(newsFor(me).items.filter(item => !item.read).length)}</button>
       <button type="button" data-mt-go="roster">Roster</button>
     </nav>
-    <div class="mt-grid"><div class="mt-rail">${suggestions(raw, advice)}${newsHTML(me, st)}</div>
+    <div class="mt-grid"><div class="mt-rail">${suggestions(raw, advice, me)}${newsHTML(me, st)}</div>
       ${rosterHTML(raw, me, feed, week)}</div></div>`;
   if (html === st.html && st.el.querySelector('.mt-wrap')) return;
   st.html = html;

@@ -619,6 +619,11 @@ def sync():
     season['playoffStart'] = po_start
     season['currentWeek'] = cur_w
     season['source'] = 'Yahoo'
+    # Numeric team links are specific to one league season (Yahoo reassigns IDs each year).
+    league_id = key.rsplit('.l.', 1)[-1]
+    if league_id.isdigit():
+        season['yahoo'] = {'league': league_id, 'teams': {ids[t['id']]: t['id'] for t in yteams
+                                                       if str(t['id']).isdigit()}}
     if finished:
         season.setdefault('archivedAt', now_utc())
         season['schedule'] = []

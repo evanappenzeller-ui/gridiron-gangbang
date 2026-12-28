@@ -69,6 +69,7 @@ with tempfile.TemporaryDirectory() as t:
  m.sync();d=json.loads(Path(m.LEAGUE_FILE).read_text());s=d['seasons'][1]
  assert s['inProgress'] and 'archivedAt' not in s
  assert s['currentWeek']==16 and s['endWeek']==17 and s['source']=='Yahoo'
+ assert s['yahoo']=={'league':'1', 'teams':{'a':'1','b':'2'}},'Roster links must use this season’s Yahoo team IDs'
  assert s['schedule'][0]['week']==16 and s['schedule'][0]['pa']==120,'Upcoming playoffs retained'
  assert d['seasons'][0]==past,'Historical seasons unchanged'
  state.update(finished=True,week=16);seen.clear();m.sync()

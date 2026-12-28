@@ -9,6 +9,14 @@ EVAN, MASON, SHARED = 'a' * 20, 'b' * 20, 'c' * 20
 URL = 'https://www.espn.com/nfl/story/_/id/'
 NAMES = {'evan': 'Justin Jefferson', 'mason': 'Bo Nix'}
 
+# Browser-only aliases keep review screenshots free of member names and personalized team names.
+DEMO = {
+    'ben': ('Blake', 'Stallions'), 'corbin': ('Casey', 'Moonshots'), 'dresden': ('Avery', 'Outlaws'),
+    'mitch': ('Quinn', 'Blazers'), 'evan': ('Alex', 'Night Hawks'), 'jackson': ('Morgan', 'Cyclones'),
+    'jacob': ('Drew', 'Desert Rush'), 'jaymin': ('Kai', 'Thunder'), 'jayton': ('Reese', 'Red Zone'),
+    'john': ('Rory', 'Iron City'), 'mason': ('Taylor', 'Warriors'), 'sayer': ('Robin', 'Renegades')
+}
+
 
 def capture_layout(page, out, name, view, widths=(1440, 390)):
     """Capture the active screen after navigation and responsive layout have settled."""
@@ -22,7 +30,11 @@ def capture_layout(page, out, name, view, widths=(1440, 390)):
             await document.fonts.ready;
             await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
         }""")
-        page.screenshot(path=str(out / f'{name}-{width}.png'), animations='disabled')
+        # Playwright removes this presentation-only stylesheet immediately after capture.
+        aliases = ''.join(f'.av[data-avk="{key}"] .av-mono {{font-size:0!important}}'
+                          f'.av[data-avk="{key}"] .av-mono::after {{content:"{names[0][:2].upper()}";font-size:calc(var(--sz,32px)*.41)}}'
+                          for key, names in DEMO.items())
+        page.screenshot(path=str(out / f'{name}-{width}.png'), animations='disabled', style=aliases)
         overflow = screen.evaluate("""el => {
             const rect = el.getBoundingClientRect();
             const extra = node => node.scrollWidth - node.clientWidth;
@@ -40,7 +52,7 @@ def week_fixture():
     league = json.loads((Path(__file__).resolve().parents[2] / 'data/league.json').read_text())
     league['seasons'] = [s for s in league['seasons'] if s['year'] <= 2026]
     season = next(s for s in league['seasons'] if s['year'] == 2026)
-    season.update(inProgress=True, currentWeek=16)
+    season.update(inProgress=True, currentWeek=16, yahoo={'league':'101','teams':{'evan':'2','mason':'4'}})
     season['matchups'] = [m for m in season['matchups'] if m['week'] < 16]
     season['schedule'] = [m for m in season.get('schedule', []) if m['week'] == 16]
     if not season['schedule']:
@@ -67,6 +79,12 @@ def week_fixture():
         points = proj.setdefault('teams', {}).setdefault(manager, {})
         for player in players:
             points.setdefault(player[0], 15)
+    for manager in league['managers']:
+        name, team = DEMO[manager['id']]
+        manager.update(name=name, team=team)
+        for year in league['seasons']:
+            if manager['id'] in year['teams']:
+                year['teams'][manager['id']] = team
     return league
 
 
@@ -125,6 +143,8 @@ def check_team(page, profile, out):
 
     def check_member(manager, unread):
         mine, other = (EVAN, 'mason') if manager == 'evan' else (MASON, 'evan')
+        team_id = '2' if manager=='evan' else '4'
+        expect(screen.locator('.mt-yahoo')).to_have_attribute('href',f'https://football.fantasysports.yahoo.com/f1/101/{team_id}/team')
         roster = screen.locator('.mt-roster')
         expect(roster.locator(f'[data-player="{NAMES[manager]}"]').first).to_be_visible()
         expect(roster.locator(f'[data-player="{NAMES[other]}"]')).to_have_count(0)

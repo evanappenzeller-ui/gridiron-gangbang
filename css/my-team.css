@@ -122,3 +122,11 @@
   .mt-player {font-size:14px;}
   .mt-player small {font-size:11px;}
 }
+
+.mt-yahoo {
+  display:flex;align-items:center;justify-content:center;gap:8px;margin-top:15px;
+  background:#5be5ff12;color:var(--mt-accent);border:1px solid #5be5ff44;
+  font-size:14px;font-weight:700;border-radius:9px;min-height:44px;
+}
+.mt-yahoo:hover {background:#5be5ff24}
+.mt-yahoo .ic {transform:rotate(-45deg)}

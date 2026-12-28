@@ -137,7 +137,7 @@ button[data-team-home] .ic {position:absolute;right:16px;top:calc(50% - 10px)}
 
 /* Scores: named source tabs, the selected team's game, then the full board. */
 .league-first .v-live .lg-sw {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;background:#0b1422e8;border:1px solid var(--separator);border-radius:14px;margin:0 0 18px}
-.league-first .v-live .pk-lg-t {display:grid;place-items:center;min-height:42px;height:auto;background:none;box-shadow:none;padding:0;justify-content:center;border-radius:10px;font-weight:700;font-size:15px}
+.league-first .v-live .pk-lg-t {display:grid;place-items:center;min-height:44px;height:auto;background:none;box-shadow:none;padding:0;justify-content:center;border-radius:10px;font-weight:700;font-size:15px}
 .league-first .v-live .pk-lg-t[aria-selected=true] {background:#bbff651c;color:var(--beam);box-shadow:inset 0 0 0 1px #bbff6547}
 .league-first .v-live .sc-mine {background:linear-gradient(120deg,#1e382a,#0e2024);border:1px solid #bbff6566;margin-bottom:14px}
 .sc-mine-head {padding:12px 16px 0;font-size:11px;color:var(--beam);text-transform:uppercase;font-weight:750;letter-spacing:.1em}
@@ -212,7 +212,7 @@ button[data-team-home] .ic {position:absolute;right:16px;top:calc(50% - 10px)}
 .welcome .wl-card {background:linear-gradient(150deg,#14293c,#0b1526);border:1px solid var(--separator)}
 .welcome .wl-card[aria-pressed=true] {border-color:var(--beam);box-shadow:0 0 18px #32eaff29}
 .welcome .wl-go {border-radius:12px;font-size:16px;font-weight:750}
-.league-first .screen:is(.v-pickem,.v-draft,.v-matchup,.v-weekly-trivia,.v-media,.v-board,.v-season,.v-profile) {
+.league-first .screen:is(.v-pickem,.v-draft,.v-matchup,.v-puzzles,.v-media,.v-board,.v-season,.v-profile) {
   background-image:radial-gradient(ellipse at top right,#258ba625,transparent 65%);
 }
 .league-first .fh-trivia,.league-first .fh-trivia-body+.fh-panel {margin-top:16px}
@@ -233,4 +233,19 @@ button[data-team-home] .ic {position:absolute;right:16px;top:calc(50% - 10px)}
   .v-live .ll-gm .bug-name {display:flex;flex-direction:column;align-items:flex-start;gap:2px}
   .v-live .ll-gm .bug-name b {flex-shrink:0}
   .league-first .v-live .sc-rest {gap:8px}
+}
+
+.welcome .wl-card[aria-pressed=false] {opacity:.78}
+.welcome .wl-go:not([aria-disabled]) {box-shadow:0 0 24px #45daff24;opacity:1}
+.league-first .v-lay .ly-for {height:auto;min-height:44px}
+.league-first .v-lay .ly-yours .ly-acts .btn {min-height:44px}
+.league-first .fh-match-label b {margin-right:0}
+@media(max-width:540px) {
+  .welcome .wl-card {padding:8px 4px}
+  .welcome .wl-grid {gap:8px}
+  .welcome .wl-card .av {--sz:46px}
+  .welcome .wl-foot {padding-top:6px}
+  .v-league .std-pr-why {line-height:1.32}
+  .league-first .v-lay .ly-progress {margin-top:10px}
+  .league-first .v-lay .ly-card .ly-meter-lb {line-height:1.5}
 }
