@@ -18,7 +18,7 @@ openssl), so the workflow can save it, and save a rotated one, without write acc
 What a sync writes, for the season Yahoo is on:
   matchups   every finished week (status postevent), with playoff rounds named as in past seasons;
              finished weeks are rewritten each run, so stat corrections come through
-  schedule   regular-season weeks not finished yet; the current week also gets Yahoo's projected
+  schedule   weeks not finished yet, including playoffs; the current week also gets Yahoo's projected
              points (pa, pb) and win chance for a in percent (wa)
   teams      this season's team names, and each manager's current team name
   inProgress false once Yahoo says the season is finished
@@ -272,15 +272,26 @@ def team_id(key):
 
 
 def read_rosters(tok, key, ids):
-    """{manager id: [[name, position, NFL team, lineup slot], ...]} as the rosters stand now."""
-    out = {}
+    """Keep the existing player rows; key availability and eligible slots by manager and player."""
+    out, status, byes, eligible = {}, {}, {}, {}
     for t in get(tok, f'league/{key}/teams/roster').iter('team'):
         m = ids.get(txt(t, 'team_id'))
         if not m:
             continue
-        out[m] = [[*player_of(p), (txt(p, 'editorial_team_abbr') or '').upper(), txt(p, 'selected_position/position', '')]
-                  for p in t.iter('player')]
-    return out
+        out[m] = []
+        for p in t.iter('player'):
+            name, pos = player_of(p)
+            out[m].append([name, pos, (txt(p, 'editorial_team_abbr') or '').upper(), txt(p, 'selected_position/position', '')])
+            injury = txt(p, 'status')
+            bye = txt(p, 'bye_weeks/week', '')
+            slots = [e.text.strip() for e in p.findall('eligible_positions/position') if e.text and e.text.strip()]
+            if injury:
+                status.setdefault(m, {})[name] = injury
+            if bye.isdigit() and 1 <= int(bye) <= 18:
+                byes.setdefault(m, {})[name] = int(bye)
+            if slots:
+                eligible.setdefault(m, {})[name] = slots
+    return dict(teams=out, status=status, byes=byes, eligible=eligible)
 
 
 def read_weeks(tok, key):
@@ -374,10 +385,13 @@ def sync_moves(tok, key, data, season, ids, year, week):
     """Rosters and moves into data; returns what changed (['rosters', 'moves']). A failure here only warns."""
     changed = []
     try:
-        teams = read_rosters(tok, key, ids)
+        roster = read_rosters(tok, key, ids)
         old = season.get('rosters') or {}
-        if teams and (old.get('teams') != teams or old.get('week') != week):
-            season['rosters'] = {'at': datetime.datetime.now(EAST).strftime('%Y-%m-%dT%H:%M'), 'week': week, 'teams': teams}
+        required = set(ids.values()) | set(old.get('teams', {}))
+        if not roster['teams'] or any(not roster['teams'].get(manager) for manager in required):
+            raise ValueError('Incomplete Yahoo roster; keeping previous snapshot.')
+        if old.get('week') != week or any(old.get(k) != v for k, v in roster.items()):
+            season['rosters'] = dict(roster, week=week, at=now_utc())
             changed.append('rosters')
     except Waiting:
         raise

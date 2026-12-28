@@ -7,13 +7,15 @@
 // A slow request falls back to whatever is cached under its path (from the previous worker too), so data whose
 // format changes gets a new file name rather than new content under the old one (data/puzzles-v4.json: see
 // js/core/daily.js).
-const CACHE = 'gg-fantasy-hub-20261227-v41';
+const CACHE = 'gg-fantasy-hub-20261227-v50';
 const SHELL = [
   "./",
   "css/base.css",
   "css/components.css",
   "css/finish.css",
   "css/league-first.css",
+  "css/my-team.css",
+  "css/arena.css",
   "css/release.css",
   "css/themes.css",
   "css/tokens.css",
@@ -69,6 +71,8 @@ const SHELL = [
   "js/core/fire.js",
   "js/core/gameday.js",
   "js/core/home-navigation.js",
+  "js/core/lineup-advice.js",
+  "js/core/team-updates.js",
   "js/core/lay.js",
   "js/core/laytrack.js",
   "js/core/lpick.js",
@@ -108,6 +112,7 @@ const SHELL = [
   "js/views/media.js",
   "js/views/more.js",
   "js/views/moves.js",
+  "js/views/my-team.js",
   "js/views/mystery.js",
   "js/views/number-trivia.js",
   "js/views/overview.js",

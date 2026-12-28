@@ -1,8 +1,9 @@
 """Browser regression checks using local fixtures. All external requests are blocked; no production writes."""
-import functools, http.server, json, os, threading
+import functools, http.server, json, threading
 from datetime import datetime, timezone
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+from team_browser import capture_layout, check_team, setup_team
 ROOT=Path(__file__).resolve().parents[2]
 OUT=Path('/tmp/hub-checks');OUT.mkdir(exist_ok=True)
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -30,11 +31,7 @@ def check_games(page,profile):
   else:
    assert item.get_attribute('href')=='#/puzzles/'+game,game
  if profile!='evan': return
- for width in [1440,320,390]:
-  page.set_viewport_size({'width':width,'height':900})
-  menu.scroll_into_view_if_needed()
-  assert menu.evaluate('(el)=>el.scrollWidth<=el.clientWidth+2'),f'Games overflow at {width}'
-  page.screenshot(path=str(OUT/f'more-{width}.png'))
+ capture_layout(page,OUT,'more','more',(1440,320,390))
  # Use existing save keys to bypass the optional introductory story in this isolated context.
  page.evaluate("localStorage.setItem('gg-keepfall-lore-seen','3')")
  for game,ready in GAMES.items():
@@ -65,40 +62,46 @@ with sync_playwright() as p:
  for profile in ['evan','mason','none']:
   context=browser.new_context(viewport={'width':1440,'height':1000},service_workers='block',timezone_id='America/Phoenix')
   context.route('**/*',lambda r:r.continue_() if r.request.url.startswith(URL+'/') and '/audio/' not in r.request.url else r.abort())
+  setup_team(context)
   context.add_init_script("localStorage.setItem('gg-welcome','1');localStorage.setItem('gg-me',"+json.dumps(profile)+");localStorage.setItem('gg-dev-lay',JSON.stringify({'2025-w17':{evan:{by:'evan',bet:'Archive-only leg: Eagles win',nick:'Evan',me:'evan',at:1}}}));")
   page=context.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
   page.clock.set_fixed_time(datetime(2026,12,27,12,tzinfo=timezone.utc))
   page.goto(URL,wait_until='networkidle');page.wait_for_selector('.fh-overview')
   assert page.locator('#tabbar button.tab').count()==5
   assert all(page.locator('#tabbar .tab-lb').nth(i).is_visible() for i in range(5))
-  page.screenshot(path=str(OUT/f'initial-{profile}.png'))
   assert 'league overview' in page.locator('body').inner_text().lower()
   assert page.locator('.fh-table tbody tr').count()==12
-  for width in [1440,390,320]:
-   page.set_viewport_size({'width':width,'height':900})
-   page.screenshot(path=str(OUT/f'home-{profile}-{width}.png'))
-   assert page.locator('.fh-overview').evaluate('(e)=>e.scrollWidth<=e.clientWidth+2'),'Home overflow'
-  page.set_viewport_size({'width':390,'height':900})
+  if profile!='none': page.wait_for_selector('[data-team-home] .mt-unread')
+  capture_layout(page,OUT,f'home-{profile}','overview',(1440,320,390))
+  check_team(page,profile,OUT)
+  page.locator('#tabbar [data-tab="live"]').click();page.wait_for_url('**/#/live')
+  page.wait_for_selector('.v-live [data-ll-g]')
+  if profile=='evan': capture_layout(page,OUT,'scores','live')
   page.locator('#tabbar [data-tab="league"]').click();page.wait_for_url('**/#/league/standings');page.wait_for_selector('.v-league .hl-body')
-  page.evaluate("location.hash='/league/seasons?y=2025'");page.wait_for_timeout(500)
+  if profile=='evan': capture_layout(page,OUT,'league','league')
+  page.evaluate("location.hash='/league/seasons?y=2025'")
+  page.wait_for_selector('.v-league .ls-full[href="#/standings/2025"]')
   assert "didn't load" not in page.locator('body').inner_text()
   page.screenshot(path=str(OUT/f'archive-{profile}.png'))
   page.locator('#tabbar [data-tab="lay"]').click();page.wait_for_url('**/#/lay');page.wait_for_selector('[data-lay-year]')
-  page.select_option('[data-lay-year]','2025');page.wait_for_timeout(1800)
-  page.screenshot(path=str(OUT/f'parlay-debug-{profile}.png'))
+  page.wait_for_selector('.v-lay .ly-entry')
+  if profile=='evan': capture_layout(page,OUT,'parlay','lay')
+  page.select_option('[data-lay-year]','2025')
+  archived=page.locator('.v-lay [data-ly-slip="2025-17"]')
+  archived.locator('summary').click()
+  archived.get_by_text('Archive-only leg: Eagles win').wait_for()
   assert 'Archive-only leg: Eagles win' in page.locator('body').inner_text(),'Archived Firebase-only/stand-in leg missing'
   assert not page.locator('.ly-in').is_visible(),'Archive must not show entry form'
   page.screenshot(path=str(OUT/f'parlay-{profile}.png'))
-  # Supply an upcoming Yahoo-shaped schedule to exercise local-only parlay writes.
-  page.evaluate("""async () => { const d=await import('/js/core/data.js'); const s=d.DATA.seasons.find(s=>s.inProgress); s.schedule=[{week:16,a:'evan',b:'mason'}]; }""")
-  page.select_option('[data-lay-year]','2026');page.wait_for_timeout(500)
+  page.select_option('[data-lay-year]','2026')
+  page.wait_for_selector('.v-lay .ly-entry')
   if profile!='none':
-   page.locator('.ly-in').fill('Eagles win')
-   page.locator('[data-ly-submit]').click();page.wait_for_timeout(500)
-   assert page.evaluate("(p)=>Object.values(JSON.parse(localStorage.getItem('gg-dev-lay'))).some(w=>w[p]?.bet?.includes('Eagles'))",profile),'Parlay save failed'
-   page.locator('[data-ly-edit]').first.click();page.locator('.ly-in').fill('Chiefs win')
-   page.locator('[data-ly-submit]').click();page.wait_for_timeout(300)
-   assert page.evaluate("(p)=>Object.values(JSON.parse(localStorage.getItem('gg-dev-lay'))).some(w=>w[p]?.bet?.includes('Chiefs'))",profile),'Parlay edit failed'
+   for team in ('Eagles','Chiefs'):
+    if team=='Chiefs': page.locator('[data-ly-edit]').first.click()
+    page.locator('.ly-in').fill(team+' win')
+    page.locator('[data-ly-submit]').click()
+    page.wait_for_function("""([p,team])=>JSON.parse(localStorage.getItem('gg-dev-lay'))
+        ['2026-w16']?.[p]?.bet?.includes(team)""",arg=[profile,team],timeout=6000)
   else:
    assert not page.locator('.ly-in').is_visible(),'Guest must select a profile'
   page.locator('#tabbar [data-tab="more"]').click();page.wait_for_url('**/#/more');page.wait_for_selector('.v-more')
@@ -110,7 +113,7 @@ with sync_playwright() as p:
   assert "didn't load" not in page.locator('body').inner_text()
   page.wait_for_url('**/#/puzzles/play/*',timeout=10000)
   assert not errors,errors
-  print('PASS navigation, archives, parlay history, trivia, games, responsive DOM:',profile,flush=True)
+  print('PASS navigation, My team, archives, parlay history, trivia, games, responsive DOM:',profile,flush=True)
   context.close()
  browser.close()
 server.shutdown()

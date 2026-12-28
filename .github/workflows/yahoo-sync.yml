@@ -75,6 +75,11 @@ jobs:
         if: steps.ready.outputs.ok == 'true'
         run: python3 tools/yahoo/sync.py sync
 
+      - name: Refresh roster news
+        if: steps.ready.outputs.ok == 'true'
+        continue-on-error: true
+        run: python3 -B tools/yahoo/player_news.py
+
       - name: Commit and publish
         if: always() && steps.ready.outputs.ok == 'true'
         env:
@@ -82,6 +87,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           git add -A data/league.json tools/yahoo
+          if [ -f data/player-news.json ]; then git add data/player-news.json; fi
           if git diff --cached --quiet; then echo "Nothing new from Yahoo."; exit 0; fi
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
             commit -q -m "${MSG:-Yahoo: keep the login fresh}"

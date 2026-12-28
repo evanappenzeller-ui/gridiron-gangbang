@@ -48,6 +48,7 @@ export const APP_VERSION = '4.1';
 // Routed views only. standings.js and the hall-*.js segments are League's sub-modules (league.js imports them).
 export const REGISTRY = {
   overview: () => import('./views/overview.js'),
+  'my-team': () => import('./views/my-team.js'),
   more: () => import('./views/more.js'),
   puzzles: () => import('./views/weekly-trivia.js'),
   results: () => import('./views/results.js'),
@@ -119,6 +120,8 @@ function matchSegs(p, q) {
       if (n === 2 && b === 'keep') return available() ? R('realm', 'push', 'more') : {redirect:'/more', query:false};
       if (n === 2 && ['17-0','drill','kick','return','blitz'].includes(b)) return R(b, 'push', 'more');
       return null;
+    case 'my-team':
+      return n === 1 ? R('my-team', 'push', 'any', {}, 'puzzles') : null;
     case 'more':
       return n === 1 ? R('more', 'root', 'more') : null;
     case 'pickem':

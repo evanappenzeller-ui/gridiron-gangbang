@@ -1,0 +1,124 @@
+/* My team shares the league shell and its background artwork. */
+.mt-unread {
+  display:inline-flex; flex:none; justify-content:center; align-items:center;
+  min-width:20px; height:20px; padding:0 6px; border-radius:20px;
+  background:var(--beam,#65eaff); color:#002733; font:800 12px/1 var(--font-text);
+  font-variant-numeric:tabular-nums;
+}
+.v-my-team {
+  --mt-accent:var(--beam,#65eaff); --mt-dim:#b3c7dc; --mt-rule:#a2d5ff24;
+  --mt-pane:linear-gradient(135deg,#112439eb,#091627ed 70%);
+}
+.mt-wrap {color:#f6fbff; font-variant-numeric:tabular-nums; padding:24px 0 12px;}
+.mt-hero,.mt-identity,.mt-heading,.mt-match-teams,.mt-group h3 {
+  display:flex; align-items:center; justify-content:space-between; gap:16px;
+}
+.mt-hero {margin-bottom:24px;}
+.mt-identity {flex:1; min-width:0; max-width:680px; align-items:flex-start;}
+.mt-identity>div {min-width:0;}
+.mt-identity h1 {
+  font:800 clamp(28px,3.3vw,48px)/1.08 var(--font-text); letter-spacing:-.04em;
+  margin:7px 0 2px; text-wrap:balance; overflow-wrap:anywhere;
+}
+.mt-identity a,.mt-kicker,.mt-heading h2,.mt-byline,.mt-player>span,.mt-jump button {
+  display:flex; align-items:center; gap:8px;
+}
+.mt-identity a {width:fit-content; color:var(--mt-dim); font-size:14px; min-height:40px;}
+.mt-identity .c-you-btn {flex:none;}
+.mt-kicker,.mt-group h3,.mt-swap>div>span,.mt-byline i {
+  color:var(--mt-accent); font:750 11px/1.4 var(--font-text);
+  letter-spacing:.09em; text-transform:uppercase;
+}
+.mt-match {
+  display:block; min-width:280px; padding:16px 20px;
+  background:linear-gradient(120deg,#0b3144dc,#0b1a2edb);
+  border:1px solid #87e9ff40; border-radius:12px;
+}
+.mt-match .mt-kicker {justify-content:space-between;}
+.mt-match-teams {font-size:13px; color:var(--mt-dim); margin-top:10px;}
+.mt-match-teams span {flex:1;}
+.mt-match-teams span:last-child {text-align:right;}
+.mt-match-teams b {display:block; color:white; font-size:24px; line-height:1.2; letter-spacing:-.035em;}
+.mt-match-teams em {font-weight:600; font-style:normal;}
+.mt-grid {display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.12fr); gap:20px; align-items:start;}
+.mt-rail {display:grid; gap:20px; min-width:0;}
+.mt-panel {
+  min-width:0; padding:18px 20px; border-radius:12px; background:var(--mt-pane);
+  border:1px solid #8cc7ff30; box-shadow:0 8px 18px #01071324;
+  backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px);
+  scroll-margin-top:calc(var(--nav-h,44px) + 14px); overflow-wrap:anywhere;
+}
+.mt-heading {gap:8px; min-height:38px; flex-wrap:wrap; margin-bottom:10px;}
+.mt-heading h2,.mt-guest h2 {font-size:19px; line-height:1.25; font-weight:750; letter-spacing:-.03em;}
+.mt-heading>span,.mt-note,.mt-byline {font-size:12px; line-height:1.5; color:var(--mt-dim);}
+.mt-heading button,.mt-news>button,.mt-guest button {
+  color:var(--mt-accent); font-size:13px; font-weight:650; min-height:44px;
+}
+.mt-copy,.mt-swap p,.mt-warnings,.mt-status {font-size:14px; line-height:1.5; color:#d0dfee;}
+.mt-note {border-top:1px solid var(--mt-rule); padding-top:12px; margin-top:14px;}
+.mt-advice {border-top:2px solid var(--mt-accent);}
+.mt-gain {color:var(--mt-accent); font-size:18px; letter-spacing:-.025em;}
+.mt-swap {padding:13px 0 3px; border-top:1px solid var(--mt-rule);}
+.mt-swap+.mt-swap {margin-top:14px;}
+.mt-swap>div {display:grid; grid-template-columns:48px minmax(0,1fr) auto; gap:6px; align-items:center; margin-bottom:6px;}
+.mt-swap strong {font-size:16px; line-height:1.3;}
+.mt-swap>div:nth-child(2)>span,.mt-swap>div>b {color:var(--mt-dim);}
+.mt-swap>div>b {font-size:12px;}
+.mt-swap p {margin-top:10px;}
+.mt-warnings,.mt-status {padding:10px 12px; margin-top:12px; background:#ffbc5b11; color:#ffda9a; border-radius:8px;}
+.mt-warnings li+li {margin-top:5px;}
+.mt-status {margin:0 0 16px;}
+.mt-article {
+  display:grid; grid-template-columns:minmax(0,1fr) 18px; align-items:center;
+  gap:5px 8px; border-top:1px solid var(--mt-rule); padding:14px 0;
+}
+.mt-article strong {font-size:15px; line-height:1.4; color:#becddd; font-weight:550;}
+.mt-article.is-new strong {font-weight:700; color:white;}
+.mt-article small {display:block; color:var(--mt-dim); font-size:12px; margin-top:5px; font-weight:500;}
+.mt-article .ic {grid-area:1 / 2 / 3 / 3; color:var(--mt-accent); transform:rotate(-45deg);}
+.mt-byline i {font-size:10px;}
+.mt-article+.mt-note {margin-top:0;}
+.mt-group h3 {padding:9px 0; border-bottom:1px solid var(--mt-rule);}
+.mt-group h3 span {font-size:10px; color:var(--mt-dim); letter-spacing:.06em;}
+.mt-group+.mt-group {margin-top:18px;}
+.mt-player {
+  display:grid; grid-template-columns:42px minmax(0,1fr) auto; align-items:center;
+  gap:12px; padding:12px 0; font-size:15px; line-height:1.35;
+}
+.mt-player+.mt-player {border-top:1px solid var(--mt-rule);}
+.mt-slot {
+  background:#7cc8ff14; color:#a9dcfa; padding:7px 0; font-size:11px;
+  font-weight:800; text-align:center; border-radius:5px;
+}
+.mt-player strong,.mt-player>span {font-weight:700;}
+.mt-player>span {gap:5px;}
+.mt-player>span .ic {color:var(--mt-dim);}
+.mt-player small {display:block; color:var(--mt-dim); font-size:12px; margin-top:4px;}
+.mt-player em {display:inline-block; margin-left:6px; color:#ffd195; font:750 11px/1.4 var(--font-text);}
+.mt-jump {display:none;}
+@media (hover:hover) {
+  .mt-article:hover strong,.mt-identity a:hover {color:var(--mt-accent);}
+  .mt-match:hover {border-color:var(--mt-accent);}
+}
+@media (max-width:800px) {
+  .mt-wrap {padding-top:18px;}
+  .mt-hero,.mt-grid {display:grid; grid-template-columns:minmax(0,1fr); gap:14px;}
+  .mt-hero {margin-bottom:12px;}
+  .mt-rail {gap:14px;}
+  .mt-match {min-width:0; padding:14px 16px;}
+  .mt-panel {padding:14px 16px;}
+  .mt-jump {display:flex; gap:4px; margin-bottom:12px;}
+  .mt-jump button {
+    flex:1; justify-content:center; color:var(--mt-accent); min-height:44px;
+    background:#0c2339df; border:1px solid #8cc7ff30; border-radius:7px;
+    font-size:13px; line-height:1.3; font-weight:650;
+  }
+  .mt-player {grid-template-columns:36px minmax(0,1fr) auto; gap:9px;}
+}
+@media (max-width:360px) {
+  .mt-panel {padding:12px;}
+  .mt-heading h2 {font-size:17px;}
+  .mt-heading button {font-size:12px;}
+  .mt-player {font-size:14px;}
+  .mt-player small {font-size:11px;}
+}

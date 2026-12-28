@@ -568,7 +568,7 @@ function subtitle() {
 
 function eyebrow() {
   const w = LAY && (buildWeeks(), currentWeek());
-  return w ? `${w.year} · Week ${w.week}` : 'Parlay';
+  return w ? `${w.year} · Week ${w.week}` : 'League slip';
 }
 
 // ---------------------------------------------------------------------------------------------- View
@@ -710,11 +710,11 @@ function markSeen() {
 
 export default {
   id: 'lay',
-  title: 'The Lay',
+  title: 'Weekly parlay',
 
   render(ctx) {
     selectedYear = data.SEASONS.some(s => s.year === Number(ctx.query?.y)) ? Number(ctx.query.y) : data.SEASONS[0]?.year;
-    return ui.largeTitle({eyebrow: eyebrow(), title: 'The Lay', subtitle: subtitle(), trailing: youButtonHTML()})
+    return ui.largeTitle({eyebrow: eyebrow(), title: 'Weekly parlay', subtitle: subtitle(), trailing: youButtonHTML()})
       + `<label class="fh-year">Season <select data-lay-year aria-label="Parlay season">${data.SEASONS.map(s => `<option value="${s.year}"${s.year === viewYear() ? ' selected' : ''}>${s.year}${s.live ? ' · Current' : ' · Archived'}</option>`).join('')}</select></label><div class="ly-body">${bodyHTML({})}</div>`;
   },
 

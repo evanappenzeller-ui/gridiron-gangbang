@@ -1,0 +1,132 @@
+/* Arena: lit header art sits beneath a directional scrim. Data retains solid contrast. */
+html.league-first {
+  --bg:#060b15;--bar-solid:#0a1220;--bar:#08111ff5;--surface-1:#101c2c;--surface-2:#18283b;--surface-3:#20364b;
+  --ink:#f7fbff;--ink-2:#c0cfe1;--ink-3:#a1b5cc;--ink-4:#91a5bd;--separator:#accfff24;--beam:#65eaff;
+  --tint:#65eaff;--link:#86ebfc;--on-tint:#031b26;--tint-soft:#58dfff18;
+  --r-card:14px;--r-hero:18px;--font-text:Inter,"Helvetica Neue",Arial,sans-serif;
+}
+.v-overview {--scene:url(../img/arena/scene-0.webp)}
+.v-live,#tabbar [data-tab=live] {--scene:url(../img/arena/scene-1.webp);--beam:#bbff65}
+.v-league,#tabbar [data-tab=league] {--scene:url(../img/arena/scene-2.webp);--beam:#ffce73}
+.v-lay,#tabbar [data-tab=lay] {--scene:url(../img/arena/scene-3.webp);--beam:#56f5b5}
+.v-more,#tabbar [data-tab=more] {--scene:url(../img/arena/scene-4.webp);--beam:#c39aff}
+.v-my-team {--scene:url(../img/arena/scene-5.webp)}
+.league-first .screen:is(.v-overview,.v-live,.v-league,.v-lay,.v-more,.v-my-team) {
+  --tint:var(--beam);--link:var(--beam);--tint-soft:color-mix(in srgb,var(--beam) 12%,transparent);
+  --thumb:color-mix(in srgb,var(--beam) 22%,#101c2c);
+  --shot:clamp(208px,40vw,350px);
+  background:
+    linear-gradient(180deg,#060b1511 28%,var(--bg) 100%) right top/100% var(--shot) no-repeat local,
+    linear-gradient(90deg,var(--bg) 6%,#060b15dd 30%,#060b1511 82%) center top/100% var(--shot) no-repeat local,
+    var(--scene) right top/auto var(--shot) no-repeat local,
+    radial-gradient(ellipse at 100% 10%,var(--tint-soft),transparent 60%),var(--bg);
+}
+.league-first :is(.v-overview,.v-live,.v-league,.v-lay,.v-more) .lt {padding:16px 0 24px;min-height:128px}
+.league-first .lt-eyebrow,.fh-eyebrow,.fh-summary>div>span,.fh-personal>div>span {
+  font-size:11px;line-height:1.4;text-transform:uppercase;letter-spacing:.13em;font-weight:750;color:var(--beam)
+}
+.league-first .lt-eyebrow:before {content:"";display:inline-block;width:17px;height:3px;background:currentColor;box-shadow:0 0 12px currentColor;vertical-align:middle;margin-right:8px;transform:skew(-28deg)}
+.league-first .lt-title {font-size:clamp(32px,4vw,58px);font-weight:850;letter-spacing:-.046em;line-height:1.05;margin-top:7px;text-shadow:0 3px 14px #020915d9}
+.league-first .lt-row {align-items:flex-start}
+.league-first .lt-sub {color:#deebf9;font-size:14px;margin-top:10px;text-shadow:0 1px 4px #000}
+.league-first .lt-trail {filter:drop-shadow(0 3px 10px #050a15)}
+.league-first #tabbar {background:#080f1def;backdrop-filter:blur(22px);box-shadow:0 0 28px #02081466}
+.league-first #tabbar .tab {color:var(--ink-3)}
+.league-first #tabbar .tab[aria-current=page] {color:var(--beam);background:linear-gradient(180deg,color-mix(in srgb,var(--beam) 14%,transparent),transparent)}
+.league-first #tabbar .tab[aria-current=page] .tab-ic {filter:drop-shadow(0 0 9px color-mix(in srgb,var(--beam) 47%,transparent))}
+.league-first #tabbar .tab-ind {display:none}
+.league-first #tabbar .tab-dot {background:var(--beam)}
+.league-first .fh-brand>span {background:none;color:var(--beam);filter:drop-shadow(0 0 11px #48deff5c)}
+.league-first .fh-brand b {font-size:15px;letter-spacing:-.025em}
+.league-first .fh-brand small {letter-spacing:.08em;font-size:9px}
+.league-first .fh-brand {gap:12px;padding-bottom:48px}
+.league-first :is(.fh-panel,.group,.card,.fh-summary) {
+  border:1px solid var(--separator);background:linear-gradient(140deg,#142236f7,#0b1524f7 83%);box-shadow:0 10px 24px #0002,inset 0 1px 0 #c4e9ff07;
+}
+.league-first :is(.fh-panel,.fh-summary) {border-radius:16px}
+.league-first .fh-panel h2 {font-size:20px;letter-spacing:-.035em}
+.fh-panel-head h2:before,.fh-more h2:before {content:"";display:inline-block;width:4px;height:.83em;transform:skew(-16deg);border-radius:1px;vertical-align:-.02em;background:var(--beam);box-shadow:0 0 13px var(--beam);margin-right:10px}
+.fh-season-bar {padding-bottom:10px}
+.fh-season-bar b {background:#051123bf;color:var(--beam)}
+.fh-season-bar .fh-link {text-shadow:0 1px 3px #000}
+.fh-summary {grid-template-columns:1.85fr 1fr 1fr;overflow:hidden}
+.fh-summary>div {align-content:center;border-left:1px solid var(--separator)}
+[data-team-home] {display:block;text-align:left;position:relative;min-width:0;padding:18px 22px;background:linear-gradient(118deg,#1d708a52,transparent);align-content:center}
+[data-team-home]:hover {background-color:#1a486377}
+.fh-personal,.fh-lineup {display:flex;align-items:center;justify-content:space-between;gap:8px}
+.fh-record {text-align:right;flex:none}
+.fh-summary .fh-record strong {color:var(--beam);margin:0;letter-spacing:0}
+.fh-lineup {justify-content:flex-start;color:var(--beam);font-weight:650;font-size:14px;margin-top:12px;border-top:1px solid var(--separator);padding-top:12px}
+.fh-lineup .ic:last-child {margin-left:auto}
+.fh-summary .mt-unread {display:inline-flex;color:#04212c;font-size:12px;line-height:1}
+[data-team-home] p {font-size:13px;color:var(--ink-2);margin-top:7px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+button[data-team-home] {padding-right:38px}
+button[data-team-home] .ic {position:absolute;right:16px;top:calc(50% - 10px)}
+.fh-match {background:#060e1d75;border-radius:11px}
+.fh-match.is-you {background:linear-gradient(120deg,#0f455caa,#0c293688);border-color:#59dffb80}
+.fh-match-label {font-size:11px;text-transform:uppercase;letter-spacing:.095em;font-weight:650;margin-bottom:7px}
+.fh-match-label b {color:var(--beam);margin-right:7px}
+.fh-match-side {font-weight:600}
+.fh-match-side>b {font-size:17px;font-variant-numeric:tabular-nums;letter-spacing:-.035em}
+.league-first .fh-parlay {--beam:#56f5b5;background:linear-gradient(125deg,#12332d,#091e24);border-color:#57f7b43d}
+.fh-parlay .fh-button {background:var(--beam);color:#06231b}
+.league-first .v-lay .ly-hero {background:linear-gradient(130deg,#0c332d,#0a1d20);border:1px solid #53fec969;box-shadow:0 10px 40px #00ffa212}
+.v-lay .ly-hero-top {padding-bottom:14px;border-bottom:1px dashed #77dbac57;margin-bottom:14px}
+.v-lay .ly-meter>i {background:var(--beam);box-shadow:0 0 10px #56f5b568}
+.fh-year select {border-color:#56f5b55e;background:#092322}
+.v-lay .ly-br-rk {color:#e8cb80}
+.v-league .seg {background:#0b1220ee;box-shadow:0 0 0 1px var(--separator)}
+.v-league .seg [aria-selected=true] {color:var(--beam)}
+.v-league .std-tt,.v-league .std-tro {color:var(--beam)}
+.v-live .pk-lg-t[aria-selected=true] {border-color:var(--beam);box-shadow:inset 0 -3px 0 var(--beam)}
+.v-live .bug-score,.v-live .ll-pts {font-variant-numeric:tabular-nums;letter-spacing:-.03em}
+.league-first .fh-library {background:linear-gradient(135deg,#251c3bde,#101324ed);border-color:#b790ef42}
+.fh-tile {background:#0c1023a8;border:1px solid #c39aff29}
+.fh-tile small {color:#cdb8f3}
+.fh-menu .ic {color:var(--beam);flex:none}
+.league-first :focus-visible {outline:2px solid var(--beam);outline-offset:-2px}
+@media(min-width:1000px) {
+  .league-first #tabbar .tab[aria-current=page] {background:linear-gradient(96deg,color-mix(in srgb,var(--beam) 18%,transparent),transparent);box-shadow:inset 3px 0 var(--beam)}
+  .league-first #tabbar .tab:hover {background-color:#ffffff09}
+  .league-first :is(.v-overview,.v-live,.v-league,.v-lay,.v-more) .lt {padding-top:30px;min-height:162px}
+  .league-first .v-lay>.screen-body {max-width:1040px}
+  .league-first .v-league>.screen-body {max-width:1080px}
+  .fh-tile {padding:14px}
+  .fh-tile img {width:66px}
+}
+@media(max-width:800px) {
+  .fh-summary {grid-template-columns:1fr 1fr}
+  [data-team-home] {grid-column:1/-1;padding:14px 16px;border-bottom:1px solid var(--separator)}
+  .fh-summary>div {padding:13px 16px}
+  .fh-summary>div:nth-child(2) {border-left:0}
+  .fh-summary>div>strong {margin:4px 0}
+  .fh-summary small {font-size:13px}
+  .fh-summary {margin-bottom:16px}
+  .fh-summary .fh-personal strong {font-size:21px}
+  .fh-personal>div:first-child strong {margin:3px 0}
+  .fh-lineup {margin-top:9px;padding-top:10px}
+}
+@media(max-width:540px) {
+  .league-first .lt-title {max-width:6.4em}
+  .league-first .lt-sub {max-width:75%;line-height:1.35}
+  .league-first .lt-eyebrow {font-size:10px}
+  .league-first :is(.v-overview,.v-live,.v-league,.v-lay,.v-more) .lt {padding:6px 0 17px;min-height:112px}
+  .fh-season-bar {padding-top:0}
+  .fh-summary>div>span {font-size:10px;letter-spacing:.09em}
+  .fh-match-side>b {font-size:14px}
+  .fh-match-label {font-size:10px;letter-spacing:.045em}
+  .fh-match-side {padding:4px 0}
+  .fh-panel-head {margin-bottom:10px}
+  .league-first .fh-panel h2 {font-size:18px}
+  .fh-season-bar .fh-link {background:#071224b8;border-radius:8px;padding-inline:8px}
+}
+@media(max-width:370px) {
+  .fh-match-grid {grid-template-columns:1fr}
+  .fh-match-side .av {display:inline-flex}
+  .fh-panel {padding:13px}
+  .fh-panel-head {gap:4px}
+  .league-first .fh-panel h2 {font-size:16px}
+}
+@media(prefers-contrast:more) {
+  .league-first .screen {--scene:none;--ink-2:#eff6ff;--ink-3:#dfecfd;--separator:#889fbd}
+}

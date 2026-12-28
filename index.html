@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#070E22">
+<meta name="theme-color" content="#060b16">
 <meta name="description" content="League standings, live matchups, historical records, weekly parlay and trivia.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -61,6 +61,8 @@
 <link rel="stylesheet" href="css/finish.css">
 <link rel="stylesheet" href="css/release.css">
 <link rel="stylesheet" href="css/league-first.css">
+<link rel="stylesheet" href="css/my-team.css">
+<link rel="stylesheet" href="css/arena.css">
 </head>
 <body>
 <!--
@@ -152,7 +154,7 @@
      the app: 1.7 s in all (css/base.css, the opening). A tap skips it. -->
 <div id="app">
   <div id="stage"><div class="tab-layer" data-tab="puzzles"></div><div class="tab-layer" data-tab="live" hidden></div><div class="tab-layer" data-tab="league" hidden></div><div class="tab-layer" data-tab="lay" hidden></div><div class="tab-layer" data-tab="more" hidden></div></div>
-<nav id="tabbar" aria-label="Main navigation"><a class="fh-brand" href="#/puzzles"><span>F</span><b>FANTASY HUB<small>GRIDIRON GANGBANG</small></b></a><button class="tab" type="button" data-tab="puzzles" aria-label="Home"><span class="tab-ic"><svg class="ic ic-off" aria-hidden="true"><use href="#i-home"/></svg><svg class="ic ic-on" aria-hidden="true"><use href="#i-home-fill"/></svg><span class="tab-dot" hidden></span></span><span class="tab-lb">Home</span></button><button class="tab" type="button" data-tab="live" aria-label="Scores"><span class="tab-ic"><svg class="ic ic-off" aria-hidden="true"><use href="#i-live"/></svg><svg class="ic ic-on" aria-hidden="true"><use href="#i-live-fill"/></svg><span class="tab-dot" hidden></span></span><span class="tab-lb">Scores</span></button><button class="tab" type="button" data-tab="league" aria-label="League"><span class="tab-ic"><svg class="ic ic-off" aria-hidden="true"><use href="#i-trophy"/></svg><svg class="ic ic-on" aria-hidden="true"><use href="#i-trophy-fill"/></svg><span class="tab-dot" hidden></span></span><span class="tab-lb">League</span></button><button class="tab" type="button" data-tab="lay" aria-label="Parlay"><span class="tab-ic"><svg class="ic ic-off" aria-hidden="true"><use href="#i-ticket"/></svg><svg class="ic ic-on" aria-hidden="true"><use href="#i-ticket-fill"/></svg><span class="tab-dot" hidden></span></span><span class="tab-lb">Parlay</span></button><button class="tab" type="button" data-tab="more" aria-label="More"><span class="tab-ic"><svg class="ic ic-off" aria-hidden="true"><use href="#i-list-number"/></svg><svg class="ic ic-on" aria-hidden="true"><use href="#i-list-number-fill"/></svg><span class="tab-dot" hidden></span></span><span class="tab-lb">More</span></button></nav>
+<nav id="tabbar" aria-label="Main navigation"><a class="fh-brand" href="#/puzzles"><span><svg width="40" height="40" viewBox="0 0 44 44" fill="currentColor" aria-hidden="true"><path d="M9 5h33l-5 7H15l-2 6h17l-5 7H11L7 39H0Z"/><path d="M18 28h7l-3 11h-7zm13-11h7l-6 22h-7z"/></svg></span><b>FANTASY HUB<small>GRIDIRON GANGBANG</small></b></a><button class="tab" type="button" data-tab="puzzles" aria-label="Home"><span class="tab-ic"><svg class="ic ic-off" aria-hidden="true"><use href="#i-home"/></svg><svg class="ic ic-on" aria-hidden="true"><use href="#i-home-fill"/></svg><span class="tab-dot" hidden></span></span><span class="tab-lb">Home</span></button><button class="tab" type="button" data-tab="live" aria-label="Scores"><span class="tab-ic"><svg class="ic ic-off" aria-hidden="true"><use href="#i-live"/></svg><svg class="ic ic-on" aria-hidden="true"><use href="#i-live-fill"/></svg><span class="tab-dot" hidden></span></span><span class="tab-lb">Scores</span></button><button class="tab" type="button" data-tab="league" aria-label="League"><span class="tab-ic"><svg class="ic ic-off" aria-hidden="true"><use href="#i-trophy"/></svg><svg class="ic ic-on" aria-hidden="true"><use href="#i-trophy-fill"/></svg><span class="tab-dot" hidden></span></span><span class="tab-lb">League</span></button><button class="tab" type="button" data-tab="lay" aria-label="Parlay"><span class="tab-ic"><svg class="ic ic-off" aria-hidden="true"><use href="#i-ticket"/></svg><svg class="ic ic-on" aria-hidden="true"><use href="#i-ticket-fill"/></svg><span class="tab-dot" hidden></span></span><span class="tab-lb">Parlay</span></button><button class="tab" type="button" data-tab="more" aria-label="More"><span class="tab-ic"><svg class="ic ic-off" aria-hidden="true"><use href="#i-list-number"/></svg><svg class="ic ic-on" aria-hidden="true"><use href="#i-list-number-fill"/></svg><span class="tab-dot" hidden></span></span><span class="tab-lb">More</span></button></nav>
   <div id="covers"></div>
   <div id="overlays"></div>
   <div id="toasts" role="status" aria-live="polite"></div>
