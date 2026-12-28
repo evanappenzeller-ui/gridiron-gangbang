@@ -1,11 +1,8 @@
 // Boot, router, history projection, tab bar (and its badges), transitions, swipe-back, scroll memory, view registry.
 // Owner: foundation (shell). Spec 3.2-3.5, 5.2, 11, 12; the five tabs of the tabs-v4 contract.
 //
-// TABS (id → root route · root view): puzzles /puzzles · puzzles (shown as Daily Games: the list of Daily Puzzles, 17-0, the Two-Minute Drill and Kick It, each game's page pushed over it), pickem /pickem · pickem, matchup /matchup · rivals,
-//   league /league/standings · league, draft /draft · moves, lay /lay · lay (the weekly parlay; the tab bar scrolls
-//   sideways past the fifth tab). The app opens on Puzzles (HOME): it is the history base,
-//   covers present over their route's tab (puzzle play/results over Puzzles; scouting/raids over The Keep in Daily Games),
-//   and Back from another tab's root lands on Puzzles.
+// TABS: Home (Game center at /puzzles for existing links), My Team, League, Parlay, More.
+//   Scores push over Home. Games are reachable from More; Back from a tab root lands on Home.
 //   Every root view draws its own large title with youButtonHTML() (views/you.js) in the trailing slot; a tap on any
 //   [data-you] opens the You sheet (delegated here). Tab badges: see "Tab badges" below (root views export badge()).
 //   A root view may also export warm(), called once at idle after launch (start()).

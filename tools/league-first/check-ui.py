@@ -63,7 +63,12 @@ with sync_playwright() as p:
   context=browser.new_context(viewport={'width':1440,'height':1000},service_workers='block',timezone_id='America/Phoenix')
   context.route('**/*',lambda r:r.continue_() if r.request.url.startswith(URL+'/') and '/audio/' not in r.request.url else r.abort())
   setup_team(context)
-  context.add_init_script("localStorage.setItem('gg-welcome','1');localStorage.setItem('gg-me',"+json.dumps(profile)+");localStorage.setItem('gg-dev-lay',JSON.stringify({'2025-w17':{evan:{by:'evan',bet:'Archive-only leg: Eagles win',nick:'Evan',me:'evan',at:1}}}));")
+  fixtures = {
+   '2025-w17': {'evan':dict(by='evan',bet='Archive-only leg: Eagles win',nick='Alex',me='evan',at=1)},
+   '2026-w16': {who:dict(by=who,bet=bet,nick=DEMO[who][0],me=who,at=1)
+                for who, bet in [('corbin','Justin Jefferson 5+ receptions'), ('ben','Vikings win'), ('jackson','Bo Nix 200+ passing yards')]}
+  }
+  context.add_init_script("localStorage.setItem('gg-welcome','1');localStorage.setItem('gg-me',"+json.dumps(profile)+");localStorage.setItem('gg-dev-lay',"+json.dumps(json.dumps(fixtures))+");")
   page=context.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
   page.clock.set_fixed_time(datetime(2026,12,27,12,tzinfo=timezone.utc))
   page.goto(URL,wait_until='networkidle');page.wait_for_selector('.fh-overview')
@@ -100,6 +105,11 @@ with sync_playwright() as p:
    capture_layout(page,OUT,'scores','live',(1440,320,390))
    assert page.locator('[data-lg-mode]').evaluate_all("""tabs => tabs.every(t=>t.innerText.trim()===t.getAttribute('aria-label')&&getComputedStyle(t,'::after').content==='none')""")
   page.locator('#tabbar [data-tab="league"]').click();page.wait_for_url('**/#/league/standings');page.wait_for_selector('.v-league .hl-body')
+  page.wait_for_selector('.v-league .ex-now tbody tr')
+  assert page.locator('.v-league .ex-now tbody tr').count()==len(DEMO)
+  selected=page.locator('.v-league .ex-now tr.is-me')
+  if profile=='none': assert not selected.count()
+  else: assert DEMO[profile][0] in selected.inner_text()
   if profile=='evan':
    capture_layout(page,OUT,'league','league',(1440,320,390))
    for tab in ('rivalries','finder','rewind'):
@@ -141,6 +151,11 @@ with sync_playwright() as p:
   if profile=='evan':
    capture_layout(page,OUT,'parlay','lay',(1440,320,390))
    page.locator('[data-ly-filter="open"]').click()
+   assert page.locator('.v-lay [data-ly-leg]').count()==3
+   page.locator('.v-lay [data-ly-leg] summary').first.click()
+   page.wait_for_selector('.v-lay [data-ly-leg][open]')
+   page.locator('[data-ly-filter="hit"]').click()
+   assert not page.locator('.v-lay [data-ly-leg]').count()
    page.locator('[data-ly-filter="all"]').click()
    page.locator('[data-ly-panel="stats"]').click()
    page.wait_for_selector('.ly-board')

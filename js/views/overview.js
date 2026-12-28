@@ -1,6 +1,7 @@
 import * as data from '../core/data.js';
 import * as ui from '../core/ui.js';
 import * as week from '../core/week.js';
+import {wrap} from '../core/stats.js';
 import * as lay from '../core/lay.js';
 import * as live from '../core/fantasy-live.js';
 import {loadNews, newsFor} from '../core/team-updates.js';
@@ -114,7 +115,7 @@ function context(b,st) {
   if (today) {
     const closed = c && lay.isClosed(c.year,c.week);
     const pick = st.legs?.find(x=>x.by===me);
-    const status = !c ? 'Open saved slips' : st.error ? 'Open the slip to retry' : !st.legs ? 'Checking submissions…' :
+    const status = !c ? 'Open saved slips' : st.error ? 'Live count unavailable · View slip' : !st.legs ? 'Checking submissions…' :
       [st.legs.length+'/'+data.ids.length+' in',pick?.bet || (closed?'Entries closed':'Closes '+lay.closeText(c.year,c.week))].join(' · ');
     const ticket=insight('/lay','ticket',c&&!st.error&&st.legs&&!pick&&me&&!closed?'Add your parlay leg':'Weekly parlay',status,'sb-slip');
     items.push(...(c&&!closed&&me&&!pick ? [ticket,slot] : [slot,ticket]));
@@ -129,6 +130,11 @@ function context(b,st) {
       items.push(insight(versus(a,b),'versus',title,
         games.length+' regular-season '+(games.length===1?'meeting':'meetings')+' · Last: '+(last.tie?'tie':data.name(last.win)+' by '+fmt(last.margin))));
     }
+  }
+  const recapWeek = Math.max(0,...s.games.filter(g=>g.week<=wk).map(g=>g.week));
+  if (recapWeek) {
+    const headline = wrap(s.year,recapWeek)?.headline;
+    if (headline) items.push(insight('/standings/'+s.year+'/wrap/'+recapWeek,'football','Week '+recapWeek+' recap',headline));
   }
   const group = s.games.filter(g=>g.week===wk);
   if(group.length){
