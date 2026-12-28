@@ -1,10 +1,89 @@
 {
   "items": [
     {
-      "id": "d1b9c1273c2d8e748bb3",
-      "title": "Looking back at the night Lions' RB Jahmyr Gibbs became a touchdown machine",
-      "url": "https://www.espn.com/nfl/story/_/id/50869080/jahmyr-gibbs-lions-touchdown-record-dalton-high-school",
-      "at": "2026-12-28T11:00:01Z",
+      "id": "669e4aa239316037d629",
+      "title": "Mike Clay: Pat Bryant is a superstar in fantasy",
+      "url": "https://www.espn.com/video/clip/_/id/50901237/pat-bryant-superstar-fantasy",
+      "at": "2026-12-28T17:25:40Z",
+      "source": "ESPN",
+      "players": [
+        "Pat Bryant"
+      ]
+    },
+    {
+      "id": "20de685fc98db195b177",
+      "title": "Parker Washington's Week 16 fantasy recap",
+      "url": "https://www.espn.com/video/clip/_/id/50901624/parker-washington-week-16-fantasy-recap",
+      "at": "2026-12-28T16:46:57Z",
+      "source": "ESPN",
+      "players": [
+        "Parker Washington"
+      ]
+    },
+    {
+      "id": "c7873081321210cb8fef",
+      "title": "Michael Irvin: Nobody's beating Josh Allen and the Bills",
+      "url": "https://www.espn.com/video/clip/_/id/50901559/beating-josh-allen-bills",
+      "at": "2026-12-28T16:43:40Z",
+      "source": "ESPN",
+      "players": [
+        "Josh Allen"
+      ]
+    },
+    {
+      "id": "2cff5c6963831f9d8cb2",
+      "title": "Christian McCaffrey's Week 16 fantasy recap",
+      "url": "https://www.espn.com/video/clip/_/id/50901333/christian-mccaffrey-week-16-fantasy-recap",
+      "at": "2026-12-28T16:37:23Z",
+      "source": "ESPN",
+      "players": [
+        "Christian McCaffrey"
+      ]
+    },
+    {
+      "id": "ae6e9c3651fdb8a4ac47",
+      "title": "Nico Collins' Week 16 fantasy recap",
+      "url": "https://www.espn.com/video/clip/_/id/50901461/nico-collins-week-16-fantasy-recap",
+      "at": "2026-12-28T16:32:58Z",
+      "source": "ESPN",
+      "players": [
+        "Nico Collins"
+      ]
+    },
+    {
+      "id": "cbe4c3e0480230938643",
+      "title": "Fantasy football pickups: Jordyn Tyson, Justice Hill lead the way for Week 17",
+      "url": "https://www.espn.com/fantasy/football/story/_/page/FFWaiverWirePickUp-50900727/fantasy-football-waivers-free-agent-pickups-nfl-week-17",
+      "at": "2026-12-28T16:08:22Z",
+      "source": "ESPN",
+      "players": [
+        "AJ Barner",
+        "Antonio Williams",
+        "Audric Estime",
+        "Caleb Douglas",
+        "Harrison Wallace III",
+        "Jordyn Tyson",
+        "Justice Hill",
+        "Juwan Johnson",
+        "Samaje Perine",
+        "Tank Bigsby"
+      ]
+    },
+    {
+      "id": "ec25d67a400d2acc24ba",
+      "title": "George Pickens' Week 16 fantasy recap",
+      "url": "https://www.espn.com/video/clip/_/id/50901131/george-pickens-week-16-fantasy-recap",
+      "at": "2026-12-28T15:57:39Z",
+      "source": "ESPN",
+      "players": [
+        "George Pickens"
+      ]
+    },
+    {
+      "id": "68d883e4f51d39ccfa5f",
+      "title": "Best bets and top prop plays for Monday night's Giants-Lions game",
+      "url": "https://www.espn.com/espn/betting/story/_/id/50676191/nfl-week-16-odds-giants-lions-betting-preview-props",
+      "at": "2026-12-28T15:54:45Z",
       "source": "ESPN",
       "players": [
         "Jahmyr Gibbs"
@@ -14,10 +93,114 @@
       "id": "bc95d0d8b25b19083c5a",
       "title": "Cowboys' Jerry Jones says changes to come in 2027, but mum on names, details",
       "url": "https://www.espn.com/nfl/story/_/id/50898509/cowboys-jerry-jones-says-changes-come-2027-mum-names-details",
-      "at": "2026-12-28T09:02:48Z",
+      "at": "2026-12-28T15:54:39Z",
       "source": "ESPN",
       "players": [
         "Dak Prescott"
+      ]
+    },
+    {
+      "id": "5deb3a6da375bb1ae482",
+      "title": "Mad Dog: Chiefs showed they still have a puncher's chance in the AFC",
+      "url": "https://www.espn.com/video/clip/_/id/50900971/chiefs-showed-a-puncher-chance-afc",
+      "at": "2026-12-28T15:43:26Z",
+      "source": "ESPN",
+      "players": [
+        "Patrick Mahomes"
+      ]
+    },
+    {
+      "id": "79811bf807ba2aba0037",
+      "title": "Jaxon Smith-Njigba's Week 16 fantasy recap",
+      "url": "https://www.espn.com/video/clip/_/id/50900973/jaxon-smith-njigba-week-16-fantasy-recap",
+      "at": "2026-12-28T15:28:06Z",
+      "source": "ESPN",
+      "players": [
+        "Jaxon Smith-Njigba"
+      ]
+    },
+    {
+      "id": "b9209a34013c24c746fb",
+      "title": "Fantasy winners and losers: Perine, Pickens, JSN lead the way; CMC, Purdy flop",
+      "url": "https://www.espn.com/fantasy/football/story/_/page/FFSundayHighLows-50893066/nfl-week-16-fantasy-football-winners-losers-injuries-rankings-more",
+      "at": "2026-12-28T15:26:17Z",
+      "source": "ESPN",
+      "players": [
+        "Audric Estime",
+        "Brock Purdy",
+        "Caleb Douglas",
+        "Caleb Williams",
+        "Cam Ward",
+        "Christian McCaffrey",
+        "D'Andre Swift",
+        "Derrick Henry",
+        "Garrett Wilson",
+        "George Pickens",
+        "Jacory Croskey-Merritt",
+        "Jaxon Smith-Njigba",
+        "Jaylen Warren",
+        "Josh Jacobs",
+        "Justin Jefferson",
+        "Khalil Shakir",
+        "Kyle Monangai",
+        "Pat Bryant",
+        "Rhamondre Stevenson",
+        "Samaje Perine",
+        "Sean Tucker",
+        "Trey McBride"
+      ]
+    },
+    {
+      "id": "9330f46fb7a91ca08693",
+      "title": "Fantasy football buzz: Who got the ball, what it means for championship matchups",
+      "url": "https://www.espn.com/fantasy/football/story/_/id/40699880/fantasy-football-injuries-position-battles-nfl-news-analysis",
+      "at": "2026-12-28T14:53:04Z",
+      "source": "ESPN",
+      "players": [
+        "Ashton Jeanty",
+        "Audric Estime",
+        "Bhayshul Tuten",
+        "Braelon Allen",
+        "Brian Robinson Jr.",
+        "Caleb Douglas",
+        "Garrett Wilson",
+        "George Pickens",
+        "Jacory Croskey-Merritt",
+        "Jaxon Smith-Njigba",
+        "Jaylen Warren",
+        "Jeremiyah Love",
+        "Jordyn Tyson",
+        "Josh Allen",
+        "Justice Hill",
+        "Kyle Monangai",
+        "Ollie Gordon II",
+        "Pat Bryant",
+        "RJ Harvey",
+        "Rashee Rice",
+        "Samaje Perine",
+        "Sean Tucker",
+        "Tank Bigsby",
+        "Woody Marks"
+      ]
+    },
+    {
+      "id": "ceedfc0150a333849527",
+      "title": "Is there a chance Dak Prescott leaves the Cowboys this offseason?",
+      "url": "https://www.espn.com/video/clip/_/id/50900521/is-there-chance-dak-prescott-leaves-cowboys-offseason",
+      "at": "2026-12-28T14:39:10Z",
+      "source": "ESPN",
+      "players": [
+        "Dak Prescott"
+      ]
+    },
+    {
+      "id": "d1b9c1273c2d8e748bb3",
+      "title": "Looking back at the night Lions' RB Jahmyr Gibbs became a touchdown machine",
+      "url": "https://www.espn.com/nfl/story/_/id/50869080/jahmyr-gibbs-lions-touchdown-record-dalton-high-school",
+      "at": "2026-12-28T11:00:01Z",
+      "source": "ESPN",
+      "players": [
+        "Jahmyr Gibbs"
       ]
     },
     {
@@ -85,37 +268,6 @@
       ]
     },
     {
-      "id": "b9209a34013c24c746fb",
-      "title": "Fantasy winners and losers: Perine, Pickens, JSN lead the way; CMC, Purdy flop",
-      "url": "https://www.espn.com/fantasy/football/story/_/page/FFSundayHighLows-50893066/nfl-week-16-fantasy-football-winners-losers-injuries-rankings-more",
-      "at": "2026-12-28T05:13:57Z",
-      "source": "ESPN",
-      "players": [
-        "Audric Estime",
-        "Brock Purdy",
-        "Caleb Douglas",
-        "Caleb Williams",
-        "Cam Ward",
-        "Christian McCaffrey",
-        "D'Andre Swift",
-        "Derrick Henry",
-        "Garrett Wilson",
-        "George Pickens",
-        "Jacory Croskey-Merritt",
-        "Jaxon Smith-Njigba",
-        "Jaylen Warren",
-        "Josh Jacobs",
-        "Justin Jefferson",
-        "Khalil Shakir",
-        "Kyle Monangai",
-        "Pat Bryant",
-        "Rhamondre Stevenson",
-        "Samaje Perine",
-        "Sean Tucker",
-        "Trey McBride"
-      ]
-    },
-    {
       "id": "9a7aa96e36c513f4217f",
       "title": "What are the longest field goals in NFL history?",
       "url": "https://www.espn.com/nfl/story/_/id/40994229/what-longest-field-goals-nfl-history",
@@ -123,24 +275,6 @@
       "source": "ESPN",
       "players": [
         "Evan McPherson"
-      ]
-    },
-    {
-      "id": "9330f46fb7a91ca08693",
-      "title": "Fantasy football buzz: Leading Week 16 scorers through SNF",
-      "url": "https://www.espn.com/fantasy/football/story/_/id/40699880/fantasy-football-injuries-position-battles-nfl-news-analysis",
-      "at": "2026-12-28T04:51:12Z",
-      "source": "ESPN",
-      "players": [
-        "Ashton Jeanty",
-        "Audric Estime",
-        "Caleb Douglas",
-        "Garrett Wilson",
-        "George Pickens",
-        "Jaxon Smith-Njigba",
-        "Josh Allen",
-        "Pat Bryant",
-        "Samaje Perine"
       ]
     },
     {
@@ -317,5 +451,5 @@
       ]
     }
   ],
-  "checkedAt": "2026-12-28T12:46:04Z"
+  "checkedAt": "2026-12-28T17:38:46Z"
 }
