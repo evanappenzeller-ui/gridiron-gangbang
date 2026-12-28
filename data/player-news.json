@@ -1,6 +1,47 @@
 {
   "items": [
     {
+      "id": "b9209a34013c24c746fb",
+      "title": "Fantasy winners and losers: Perine, Pickens, JSN lead the way; CMC, Purdy flop",
+      "url": "https://www.espn.com/fantasy/football/story/_/page/FFSundayHighLows-50893066/nfl-week-16-fantasy-football-winners-losers-injuries-rankings-more",
+      "at": "2026-12-28T05:13:57Z",
+      "source": "ESPN",
+      "players": [
+        "Audric Estime",
+        "Brock Purdy",
+        "Caleb Douglas",
+        "Caleb Williams",
+        "Cam Ward",
+        "Christian McCaffrey",
+        "D'Andre Swift",
+        "Derrick Henry",
+        "Garrett Wilson",
+        "George Pickens",
+        "Jacory Croskey-Merritt",
+        "Jaxon Smith-Njigba",
+        "Jaylen Warren",
+        "Josh Jacobs",
+        "Justin Jefferson",
+        "Khalil Shakir",
+        "Kyle Monangai",
+        "Pat Bryant",
+        "Rhamondre Stevenson",
+        "Samaje Perine",
+        "Sean Tucker",
+        "Trey McBride"
+      ]
+    },
+    {
+      "id": "9a7aa96e36c513f4217f",
+      "title": "What are the longest field goals in NFL history?",
+      "url": "https://www.espn.com/nfl/story/_/id/40994229/what-longest-field-goals-nfl-history",
+      "at": "2026-12-28T05:05:37Z",
+      "source": "ESPN",
+      "players": [
+        "Evan McPherson"
+      ]
+    },
+    {
       "id": "9330f46fb7a91ca08693",
       "title": "Fantasy football buzz: Leading Week 16 scorers through SNF",
       "url": "https://www.espn.com/fantasy/football/story/_/id/40699880/fantasy-football-injuries-position-battles-nfl-news-analysis",
@@ -58,36 +99,6 @@
       "source": "ESPN",
       "players": [
         "Rashee Rice"
-      ]
-    },
-    {
-      "id": "b9209a34013c24c746fb",
-      "title": "Fantasy winners and losers: Perine, JSN lead the way; CMC, Purdy, McBride flop",
-      "url": "https://www.espn.com/fantasy/football/story/_/page/FFSundayHighLows-50893066/nfl-week-16-fantasy-football-winners-losers-injuries-rankings-more",
-      "at": "2026-12-28T02:15:49Z",
-      "source": "ESPN",
-      "players": [
-        "Audric Estime",
-        "Brock Purdy",
-        "Caleb Douglas",
-        "Caleb Williams",
-        "Cam Ward",
-        "Christian McCaffrey",
-        "D'Andre Swift",
-        "Derrick Henry",
-        "Garrett Wilson",
-        "Jacory Croskey-Merritt",
-        "Jaxon Smith-Njigba",
-        "Jaylen Warren",
-        "Josh Jacobs",
-        "Justin Jefferson",
-        "Khalil Shakir",
-        "Kyle Monangai",
-        "Pat Bryant",
-        "Rhamondre Stevenson",
-        "Samaje Perine",
-        "Sean Tucker",
-        "Trey McBride"
       ]
     },
     {
@@ -276,5 +287,5 @@
       ]
     }
   ],
-  "checkedAt": "2026-12-28T04:58:45Z"
+  "checkedAt": "2026-12-28T06:25:19Z"
 }
