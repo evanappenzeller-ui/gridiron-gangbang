@@ -1,7 +1,7 @@
 name: League-first checks
 on:
   push:
-    branches: ['codex/personal-team-games', 'codex/league-first-ui', 'claude/17-0-game-mode']
+    branches: ['codex/fantasy-hub-gamecenter', 'codex/league-first-ui', 'claude/17-0-game-mode']
   workflow_dispatch:
 permissions:
   contents: read
@@ -36,7 +36,11 @@ jobs:
         timeout-minutes: 1
         continue-on-error: true
       - run: pip install playwright
-      - run: python -m playwright install --with-deps chromium
+      - name: Use runner Chrome or install Chromium
+        run: |
+          if ! command -v google-chrome; then
+            python -m playwright install --with-deps chromium
+          fi
       - run: python tools/league-first/check-ui.py
       - uses: actions/upload-artifact@v4
         if: always()

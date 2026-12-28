@@ -30,6 +30,30 @@ def capture_layout(page, out, name, view, widths=(1440, 390)):
             await document.fonts.ready;
             await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
         }""")
+        if width in (390, 1440):
+            wallpaper = screen.evaluate(r"""async el => {
+                const style = getComputedStyle(el);
+                const urls = [...style.backgroundImage.matchAll(/url\("([^"]+)"\)/g)];
+                const url = urls.map(m => m[1]).find(src => src.includes('/wall-'));
+                const image = new Image();
+                if (url) {
+                    image.src = url;
+                    await image.decode().catch(() => {});
+                }
+                return {
+                    attachments: style.backgroundAttachment.split(/,\s*/),
+                    url, loaded: image.naturalWidth > 0 && image.naturalHeight > 0
+                };
+            }""")
+            # 'scroll' anchors the wallpaper to the screen's border, not its scrolling content.
+            assert set(wallpaper['attachments']) == {'scroll'} and wallpaper.get('url') and wallpaper['loaded'], (
+                f'{name} wallpaper at {width}px: {wallpaper}')
+            if width == 390 and screen.locator('.lt').count():
+                header = screen.locator('.lt').evaluate("""el => ({
+                    height: el.getBoundingClientRect().height,
+                    title: parseFloat(getComputedStyle(el.querySelector('.lt-title')).fontSize)
+                })""")
+                assert header['height'] <= 125 and header['title'] <= 34, f'{name} mobile header: {header}'
         # Playwright removes this presentation-only stylesheet immediately after capture.
         aliases = ''.join(f'.av[data-avk="{key}"] .av-mono {{font-size:0!important}}'
                           f'.av[data-avk="{key}"] .av-mono::after {{content:"{names[0][:2].upper()}";font-size:calc(var(--sz,32px)*.41)}}'
@@ -45,6 +69,13 @@ def capture_layout(page, out, name, view, widths=(1440, 390)):
             };
         }""")
         assert max(overflow.values()) <= 2, f'{name} overflow at {width}px: {overflow}'
+        if width == 390 and name in ('home-evan', 'league', 'parlay') and screen.evaluate("el=>el.scrollHeight-el.clientHeight>180"):
+            try:
+                screen.evaluate("el => el.scrollTo({top: el.clientHeight * .7, behavior: 'instant'})")
+                expect(screen.locator('.lt')).not_to_be_in_viewport()
+                page.screenshot(path=str(out / f'scrolled-{name}-{width}.png'), animations='disabled', style=aliases)
+            finally:
+                screen.evaluate("el => el.scrollTo({top: 0, behavior: 'instant'})")
 
 
 def week_fixture():
@@ -161,6 +192,9 @@ def check_team(page, profile, out):
         suggestion = screen.locator('.mt-advice [data-start="Jordan Addison"]')
         expect(suggestion).to_be_visible()
         capture_layout(page, out, 'my-team', 'my-team')
+        screen.locator('[data-mt-player="Pat Bryant"]').first.click()
+        expect(screen.locator('.mt-detail [data-option="Jordan Addison"]').first).to_be_visible()
+        capture_layout(page, out, 'compare', 'my-team', (390,))
         news.scroll_into_view_if_needed()
         page.screenshot(path=str(out / 'my-team-news.png'))
         screen.locator('[data-read-all]').click()
@@ -174,7 +208,7 @@ def check_team(page, profile, out):
             const {DATA} = await import('/js/core/data.js');
             DATA.seasons.find(s => s.inProgress).proj.teams.evan = saved;
         }""", projections)
-    screen.locator('[data-nav-back]').click()
+    page.locator('#tabbar [data-tab="puzzles"]').click()
     expect(page.locator('.v-overview:not([data-under]):not(.is-animating) [data-team-home]')).to_be_visible()
     if profile == 'evan':
         expect(link.locator('.mt-unread')).to_be_hidden()

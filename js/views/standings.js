@@ -1,5 +1,5 @@
-// League › Standings (#/league/standings, the League tab's first segment): power rankings and playoff odds for the
-// live season, the seasons rail, all-time list (FLIP on sort) or table, sort sheet.
+// League › Standings (#/league/standings, the League tab's first segment): season table, power rankings,
+// playoff odds, all-time list (FLIP on sort) or table, sort sheet.
 // A segment of league.js (the League tab root, which draws the large title and the segmented control):
 // {render, mount, unmount, show, me, actions, onAction}. The compact-bar Sort and table/list buttons show while this
 // segment does. Owner: LEAGUE (was the Standings tab root). Spec 7.9 + week-features contract (Power rankings,
@@ -121,23 +121,28 @@ function tableHtml(sort) {
     + `<tbody>${rows.map(r => trHtml(r, meId)).join('')}</tbody></table></div></div>`;
 }
 
-function seasonCard(s) {
-  if (s.live) {
-    const tw = Math.max(0, ...s.games.map(g => g.week));
-    return `<a class="std-scard is-live" href="#/standings/${s.year}" aria-label="${s.year} season, in progress, ${tw ? `through week ${tw}` : `no games yet`}">`
-      + `<span class="std-sy n3">${s.year}</span><span class="std-sbot std-sbot-live">${ui.badge('progress')}<span class="std-sthru">${tw ? `Through wk ${tw}` : `No games yet`}</span></span></a>`;
-  }
-  const c = s.champion;
-  if (!c) {
-    return `<a class="std-scard" href="#/standings/${s.year}" aria-label="${s.year} season"><span class="std-sy n3">${s.year}</span></a>`;
-  }
-  return `<a class="std-scard ${data.color(c).cls}" href="#/standings/${s.year}" aria-label="${s.year} season, won by ${esc(data.name(c))}">`
-    + `<span class="std-sy n3">${s.year}</span>`
-    + `<span class="std-sbot">${ui.avatar(c, {size: 24})}<span class="std-swho"><b>${esc(data.name(c))}</b>${ui.badge('champ')}</span></span></a>`;
-}
-function railHtml() {
-  if (!data.SEASONS.length) return '';
-  return `${ui.sectionHeader({title: 'Seasons'})}<div class="std-rail" data-hscroll data-enter role="list" aria-label="Seasons">${data.SEASONS.map(s => `<div role="listitem" class="std-li">${seasonCard(s)}</div>`).join('')}</div>`;
+function currentStandings() {
+  const season = data.SEASONS.find(s => s.live) || data.SEASONS[0];
+  if (!season) return '';
+  const {year, table} = season;
+  const me = data.me();
+  const rows = table.map(r => {
+    const url = '/managers/' + encodeURIComponent(r.id);
+    return `<tr data-nav="${url}"${r.id === me ? ' class="is-me"' : ''}>
+      <td>${r.seed}</td>
+      <th scope="row"><a href="#${url}">${ui.avatar(r.id,{size:24, you:r.id === me})}<span>${esc(data.name(r.id))}</span></a></th>
+      <td>${data.recStr(r.w, r.l, r.t)}</td><td>${data.fmt(r.pf)}</td><td>${data.fmt(r.pa)}</td>
+    </tr>`;
+  }).join('');
+  return `<section class="ex-now">
+    <div class="sh"><h2>${year} standings</h2><a href="#/standings/${year}">Season details ›</a></div>
+    ${rows ? `<table class="ex-table">
+      <caption class="sr-only">${year} regular season standings</caption>
+      <thead><tr><th scope="col">#</th><th scope="col">Manager</th><th scope="col">Record</th>
+        <th scope="col" aria-label="Points for">PF</th><th scope="col" aria-label="Points against">PA</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>` : '<p class="ex-note">Standings appear after the first results come in.</p>'}
+  </section>`;
 }
 
 function sortBtnLabel(sort) {
@@ -369,9 +374,9 @@ function toggleMore(ctx, st, which) {
 
 function bodyHtml(st) {
   return `<div class="hl-std">`
+    + currentStandings()
     + powerHtml(st)
     + oddsHtml(st)
-    + `<section class="std-seasons">${railHtml()}</section>`
     + `<section class="std-alltime"><div class="std-ah">${allHeader(st.sort)}</div><div class="std-all" data-view="${st.view}">${st.view === 'table' ? tableHtml(st.sort) : listHtml(st.sort)}</div></section>`
     + `</div>`;
 }
@@ -538,16 +543,12 @@ export function show(ctx) {
   if (st && !st.dead) syncTableEdges(st.el);
 }
 
-// 'me' (your highlight): rebuild, keeping sort, view, expanded lists and rail scroll. (A data reload swaps the whole
+// 'me' (your highlight): rebuild, keeping sort, view and expanded lists. (A data reload swaps the whole
 // segment in league.js, which keeps the same state; a new week re-derives the live season, so the odds run again.)
 export function me(ctx) {
   const st = S.get(ctx);
   if (!st || st.dead) return;
-  const rail = st.el.querySelector('.std-rail');
-  const rl = rail ? rail.scrollLeft : 0;
   st.el.innerHTML = bodyHtml(st);
-  const nr = st.el.querySelector('.std-rail');
-  if (nr) nr.scrollLeft = rl;
   syncTableEdges(st.el);
   kickOdds(ctx, st);
 }

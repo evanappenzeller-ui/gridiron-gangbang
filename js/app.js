@@ -1,11 +1,8 @@
 // Boot, router, history projection, tab bar (and its badges), transitions, swipe-back, scroll memory, view registry.
 // Owner: foundation (shell). Spec 3.2-3.5, 5.2, 11, 12; the five tabs of the tabs-v4 contract.
 //
-// TABS (id → root route · root view): puzzles /puzzles · puzzles (shown as Daily Games: the list of Daily Puzzles, 17-0, the Two-Minute Drill and Kick It, each game's page pushed over it), pickem /pickem · pickem, matchup /matchup · rivals,
-//   league /league/standings · league, draft /draft · moves, lay /lay · lay (the weekly parlay; the tab bar scrolls
-//   sideways past the fifth tab). The app opens on Puzzles (HOME): it is the history base,
-//   covers present over their route's tab (puzzle play/results over Puzzles; scouting/raids over The Keep in Daily Games),
-//   and Back from another tab's root lands on Puzzles.
+// TABS: Home (Game center at /puzzles for existing links), My Team, League, Parlay, More.
+//   Scores push over Home. Games are reachable from More; Back from a tab root lands on Home.
 //   Every root view draws its own large title with youButtonHTML() (views/you.js) in the trailing slot; a tap on any
 //   [data-you] opens the You sheet (delegated here). Tab badges: see "Tab badges" below (root views export badge()).
 //   A root view may also export warm(), called once at idle after launch (start()).
@@ -44,7 +41,7 @@ import {arcade, loadGame} from './core/arcade.js';
 
 import {newsFor} from './core/team-updates.js';
 
-export const APP_VERSION = '5.0';
+export const APP_VERSION = '6.0';
 
 // ============================================================================ Registry and routes
 // Routed views only. standings.js and the hall-*.js segments are League's sub-modules (league.js imports them).
@@ -72,7 +69,7 @@ export const REGISTRY = {
 
 };
 // The internal puzzles tab key is the league overview. Game pages live under More.
-const ALL_TABS = ['puzzles', 'live', 'league', 'lay', 'more'];
+const ALL_TABS = ['puzzles', 'team', 'league', 'lay', 'more'];
 const OWNER_TABS = [];
 export const TABS = ALL_TABS.filter(t => !OWNER_TABS.includes(t));
 /** Brings TABS (and the tab bar's buttons) in line with who this phone is. True if they changed. */
@@ -85,9 +82,9 @@ function syncTabs() {
 }
 export const ownerTab = t => OWNER_TABS.includes(t);
 const HOME = 'puzzles'; // the tab the app opens on: the history base, where Back from another tab's root lands
-const TAB_VIEW = {puzzles: 'overview', more: 'more', league: 'league', lay: 'lay', live: 'live'}; // root view ids
-const ROOTS = {puzzles: '/puzzles', pickem: '/pickem', matchup: '/matchup', league: '/league/standings', draft: '/draft', more: '/more', lay: '/lay', live: '/live'};
-const TAB_TITLES = {puzzles: 'Home', more: 'More', pickem: "Pick'em", matchup: 'Matchup', league: 'League', draft: 'Draft', lay: 'Parlay', live: 'Scores'};
+const TAB_VIEW = {puzzles: 'overview', more: 'more', league: 'league', lay: 'lay', team: 'my-team'}; // root view ids
+const ROOTS = {puzzles: '/puzzles', pickem: '/pickem', matchup: '/matchup', league: '/league/standings', draft: '/draft', more: '/more', lay: '/lay', team: '/my-team'};
+const TAB_TITLES = {puzzles: 'Home', more: 'More', pickem: "Pick'em", matchup: 'Matchup', league: 'League', draft: 'Draft', lay: 'Parlay', team: 'My Team'};
 // Old bare hashes (#daily, #records...) from the first app. Null prototype: '#constructor' is not a legacy hash.
 const LEGACY = Object.assign(Object.create(null), {daily: '/puzzles', records: '/league/records', trophies: '/league/trophies', standings: '/league/standings', rivals: '/matchup', moves: '/draft'});
 const PUZZLES = ['college', 'silhouette', 'mystery', 'journey', 'grid', 'plays', 'stats', 'connections', 'numbers', 'bonus']; // every day's steps are some of these (daily.SLUGS)
@@ -108,6 +105,8 @@ function matchSegs(p, q) {
   const R = (view, open, tab, params = {}, home) => ({view, open, tab, params, home: home || (tab === 'any' ? 'league' : tab)});
   const yr = x => /^\d{4}$/.test(x || '') ? Number(x) : null;
   switch (a) {
+    case 'overview':
+      return n === 1 ? {redirect:'/puzzles'} : null;
     case 'puzzles':
       if (n === 1) return R('overview', 'root', 'puzzles');
       if (n === 3 && b === 'play' && PUZZLES.includes(c)) return {...R('run', 'cover', 'more', {puzzle: c}), base:'/puzzles/daily'};
@@ -123,7 +122,7 @@ function matchSegs(p, q) {
       if (n === 2 && ['17-0','drill','kick','return','blitz'].includes(b)) return R(b, 'push', 'more');
       return null;
     case 'my-team':
-      return n === 1 ? R('my-team', 'push', 'any', {}, 'puzzles') : null;
+      return n === 1 ? R('my-team', 'root', 'team') : null;
     case 'more':
       return n === 1 ? R('more', 'root', 'more') : null;
     case 'pickem':
@@ -131,9 +130,9 @@ function matchSegs(p, q) {
       if (n === 1) return R('pickem', 'push', 'more');
       return null;
     case 'matchup': {
-      if (n === 1) return R('rivals', 'push', 'live');
+      if (n === 1) return R('rivals', 'push', 'puzzles');
       const pr = n === 2 ? pairOf(b) : null;
-      return pr ? R('rivals', 'push', 'live', pr) : null;
+      return pr ? R('rivals', 'push', 'puzzles', pr) : null;
     }
     case 'league':
       // One root with a segmented control: Standings · Seasons · Trophies · Records · Shame (?y= on Shame and Seasons).
@@ -158,10 +157,10 @@ function matchSegs(p, q) {
       return null;
     case 'live':
       // Live (views/live.js): the week's games, top performers and PPR stats.
-      if (n === 1) return R('live', 'root', 'live');
+      if (n === 1) return R('live', 'push', 'puzzles');
       // A game's own page (views/game.js): #/live/game/nfl/401873075, #/live/game/cfb/401856753. Pushed over the Scores
       // tab (a cold link sits on it); the view checks the id (a bad one says so).
-      if (n === 4 && b === 'game' && (c === 'nfl' || c === 'cfb') && /^[0-9]{1,12}$/.test(d || '')) return R('game', 'push', 'live', {league: c, id: d});
+      if (n === 4 && b === 'game' && (c === 'nfl' || c === 'cfb') && /^[0-9]{1,12}$/.test(d || '')) return R('game', 'push', 'puzzles', {league: c, id: d});
       return null;
     case 'realm':
       // Existing realm links keep working. Scouting and raids return to The Keep, including from a cold link.
@@ -222,8 +221,8 @@ function matchSegs(p, q) {
       // Press Room: #/press (the archive, latest presser featured), #/press/2026-w4 (that week's presser featured: the
       // share link). Pushed on any tab; a cold link sits on Matchup (its Press Room card). The view checks the key
       // (an unknown one lands on the archive with a toast).
-      if (n === 1) return R('press', 'push', 'any', {}, 'live');
-      if (n === 2 && b) return R('press', 'push', 'any', {key: b}, 'live');
+      if (n === 1) return R('press', 'push', 'any', {}, 'puzzles');
+      if (n === 2 && b) return R('press', 'push', 'any', {key: b}, 'puzzles');
       return null;
     case '_kit':
       if (n === 1) return {redirect: '/puzzles'};
@@ -1489,17 +1488,17 @@ function updateTabBar(T, {animate = true} = {}) {
   }
 }
 // ============================================================================ Tab badges
-// Home represents unread roster news. The internal tab id survives old deep links.
-const BADGE_TABS = ['puzzles','lay'];
+// Unread news is attached to the roster tab.
+const BADGE_TABS = ['team','lay'];
 function badgeOf(T) {
-  if (T === 'puzzles') return !!data.me() && newsFor(data.me()).items.some(x => !x.read);
+  if (T === 'team') return !!data.me() && newsFor(data.me()).items.some(x => !x.read);
   const ns = modNS.get(TAB_VIEW[T]);
   return !!ns?.badge?.();
 }
 function badgeLabel(T, on) {
   const base = TAB_TITLES[T];
   if (!on) return base;
-  return T === 'puzzles' ? base + ', unread player news' : base + ', new';
+  return T === 'team' ? base + ', unread player news' : base + ', new';
 }
 let badgeQueued = false;
 function updateBadges() {

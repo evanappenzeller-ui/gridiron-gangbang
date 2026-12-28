@@ -13,7 +13,7 @@ const games = [
   ['keep','Keepfall','keep']
 ];
 const groups = [
-  ['League activity', [['/my-team','My team','Lineup advice and news for your players.'],['/pickem','Pick’em','NFL and college picks.'],['/matchup','Matchup of the Week','Vote, compare rivals and revisit results.']]],
+  ['League activity', [['/live','Scores','League matchups, NFL and college football.'],['/pickem','Pick’em','NFL and college picks.'],['/matchup','Matchup of the Week','Vote, compare rivals and revisit results.']]],
   ['History & media', [['/draft','Draft & transactions','Draft classes, trades and roster moves.'],['/league/seasons','Season archive','Final standings and playoff brackets.'],['/league/records','Record book','All-time leaders and league records.'],['/puzzles/media','Media Room','Press conferences and league videos.']]]
 ];
 

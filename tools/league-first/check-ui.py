@@ -1,5 +1,5 @@
 """Browser regression checks using local fixtures. All external requests are blocked; no production writes."""
-import functools, http.server, json, threading
+import functools, http.server, json, threading, shutil
 from datetime import datetime, timezone
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -58,26 +58,44 @@ def check_games(page,profile):
    raise
 
 with sync_playwright() as p:
- browser=p.chromium.launch(headless=True)
+ browser=p.chromium.launch(headless=True, executable_path=shutil.which('google-chrome'))
  for profile in ['evan','mason','none']:
   context=browser.new_context(viewport={'width':1440,'height':1000},service_workers='block',timezone_id='America/Phoenix')
   context.route('**/*',lambda r:r.continue_() if r.request.url.startswith(URL+'/') and '/audio/' not in r.request.url else r.abort())
   setup_team(context)
-  context.add_init_script("localStorage.setItem('gg-welcome','1');localStorage.setItem('gg-me',"+json.dumps(profile)+");localStorage.setItem('gg-dev-lay',JSON.stringify({'2025-w17':{evan:{by:'evan',bet:'Archive-only leg: Eagles win',nick:'Evan',me:'evan',at:1}}}));")
+  fixtures = {
+   '2025-w17': {'evan':dict(by='evan',bet='Archive-only leg: Eagles win',nick='Alex',me='evan',at=1)},
+   '2026-w16': {who:dict(by=who,bet=bet,nick=DEMO[who][0],me=who,at=1)
+                for who, bet in [('corbin','Justin Jefferson 5+ receptions'), ('ben','Vikings win'), ('jackson','Bo Nix 200+ passing yards')]}
+  }
+  context.add_init_script("localStorage.setItem('gg-welcome','1');localStorage.setItem('gg-me',"+json.dumps(profile)+");localStorage.setItem('gg-dev-lay',"+json.dumps(json.dumps(fixtures))+");")
   page=context.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
   page.clock.set_fixed_time(datetime(2026,12,27,12,tzinfo=timezone.utc))
   page.goto(URL,wait_until='networkidle');page.wait_for_selector('.fh-overview')
   assert page.locator('#tabbar button.tab').count()==5
   assert all(page.locator('#tabbar .tab-lb').nth(i).is_visible() for i in range(5))
-  assert 'league overview' in page.locator('body').inner_text().lower()
-  assert page.locator('.fh-table tbody tr').count()==12
+  page.wait_for_selector('.sb-feature')
+  assert page.locator('[data-match]').count()>=1
+  assert page.locator('[data-match][aria-pressed=true]').count()==1
   if profile!='none':
    page.wait_for_selector('[data-team-home] .mt-unread')
-   page.locator('#tabbar [data-tab="puzzles"] .tab-dot').wait_for(state='visible',timeout=5000)
+   page.locator('#tabbar [data-tab="team"] .tab-dot').wait_for(state='visible',timeout=5000)
   capture_layout(page,OUT,f'home-{profile}','overview',(1440,320,390))
+  if profile=='evan':
+   other=page.locator('.sb-game').nth(1)
+   selected=other.get_attribute('data-match')
+   other.click()
+   page.wait_for_function("id => document.querySelector('.sb-game[aria-pressed=true]').dataset.match===id",arg=selected)
+   page.locator('.sb-feature a[href^="#/live?match="]').click()
+   page.wait_for_selector('.sh-ll')
+   assert page.locator('.sh-ll .ll-lu-w').is_visible()
+   page.keyboard.press('Escape')
+   page.locator('.v-live [data-nav-back]').click()
+   page.wait_for_selector('.v-overview:not([data-under]) .sb-feature')
+   page.locator('.sb-game').first.click()
   check_team(page,profile,OUT)
-  if profile=='evan': page.locator('#tabbar [data-tab="puzzles"] .tab-dot').wait_for(state='hidden',timeout=5000)
-  page.locator('#tabbar [data-tab="live"]').click();page.wait_for_url('**/#/live')
+  if profile=='evan': page.locator('#tabbar [data-tab="team"] .tab-dot').wait_for(state='hidden',timeout=5000)
+  page.locator('.sb-head [href="#/live"]').click();page.wait_for_url('**/#/live')
   page.wait_for_selector('.v-live [data-ll-g]')
   if profile!='none':
    assert page.locator('.v-live .sc-mine [data-ll-g]').count()==1
@@ -87,7 +105,43 @@ with sync_playwright() as p:
    capture_layout(page,OUT,'scores','live',(1440,320,390))
    assert page.locator('[data-lg-mode]').evaluate_all("""tabs => tabs.every(t=>t.innerText.trim()===t.getAttribute('aria-label')&&getComputedStyle(t,'::after').content==='none')""")
   page.locator('#tabbar [data-tab="league"]').click();page.wait_for_url('**/#/league/standings');page.wait_for_selector('.v-league .hl-body')
-  if profile=='evan': capture_layout(page,OUT,'league','league',(1440,320,390))
+  page.wait_for_selector('.v-league .ex-now tbody tr')
+  assert page.locator('.v-league .ex-now tbody tr').count()==len(DEMO)
+  selected=page.locator('.v-league .ex-now tr.is-me')
+  if profile=='none': assert not selected.count()
+  else: assert DEMO[profile][0] in selected.inner_text()
+  if profile=='evan':
+   capture_layout(page,OUT,'league','league',(1440,320,390))
+   for tab in ('rivalries','finder','rewind'):
+    page.locator(f'.ex-tabs [data-value="{tab}"]').click()
+    page.wait_for_selector('.ex-view')
+    if tab=='rivalries':
+     page.select_option('.ex-a select','evan')
+     page.select_option('.ex-b select','corbin')
+     page.wait_for_selector('.ex-series')
+     page.locator('.ex-story').filter(has_text='0.08').wait_for()
+     page.select_option('.ex-scope select','all')
+     assert page.locator('a.ex-game').count()>=10
+     page.select_option('.ex-scope select','regular')
+    elif tab=='finder':
+     page.wait_for_selector('.ex-q select')
+     assert page.locator('a.ex-game').count()>=7
+     page.select_option('.ex-q select','close')
+     page.locator('.ex-margin').filter(has_text='0.04').first.wait_for()
+    else:
+     page.select_option('.ex-y select','2024')
+     page.wait_for_url('**/*y=2024*')
+     page.select_option('.ex-w select','9')
+     page.get_by_text('Week 9 results',exact=True).wait_for()
+     assert page.locator('.ex-table tbody tr').count()==12
+    capture_layout(page,OUT,tab,'league',(1440,320,390))
+   game=page.locator('.ex-view a.ex-game').first
+   game.click()
+   page.wait_for_selector('.v-overview .sb-feature')
+   assert page.locator('.sb-tools [data-week]').input_value()=='9'
+   assert page.locator('.sb-tools [data-season]').input_value()=='2024'
+   page.locator('.sb-tools a').click()
+   page.wait_for_selector('.sb-tools [data-week] option:checked[value="16"]',state='attached')
   page.evaluate("location.hash='/league/seasons?y=2025'")
   page.wait_for_selector('.v-league .ls-full[href="#/standings/2025"]')
   assert "didn't load" not in page.locator('body').inner_text()
@@ -96,6 +150,17 @@ with sync_playwright() as p:
   page.wait_for_selector('.v-lay .ly-entry')
   if profile=='evan':
    capture_layout(page,OUT,'parlay','lay',(1440,320,390))
+   page.locator('[data-ly-filter="open"]').click()
+   assert page.locator('.v-lay [data-ly-leg]').count()==3
+   page.locator('.v-lay [data-ly-leg] summary').first.click()
+   page.wait_for_selector('.v-lay [data-ly-leg][open]')
+   page.locator('[data-ly-filter="hit"]').click()
+   assert not page.locator('.v-lay [data-ly-leg]').count()
+   page.locator('[data-ly-filter="all"]').click()
+   page.locator('[data-ly-panel="stats"]').click()
+   page.wait_for_selector('.ly-board')
+   capture_layout(page,OUT,'stats','lay',(1440,390))
+   page.locator('[data-ly-panel="week"]').click()
    page.locator('.ly-in').fill('Draft for Evan')
    for manager in ('mason', 'none', 'evan'):
     page.evaluate("async id => (await import('/js/core/data.js')).setMe(id)", manager)

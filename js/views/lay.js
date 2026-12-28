@@ -1,8 +1,5 @@
-// The Lay tab root (#/lay): the league's weekly 12-leg parlay. Every manager submits one leg; the lowest scorer of the
-// previous fantasy week places it for $5 (the placer comes from league.json: the lowest regular-season score of week
-// N-1, unless the week in data/lay.json names one). Sections: this week's slip (who places it, the legs in so far),
-// season tiles, each manager's leg record (compact), how often each kind of bet hits (anytime TDs, player props,
-// spreads, moneylines, totals), then every week's slip with its hits and the legs that busted it.
+// Weekly parlay (#/lay). Display the current slip first; history and season stats
+// are separate views of the same merged league file and live submissions.
 // Data: data/lay.json {stake, legs, weeks: [{year, week, placer?, legs: [{by, for?, bet, hit: true|false|null, stat?}]}]}.
 // stat: what a settled leg came to ("1 catch for 7 yds", "Bears won 23–12"), shown under it like the tracker's note.
 // A leg with `for` was submitted by `by` in another manager's slot: it counts on `by`'s record.
@@ -146,180 +143,162 @@ function markOf(l) {
   if (l.hit === false) return `<span class="ly-mark is-miss">${ui.icon('x', {label: 'Missed'})}</span>`;
   return `<span class="ly-mark is-live">${ui.icon('clock', {label: 'Pending'})}</span>`;
 }
-function legRow(l, me) {
+// A filed pick can have a substitute; a live one can have been entered by an admin.
+function credit(l) {
   const by = l.live && l.me !== l.by ? (l.me ? data.name(l.me) : l.nick) : '';
-  const who = data.name(l.by) + (l.for ? ` · for ${data.name(l.for)}` : '') + (by ? ` · entered by ${by}` : '')
-    + (l.trk && l.trk.note ? ` · ${l.trk.note}` : l.stat ? ` · ${l.stat}` : '');
-  const bet = (l.live && track.describe(l.bet, weekGames())) || l.bet;
-  return ui.row({lead: ui.avatar(l.by, {size: 32, you: l.by === me}), title: bet || '—', sub: who, trail: markOf(l), me: l.by === me,
-    cls: 'ly-leg' + (l.hit === false ? ' ly-busted' : '')});
+  return [l.for && 'For ' + data.name(l.for), by && 'Entered by ' + by].filter(Boolean).join(' · ');
 }
-// Managers who haven't sent a leg yet this week (a leg in someone's slot covers that slot).
-function missingOf(w) {
-  const covered = new Set(legsOf(w).map(l => l.for || l.by));
-  return data.ids.filter(id => !covered.has(id));
-}
-function statusPill(w) {
-  const st = statusOf(w), t = tally(w);
-  if (st === 'hit') return ui.pill('Cashed', {tone: 'gold', icon: 'crown'});
-  if (st === 'bust') return ui.pill(`Busted · ${t.hit}/${t.n}`, {tone: 'wrong'});
-  if (!activeWeek()) return ui.pill('Archived', {tone:'neutral'});
-  if (live.isClosed(w.year,w.week) && st === 'open') return ui.pill('Closed', {tone:'neutral', icon:'lock'});
-  if (st === 'live') return ui.pill(`Live · ${t.hit}/${t.n}`, {tone: 'tint'});
-  return ui.pill('Legs due', {tone: 'neutral', icon: 'clock'});
-}
-function placerLine(w) {
-  const p = placerOf(w);
-  if (!p) return '';
-  const why = p.pts != null ? `lowest score in Week ${w.week - 1} (${data.fmt(p.pts)})` : 'placing it';
-  return `<p class="ly-placer">${ui.avatar(p.id, {size: 24})}<span><b>${esc(data.name(p.id))}</b> places it · ${esc(why)}</span></p>`;
-}
-
-// The slip the top card is about: the live week (legs being entered), else the file's last week.
 function currentWeek() {
   const lw = activeWeek();
-  const w = lw && WEEKS.find(x => x.year === lw.year && x.week === lw.week);
-  return w || (WEEKS.length ? WEEKS[WEEKS.length - 1] : null);
+  return lw && WEEKS.find(w => w.year === lw.year && w.week === lw.week);
 }
 const legOf = (w, id) => w ? legsOf(w).find(l => (l.for || l.by) === id) || null : null;
+const missingOf = w => data.ids.filter(id => !legOf(w, id));
 
-// noLegs: the legs show in the tracker preview below instead.
-function heroHTML(me, {noLegs} = {}) {
-  const w = currentWeek();
-  if (!w) return '';
-  const st = statusOf(w), t = tally(w), size = SIZE();
-  let body = '';
-  if (st === 'open' || t.n < size) {
-    const miss = missingOf(w);
-    body += `<div class="ly-meter" role="img" aria-label="${t.n} of ${size} legs in"><i style="--f:${Math.min(1, t.n / size)}"></i></div>`
-      + `<p class="ly-meter-lb"><b>${t.n} of ${size}</b> legs in</p>`;
-    if (activeWeek() && miss.length) body += `<p class="ly-waiting">Waiting on ${esc(miss.map(data.name).join(', '))}</p>`;
-  }
-  if (t.n && !noLegs) body += ui.group(legsOf(w).map(l => legRow(l, me)).join(''), {cls: 'ly-legs'});
-
-  return `<section class="card card-hero ly-hero ly-${st}" aria-label="Week ${w.week}">`
-    + `<div class="ly-hero-top"><p class="card-ovl">${activeWeek() ? 'This week' : w.year + ' archive'} · Week ${w.week}</p>${statusPill(w)}</div>`
-    + `<h2 class="card-title">${!activeWeek() ? 'Saved slip' : st === 'open' ? 'Get your legs in' : st === 'hit' ? 'It hit.' : st === 'bust' ? 'Busted.' : 'Sweating it'}</h2>`
-    + placerLine(w) + body + `</section>`;
-}
-
-// The live tracker, laid out like a sportsbook slip: one card, the legs grouped under their game (the teams, the
-// score and the clock, or the kickoff), each leg a status ring, the pick in bold and its market, then who it's for and
-// where it stands ("38 rec yds · needs 50+") with a thin bar toward the number. Scored by core/laytrack.js; a result
-// in data/lay.json wins. Once legs close (Sunday 1:00 PM ET, the main slate) it leads the tab.
-const ST_TXT = {live: 'Live', pre: 'Not started', na: 'Not tracked', hit: 'Hit', miss: 'Missed'};
+const ST_TXT = {live: 'Live', pre: 'Open', na: 'Untracked', hit: 'Hit', miss: 'Miss'};
 const ORDER = {live: 0, pre: 1, na: 2, hit: 3, miss: 4};
 function trackRows(w) {
-  return legsOf(w).map(l => ({l, r: settled(l) && !l.auto ? {st: l.hit ? 'hit' : 'miss', note: l.stat || 'Settled by the league'} : (l.trk || {st: 'pre', note: 'Waiting on the games'})}));
+  return legsOf(w).map(l => ({l, r: settled(l) && !l.auto
+    ? {st: l.hit ? 'hit' : 'miss', note: l.stat || 'Settled by the league'}
+    : (l.trk || {st: 'pre', note: l.stat || 'Waiting for game data'})}));
 }
 function barHTML(r) {
   if (r.v == null || r.n == null || !(r.n > 0) || r.st === 'hit' || r.st === 'miss') return '';
   const f = Math.max(0, Math.min(1, r.v / r.n));
-  return `<div class="lv-bar${r.op === 'lt' && r.v >= r.n ? ' is-over' : ''}" role="img" aria-label="${esc(`${r.v} of ${r.n}`)}"><i style="--f:${f}"></i></div>`;
+  return `<span class="lv-bar" role="img" aria-label="${esc(`${r.v} of ${r.n}`)}"><i style="--f:${f}"></i></span>`;
 }
-const RING = {hit: 'check', miss: 'x'};
-// What's left of a leg's note once the game header has the score and the clock.
-function legNote(r) {
-  if (r.st === 'pre') return '';
-  return String(r.note || '').split(' · ').filter(x => x && !/^(Q\d|QOT|Half|Final|Live)\b/.test(x) && !/^[A-Z]{2,3} \d+–\d+ [A-Z]{2,3}$/.test(x) && !/^[A-Z]{2,3} ([+−]?[\d.]+|PK)$/.test(x)).join(' · ');
-}
+
 function slipLeg({l, r}, me) {
-  const g = r.game, games = g ? [g] : weekGames();
-  const parts = track.slipParts(l.bet, games);
-  const adminEdit = l.live && live.isAdmin(me) ? `<button type="button" class="lv-edit" data-ly-admin-edit="${esc(l.by)}" aria-label="Edit ${esc(data.name(l.by))}\u2019s leg">Edit</button>` : '';
-  const bet = parts ? `<b>${esc(parts.pick)}</b><span class="lv-sep" aria-hidden="true">|</span>${esc(parts.market)}` : `<b>${esc(l.bet || '—')}</b>`;
-  const note = legNote(r);
-  const ring = `<span class="lv-ring is-${r.st}" aria-hidden="true">${RING[r.st] ? ui.icon(RING[r.st]) : ''}</span>`;
-  const label = `${data.name(l.by)}: ${parts ? parts.pick + ' ' + parts.market : l.bet}. ${ST_TXT[r.st]}. ${r.note || ''}`;
-  return `<li class="lv-leg is-${r.st}${l.by === me ? ' is-me' : ''}" aria-label="${esc(label)}">${ring}`
-    + `<div class="lv-lm"><p class="lv-lt">${bet}</p>`
-    + `<p class="lv-ls"><span class="lv-who">${esc(data.name(l.by))}${l.for ? ` for ${esc(data.name(l.for))}` : ''}</span>${note ? ` · ${esc(note)}` : ''}</p>`
-    + barHTML(r) + `</div>${adminEdit}</li>`;
+  const slot = l.for || l.by, g = r.game;
+  const parts = track.slipParts(l.bet, g ? [g] : weekGames());
+  const canEdit = l.live && live.isAdmin(me);
+  const attribution = credit(l);
+  const note = l.stat || r.note;
+  const game = g ? `${g.away.abbr} @ ${g.home.abbr} · ${track.gameClock(g)}` : '';
+  const source = l.auto ? 'Provisional result from ESPN' : settled(l) ? 'League result' :
+    r.st === 'na' ? 'No automatic result available' : g ? 'Tracked by ESPN' : 'Awaiting game data';
+  return `<li><details class="sl-pick" data-ly-leg="${esc(slot)}">
+    <summary>${ui.avatar(l.by, {size: 32, you: slot === me})}
+      <span class="sl-pick-text">
+        <span class="sl-by">${esc(data.name(l.by))}${slot === me ? ' · You' : ''}${attribution ? ' · ' + esc(attribution) : ''}</span>
+        <strong>${esc(l.bet)}</strong>
+        ${note && r.st !== 'pre' ? `<span class="sl-progress">${esc(note)}</span>` : ''}
+        ${barHTML(r)}
+      </span>
+      <span class="sl-result is-${r.st}">${ST_TXT[r.st]}</span>
+      ${ui.icon('chevron-down', {size: 16, cls:'sl-arrow'})}
+    </summary>
+    <div class="sl-info">
+      ${parts ? `<p>${esc(parts.market)} · ${esc(parts.pick)}</p>` : ''}
+      ${game ? `<p>${esc(game)}</p>` : ''}
+      <p>${esc(source)}</p>
+      ${canEdit ? `<button type="button" data-ly-admin-edit="${esc(l.by)}">Edit ${esc(data.name(l.by))}’s leg</button>` : ''}
+    </div>
+  </details></li>`;
 }
+
 function gameHead(g) {
-  if (!g) return `<p class="lv-gh"><span class="lv-gt">Not matched to a game yet</span></p>`;
-  const side = t => `${esc(t.abbr)} ${esc(t.short || '')}${g.state === 'pre' ? '' : ` <span class="n5">${t.score || 0}</span>`}`;
-  const st = g.state === 'in' ? ' is-live' : g.state === 'post' ? ' is-final' : '';
-  return `<p class="lv-gh"><span class="lv-gt">${side(g.away)} @ ${side(g.home)}</span><span class="lv-gc${st}">${esc(track.gameClock(g))}</span></p>`;
+  if (!g) return '';
+  const side = t => esc(t.abbr) + (g.state === 'pre' ? '' : ` ${t.score || 0}`);
+  return `<h3 class="sl-game">${side(g.away)} @ ${side(g.home)} <span>${esc(track.gameClock(g))}</span></h3>`;
 }
-// preview: before legs close, under the week card (no placer line: the card above has it).
-function trackerHTML(w, me, {preview} = {}) {
-  const rows = trackRows(w), n = k => rows.filter(x => x.r.st === k).length;
-  const hit = n('hit'), miss = n('miss'), going = n('live'), left = rows.length - hit - miss - going, st = statusOf(w);
-  // Games in kickoff order (live ones first); legs we can't place on a game last.
+
+function trackerHTML(w, me, filter = 'all') {
+  const rows = trackRows(w), missing = missingOf(w);
+  const filters = [
+    ['all', 'All', rows],
+    ['open', 'Open', rows.filter(x => !settled(x.l))],
+    ['hit', 'Hit', rows.filter(x => x.l.hit === true)],
+    ['miss', 'Miss', rows.filter(x => x.l.hit === false)]
+  ];
+  const switches = filters.map(([id, label, list]) =>
+    `<button type="button" data-ly-filter="${id}" aria-pressed="${id === filter}">${label} <b>${list.length}</b></button>`).join('');
   const groups = new Map();
-  rows.forEach(x => { const k = x.r.game ? x.r.game.id : ''; if (!groups.has(k)) groups.set(k, {g: x.r.game || null, rows: []}); groups.get(k).rows.push(x); });
+  for (const row of filters.find(([id]) => id === filter)[2]) {
+    const g = row.r.game, key = g?.id;
+    if (!groups.has(key)) groups.set(key, {g, rows: []});
+    groups.get(key).rows.push(row);
+  }
   const rank = g => !g ? 3 : g.state === 'in' ? 0 : g.state === 'pre' ? 1 : 2;
   const list = [...groups.values()].sort((a, b) => rank(a.g) - rank(b.g) || (a.g && b.g ? a.g.kickoff - b.g.kickoff : 0));
-  const body = list.map(G => `<div class="lv-game">${gameHead(G.g)}<ul class="lv-legs">`
-    + G.rows.sort((a, b) => ORDER[a.r.st] - ORDER[b.r.st] || data.name(a.l.by).localeCompare(data.name(b.l.by))).map(x => slipLeg(x, me)).join('')
-    + `</ul></div>`).join('');
-  const p = placerOf(w);
-  const pill = st === 'bust' ? ['Busted', 'wrong'] : st === 'hit' ? ['Cashed', 'gold'] : going || hit ? ['Live', 'tint'] : ['Open', 'neutral'];
-  const counts = [hit && `${hit} hit`, going && `${going} live`, left && `${left} to go`, miss && `${miss} missed`].filter(Boolean).join(' · ');
-  return `<section class="card card-hero lv-slip is-${st}" aria-label="Live tracker">`
-    + `<div class="lv-sh"><span class="lv-tag">Week ${w.week}</span><h2 class="lv-head">Live Tracker</h2>${ui.pill(pill[0], {tone: pill[1]})}</div>`
-    + `<p class="lv-meta"><b>${rows.length} ${rows.length === 1 ? 'Leg' : 'Legs'}</b><span class="lv-sep" aria-hidden="true">|</span>Wager <b>${money(STAKE())}</b>`
-    + (p && !preview ? `<span class="lv-sep" aria-hidden="true">|</span>${esc(data.name(p.id).split(' ')[0])} places it` : '') + `</p>`
-    + (counts ? `<p class="lv-counts">${esc(counts)}</p>` : '')
-    + `<div class="lv-games">${body}</div></section>`;
+  const picks = list.map(group => gameHead(group.g) + '<ul class="sl-list">' +
+    group.rows.sort((a, b) => ORDER[a.r.st] - ORDER[b.r.st] || data.name(a.l.by).localeCompare(data.name(b.l.by)))
+      .map(x => slipLeg(x, me)).join('') + '</ul>').join('');
+  const closed = live.isClosed(w.year, w.week);
+  const waiting = filter === 'all' && missing.length ? `
+    <h3 class="sl-game">${closed ? 'No submission' : 'Waiting on'} <span>${missing.length} of ${SIZE()}</span></h3>
+    <ul class="sl-wait">${missing.map(id => `<li>${ui.avatar(id, {size: 28, you: id === me})}
+      <span>${esc(data.name(id))}${id === me ? ' · You' : ''}</span>
+      ${id === me && (!closed || live.isAdmin(me)) ? '<button type="button" data-ly-mine>Add leg</button>' :
+        live.isAdmin(me) ? `<button type="button" data-ly-admin-edit="${esc(id)}" aria-label="Add leg for ${esc(data.name(id))}">Add leg</button>` : ''}
+    </li>`).join('')}</ul>` : '';
+  const empty = {all: 'No submissions yet.', open: 'No open legs.', hit: 'No hits yet.', miss: 'No misses yet.'};
+  return `<section class="sl-track" aria-label="Weekly legs">
+    <div class="sl-filters" role="group" aria-label="Filter submitted legs">${switches}</div>
+    ${picks || (!waiting ? `<p class="sl-empty" role="status">${empty[filter]}</p>` : '')}
+    ${waiting}
+  </section>`;
 }
 
-// "Your leg": enter, change or remove your leg for the live week (or someone else's: st.target).
-// bare: the "Your leg" part only (sub-headed), for the combined week card (weekCardHTML).
-function entryHTML(st, me, {bare} = {}) {
-  const lw = activeWeek();
-  if (!lw) return '';
-  const w = WEEKS.find(x => x.year === lw.year && x.week === lw.week);
-  const shut = live.isClosed(lw.year, lw.week), admin = live.isAdmin(me);
-  const closed = shut && !admin; // the admin can still change legs after they close
+function weekHTML(w, me, st) {
+  const t = tally(w), p = placerOf(w), closed = live.isClosed(w.year, w.week);
+  const status = t.miss ? 'Busted' : t.hit >= SIZE() ? 'Cashed' : closed ? 'Closed' : 'Closes';
+  const deadline = status === 'Closes' ? ' ' + esc(live.closeText(w.year, w.week)) : '';
+  const slots = Array.from({length: SIZE()}, (_, i) => {
+    const leg = w.legs[i];
+    return `<i class="${!leg ? '' : !settled(leg) ? 'is-in' : leg.hit ? 'is-hit' : 'is-miss'}"></i>`;
+  }).join('');
+  const why = p?.pts != null ? ` · Week ${w.week - 1} low: ${data.fmt(p.pts)}` : '';
+  const placement = p ? `<b>${esc(data.name(p.id))}</b> places it${why}` : 'Lowest scorer places the bet';
+  return `<div class="sl-week">
+    <section class="sl-summary" aria-label="Week ${w.week} status">
+      <div class="sl-count"><h2>${t.n} <span>of ${SIZE()} legs in</span></h2><span>${status}${deadline}</span></div>
+      <div class="sl-meter" aria-hidden="true">${slots}</div>
+      <p>${money(STAKE())} stake · ${placement}</p>
+    </section>
+    ${entryHTML(st, me)}
+    ${trackerHTML(w, me, st.filter)}
+  </div>`;
+}
+
+// All changes flow through core/lay.js, including edits made by a league admin.
+function entryHTML(st, me) {
+  const w = currentWeek();
+  const admin = live.isAdmin(me), closed = live.isClosed(w.year, w.week) && !admin;
   const target = st.target || me;
   const leg = legOf(w, target);
-  const ovl = `<p class="card-ovl">Week ${lw.week} · ${shut ? 'Legs closed' : 'Closes ' + esc(live.closeText(lw.year, lw.week))}${admin ? ' · Admin' : ''}</p>`;
-  // Only the admin enters or changes someone else's leg.
   const forLink = !admin ? '' : st.target && st.target !== me
-    ? `<button type="button" class="btn btn-plain ly-for" data-ly-mine>Back to your leg</button>`
-    : `<button type="button" class="btn btn-plain ly-for" data-ly-for>Edit someone else\u2019s leg</button>`;
+    ? '<button type="button" class="ly-for" data-ly-mine>Back to your leg</button>'
+    : '<button type="button" class="ly-for" data-ly-for>Edit another leg</button>';
   let inner;
   if (!target) {
-    inner = `<h2 class="card-title">Add your leg</h2>`
-      + `<div class="ly-acts">${ui.button({label: 'Pick who you are', kind: 'primary', size: 's', attrs: {'data-you': ''}})}</div>`;
+    inner = closed ? 'Entries closed' : ui.button({label: 'Pick who you are', kind: 'primary', size: 's', attrs: {'data-you': ''}});
   } else if (leg && (!st.editing || closed || !leg.live)) {
-    const mine = target === me;
-    inner = `<h2 class="card-title">${mine ? 'Your leg' : esc(data.name(target)) + '\u2019s leg'}</h2>`
-      + ui.group(legRow(leg, me), {cls: 'ly-legs ly-mine'})
-      + (closed || !leg.live ? '' : `<div class="ly-acts">${ui.button({label: 'Edit', kind: 'secondary', size: 's', attrs: {'data-ly-edit': ''}})}${ui.button({label: 'Remove', kind: 'plain', size: 's', attrs: {'data-ly-remove': ''}})}</div>`);
+    const label = target === me ? 'Your leg' : data.name(target) + '’s leg';
+    inner = `<div class="sl-saved">${markOf(leg)}<div><small>${esc(label)}</small><strong>${esc(leg.bet)}</strong></div></div>`
+      + (closed || !leg.live ? '' : `<div class="sl-actions">
+        <button type="button" data-ly-edit>Edit</button><button type="button" data-ly-remove>Remove</button>
+      </div>`);
   } else if (closed) {
-    inner = `<h2 class="card-title">${target === me ? 'No leg from you' : 'No leg from ' + esc(data.name(target))}</h2><p class="card-body">Legs for Week ${lw.week} closed ${esc(live.closeText(lw.year, lw.week))}.</p>`;
+    inner = '<p>No leg submitted before the deadline.</p>';
   } else {
-    const val = st.draft != null ? st.draft : (leg ? leg.bet : '');
-    inner = `<h2 class="card-title">${target === me ? 'Your leg' : 'Leg for ' + esc(data.name(target))}</h2>`
-      + `<form class="ly-form" data-ly-form autocomplete="off">`
-      + `<label class="ly-who">${ui.avatar(target, {size: 24, you: target === me})}<span>${esc(data.name(target))}</span></label>`
-      + `<div class="ly-field" data-ly-field><input class="ly-in" name="bet" type="text" maxlength="${live.BET_MAX}" enterkeyhint="send" autocapitalize="words" autocorrect="off" spellcheck="false" placeholder="e.g. CMC anytime TD" aria-label="Your leg" aria-describedby="ly-read" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="ly-sug" value="${esc(val)}">`
-      + `<ul class="ly-sug" id="ly-sug" role="listbox" aria-label="Suggestions" data-ly-sug hidden></ul></div>`
-      + `<p class="ly-read${unread(val) ? ' is-unread' : ''}" id="ly-read" data-ly-read aria-live="polite">${readHTML(val)}</p>`
-      + `<div class="ly-acts">${ui.button({label: leg ? 'Save change' : 'Submit leg', kind: 'primary', size: 's', type: 'submit', attrs: {'data-ly-submit': ''}})}${leg ? ui.button({label: 'Cancel', kind: 'plain', size: 's', attrs: {'data-ly-cancel': ''}}) : ''}</div>`
-      + `</form>`;
+    const val = st.draft ?? leg?.bet ?? '';
+    const who = target === me ? 'Your leg' : 'Leg for ' + data.name(target);
+    inner = `<form class="ly-form" data-ly-form autocomplete="off">
+      <label class="ly-who" for="ly-bet">${ui.avatar(target, {size: 24, you: target === me})}
+        <span>${esc(data.name(target))}</span>${target === me ? ' · Your leg' : ' · Admin entry'}
+      </label>
+      <div class="ly-field" data-ly-field>
+        <input class="ly-in" id="ly-bet" name="bet" type="text" maxlength="${live.BET_MAX}" enterkeyhint="send" autocapitalize="words" autocorrect="off" spellcheck="false" placeholder="e.g. CMC anytime TD" aria-label="${esc(who)}" aria-describedby="ly-read" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="ly-sug" value="${esc(val)}">
+        <ul class="ly-sug" id="ly-sug" role="listbox" aria-label="Suggestions" data-ly-sug hidden></ul>
+      </div>
+      <p class="ly-read${unread(val) ? ' is-unread' : ''}" id="ly-read" data-ly-read aria-live="polite">${readHTML(val)}</p>
+      ${ui.button({label: leg ? 'Save' : 'Submit', kind: 'primary', size: 's', type: 'submit', attrs: {'data-ly-submit': ''}})}
+      ${leg ? '<button type="button" data-ly-cancel>Cancel</button>' : ''}
+    </form>`;
   }
-  const off = liveErr === 'denied' ? `<p class="ly-note">Saving legs isn't switched on in the database yet.</p>` : '';
-  if (bare) return `<div class="ly-yours ly-entry">${inner}${off}${forLink}</div>`;
-  return `<section class="card ly-entry" aria-label="Your leg">${ovl}${inner}${off}${forLink}</section>`;
-}
-
-// Before legs close: one card for the week. Your leg first (the box to enter it, or your leg with Edit and Remove),
-// then the league's progress: how many legs are in, who is missing, and who places it.
-function weekCardHTML(st, me) {
-  const lw = activeWeek(), w = currentWeek();
-  const t = tally(w), size = SIZE(), miss = missingOf(w);
-  return `<section class="card card-hero ly-hero ly-week-card ly-${statusOf(w)}" aria-label="Week ${w.week}">`
-    + `<div class="ly-hero-top"><p class="card-ovl">Week ${w.week} · Closes ${esc(live.closeText(lw.year, lw.week))}</p>${ui.pill(`${t.n}/${size} in`, {tone: t.n >= size ? 'tint' : 'neutral', icon: 'clock'})}</div>`
-    + entryHTML(st, me, {bare: true})
-    + `<div class="ly-progress"><h3 class="ly-sub-t">League progress</h3>`
-    + `<div class="ly-meter" role="img" aria-label="${t.n} of ${size} legs in"><i style="--f:${Math.min(1, t.n / size)}"></i></div>`
-    + `<p class="ly-meter-lb"><b>${t.n} of ${size}</b> legs in${miss.length ? ` · <span class="ly-waiting-i">waiting on ${esc(miss.map(data.name).join(', '))}</span>` : ''}</p>`
-    + placerLine(w)
-    + `</div></section>`;
+  const error = liveErr === 'denied' ? '<p class="ly-note">League submissions are unavailable.</p>' : '';
+  return `<section class="ly-entry" aria-label="Your leg">${inner}${error}${forLink}</section>`;
 }
 
 // The entry's preview: the leg in standard wording (what gets saved and tracked), or how to word it.
@@ -464,7 +443,7 @@ function recordsHTML(me) {
       + `<span class="ly-br-run${run > 0 ? ' is-w' : run < 0 ? ' is-l' : ''}">${run ? (run > 0 ? 'W' : 'L') + Math.abs(run) : '—'}</span></a>`;
   }).join('');
   const head = `<div class="ly-bh" aria-hidden="true"><span></span><span>Manager</span><span>W-L</span><span>Hit</span><span>Run</span></div>`;
-  return ui.sectionHeader({title: 'Leg records'}) + `<div class="group ly-board">${head}${rows}</div>`;
+  return ui.sectionHeader({title: 'Leg records'}) + `<div class="ly-board">${head}${rows}</div>`;
 }
 
 // ---------------------------------------------------------------------------------------------- By bet type
@@ -517,7 +496,7 @@ function betTypesHTML() {
   const lead = top && low && top !== low && top.rate > low.rate
     ? `<p class="ly-bt-lead"><b>${esc(top.g.label)}</b> legs hit ${pct(top.rate)} of the time; <b>${esc(low.g.label.toLowerCase())}</b> only ${pct(low.rate)}.</p>` : '';
   return ui.sectionHeader({title: 'By bet type'})
-    + `<section class="card ly-types" aria-label="Hit rate by bet type">${lead}`
+    + `<section class="ly-types" aria-label="Hit rate by bet type">${lead}`
     + `<p class="ly-bt-key"><span>${plural(all, 'settled leg')} · ${pct(avg)} hit overall</span><span class="ly-bt-avg" aria-hidden="true"><b></b>League average</span></p>`
     + `<ul class="ly-bts">${rows}</ul></section>`;
 }
@@ -527,7 +506,7 @@ function betTypesHTML() {
 function weeksHTML(me) {
   const past = WEEKS.filter(w => legsOf(w).length).filter(w => !activeWeek() || w !== currentWeek() || statusOf(w) === 'hit' || statusOf(w) === 'bust');
   if (!past.length) return '';
-  return ui.sectionHeader({title: 'Every slip'}) + `<div class="ly-slips">` + past.map(w => {
+  return ui.sectionHeader({title: 'Every slip'}) + `<div class="ly-slips">` + past.reverse().map(w => {
     const t = tally(w), st = statusOf(w), p = placerOf(w);
     const squares = legsOf(w).map(l => `<i class="${l.hit === true ? 'is-hit' : l.hit === false ? 'is-miss' : ''}"></i>`).join('');
     const res = st === 'hit' ? 'Cashed' : `${t.hit}/${t.n}`;
@@ -537,8 +516,8 @@ function weeksHTML(me) {
     const legs = legsOf(w).map(l => `<li class="ly-cl${l.hit === false ? ' is-miss' : l.hit === true ? ' is-hit' : ''}">${ui.avatar(l.by, {size: 22, you: l.by === me})}`
       + (statOf(l) ? `<span class="ly-cl-main"><span class="ly-cl-bet">${esc(l.bet || '—')}</span><span class="ly-cl-stat">${esc(statOf(l))}</span></span>`
         : `<span class="ly-cl-bet">${esc(l.bet || '—')}</span>`)
-      + `<span class="ly-cl-who">${esc(data.name(l.by).split(' ')[0])}</span>${markOf(l)}</li>`).join('');
-    return `<details class="card ly-slip is-${st}" data-ly-slip="${w.year}-${w.week}"><summary class="ly-slip-h">`
+      + `<span class="ly-cl-who">${esc([data.name(l.by),credit(l)].filter(Boolean).join(' · '))}</span>${markOf(l)}</li>`).join('');
+    return `<details class="ly-slip is-${st}" data-ly-slip="${w.year}-${w.week}"><summary class="ly-slip-h">`
       + `<span class="ly-slip-wk n4">W${w.week}</span>`
       + `<span class="ly-slip-mid"><span class="ly-sq" aria-hidden="true">${squares}</span>`
       + `<span class="ly-slip-sub">${esc([p ? data.name(p.id).split(' ')[0] + ' placed' : '', t.miss ? `${t.miss} missed` : st === 'hit' ? 'Every leg hit' : ''].filter(Boolean).join(' · '))}</span></span>`
@@ -549,30 +528,26 @@ function weeksHTML(me) {
 
 function bodyHTML(st) {
   if (!LAY) {
-    if (layErr) return ui.empty({icon: 'football', title: "Couldn't load the Lay.", body: 'Check your connection.', action: {label: 'Try again', attrs: {'data-ly-retry': ''}}});
-    return ui.skeleton('rows', 4, {label: 'Loading the Lay.'});
+    if (layErr) return ui.empty({icon: 'football', title: "Couldn't load the parlay.", body: 'Check your connection.', action: {label: 'Try again', attrs: {'data-ly-retry': ''}}});
+    return ui.skeleton('rows', 4, {label: 'Loading the parlay.'});
   }
   buildWeeks();
-  const me = data.me();
-  // Before legs close the entry box leads; once they close (games under way) the live tracker does.
-  const lw = activeWeek(), w = currentWeek();
-  const tracking = lw && w && w.year === lw.year && w.week === lw.week && live.isClosed(lw.year, lw.week) && legsOf(w).length;
-  const columns = content => `<div class="ly-layout"><div class="ly-main">${content}${tilesHTML()}${weeksHTML(me)}</div><aside class="ly-ledger">${recordsHTML(me)}${betTypesHTML()}</aside></div>`;
-  if (tracking) return columns((live.isAdmin(me) && (st || {}).editing ? entryHTML(st, me) : '') + trackerHTML(w, me));
-  // Before: the entry box, "Get your legs in", then a preview of the tracker (the live week's legs, scored as they play).
-  const thisWeek = lw && w && w.year === lw.year && w.week === lw.week;
-  if (thisWeek) return columns(weekCardHTML(st || {}, me) + (legsOf(w).length ? trackerHTML(w, me, {preview: true}) : ''));
-  if (!lw && !w) return ui.empty({title:'No saved slips',body:'No weekly parlays are available for this season.'});
-  return columns((lw ? entryHTML(st || {}, me) : '') + heroHTML(me));
-}
-
-function subtitle() {
-  return LAY ? `${SIZE()} legs · ${money(STAKE())} stake · Lowest scorer places the bet` : 'The weekly 12-leg parlay';
+  const me = data.me(), w = currentWeek();
+  const options = [...(w ? [['week', 'This week']] : []), ['history', 'History'], ['stats', 'Stats']];
+  const panel = options.some(([id]) => st.panel === id) ? st.panel : options[0][0];
+  const buttons = options.map(([id, label]) =>
+    `<button type="button" data-ly-panel="${id}" aria-pressed="${panel === id}" aria-controls="sl-content">${label}</button>`).join('');
+  let content;
+  if (panel === 'week') content = weekHTML(w, me, st);
+  else if (panel === 'history') content = weeksHTML(me) || '<p class="sl-empty" role="status">No saved slips for this season.</p>';
+  else content = tilesHTML() + `<div class="sl-stats"><div>${recordsHTML(me)}</div><div>${betTypesHTML()}</div></div>`;
+  return `<div class="sl-panels" role="group" aria-label="Parlay view">${buttons}</div>
+    <div id="sl-content">${content}</div>`;
 }
 
 function eyebrow() {
-  const w = LAY && (buildWeeks(), currentWeek());
-  return w ? `${w.year} · Week ${w.week}` : 'League slip';
+  const w = activeWeek();
+  return w ? `${w.year} · Week ${w.week}` : `${viewYear()} season`;
 }
 
 // ---------------------------------------------------------------------------------------------- View
@@ -583,6 +558,8 @@ function fill(ctx) {
   const lw = activeWeek();
   const owner = [viewYear(), lw?.week, data.me()].join(':');
   if (st.owner !== owner) {
+    st.panel = lw ? 'week' : 'history';
+    st.filter = 'all';
     st.owner = owner;
     st.target = st.draft = null;
     st.editing = false;
@@ -605,11 +582,20 @@ function fill(ctx) {
   const focused = !!inp && document.activeElement === inp;
   if (inp) st.draft = inp.value;
   // Slips left open stay open through the redraws (every 30 seconds while games are on).
-  const open = [...st.body.querySelectorAll('[data-ly-slip][open]')].map(d => d.dataset.lySlip);
+  const open = [...st.body.querySelectorAll('details[open]')].map(d =>
+    d.dataset.lySlip ? `[data-ly-slip="${CSS.escape(d.dataset.lySlip)}"]` : `[data-ly-leg="${CSS.escape(d.dataset.lyLeg)}"]`);
+  const active = document.activeElement;
+  const key = ['data-ly-panel', 'data-ly-filter', 'data-ly-edit', 'data-ly-remove', 'data-ly-submit', 'data-ly-for', 'data-ly-mine']
+    .find(attr => st.body.contains(active) && active.hasAttribute(attr));
+  const focus = key ? `[${key}="${CSS.escape(active.getAttribute(key))}"]` :
+    active?.matches('summary') && st.body.contains(active) ? active.parentElement.dataset.lySlip
+      ? `[data-ly-slip="${CSS.escape(active.parentElement.dataset.lySlip)}"] summary`
+      : `[data-ly-leg="${CSS.escape(active.parentElement.dataset.lyLeg)}"] summary` : null;
   const html = bodyHTML(st);
   const kept = focused && swapAround(st.body, html, inp.closest('[data-ly-field]'));
   if (!kept) { st.body.innerHTML = html; st.sug = []; st.sugAt = -1; }
-  open.forEach(k => { const d = st.body.querySelector(`[data-ly-slip="${k}"]`); if (d) d.open = true; });
+  open.forEach(selector => { const d = st.body.querySelector(selector); if (d) d.open = true; });
+  if (focus) st.body.querySelector(focus)?.focus({preventScroll:true});
   // Props whose player has no box score yet: look up his team (rosters) so the leg shows its game; redraw when found.
   WEEKS.forEach(w => {
     const T = w.tracked && TRK.get(wkey(w.year, w.week));
@@ -619,8 +605,6 @@ function fill(ctx) {
   const inp2 = st.body.querySelector('.ly-in');
   if (kept) { setRead(st, inp.value); if (sugOpen(st) && st.sugAt < 0) showSug(st); }
   else if (inp2 && focused) { inp2.focus(); try { inp2.setSelectionRange(inp2.value.length, inp2.value.length); } catch (_) {} }
-  const sub = st.el.querySelector('.lt-sub');
-  if (sub) sub.textContent = subtitle();
   const eb = st.el.querySelector('.lt-eyebrow');
   if (eb) eb.textContent = eyebrow();
   ctx.refreshChrome();
@@ -746,29 +730,39 @@ export default {
 
   render(ctx) {
     selectSeason(ctx);
-    return ui.largeTitle({eyebrow: eyebrow(), title: 'Weekly parlay', subtitle: subtitle(), trailing: youButtonHTML()})
+    return ui.largeTitle({eyebrow: eyebrow(), title: 'Weekly parlay', trailing: youButtonHTML()})
       + `<label class="fh-year">Season <select data-lay-year aria-label="Parlay season">${seasonOptions()}</select></label><div class="ly-body">${bodyHTML({})}</div>`;
   },
 
   mount(el, ctx) {
     const st = {el, body: el.querySelector('.ly-body'), target: null, editing: false, draft: null, busy: false, stops: [], sug: [], sugAt: -1};
     ST.set(ctx, st);
-    el.addEventListener('change', e => { if(e.target.matches('[data-lay-year]')) { selectedYear=Number(e.target.value); st.editing=false; st.draft=null; ctx.replace('/lay?y='+selectedYear); watchLive(ctx,st); fill(ctx); } });
+    el.addEventListener('change', e => {
+      if (e.target.matches('[data-lay-year]')) ctx.replace('/lay?y=' + Number(e.target.value));
+    });
     watchLive(ctx, st);
     // The player list (nicknames, short names, autofill): legs already in redraw with real names once it's here.
     track.loadPlayers().then(() => { if (ST.get(ctx) === st && LAY) fill(ctx); }, () => {});
     el.addEventListener('click', e => {
       const t = e.target;
+      const view = t.closest('[data-ly-panel]');
+      const filter = t.closest('[data-ly-filter]');
+      if (view || filter) {
+        if (view) st.panel = view.dataset.lyPanel;
+        if (filter) st.filter = filter.dataset.lyFilter;
+        fill(ctx);
+        return;
+      }
       const opt = t.closest('[data-ly-opt]');
       if (opt) { pickSug(st, +opt.dataset.lyOpt); return; }
       if (t.closest('[data-ly-retry]')) { st.body.innerHTML = bodyHTML(st); fetchAndFill(ctx, {fresh: true}); return; }
       if (t.closest('[data-ly-edit]')) { st.editing = true; st.draft = null; fill(ctx); focusInput(st); return; }
       if (t.closest('[data-ly-cancel]')) { st.editing = false; st.draft = null; fill(ctx); return; }
       if (t.closest('[data-ly-remove]')) { removeLeg(ctx, st); return; }
-      if (t.closest('[data-ly-mine]')) { st.target = null; st.editing = false; st.draft = null; fill(ctx); return; }
+      if (t.closest('[data-ly-mine]')) { st.target = null; st.editing = false; st.draft = null; fill(ctx); focusInput(st); return; }
       // Admin: Edit on a tracker card opens that leg in the entry card at the top.
       const ae = t.closest('[data-ly-admin-edit]');
-      if (ae) {
+      if (ae && live.isAdmin()) {
         const by = ae.dataset.lyAdminEdit;
         st.target = by === data.me() ? null : by; st.editing = true; st.draft = null;
         fill(ctx);
@@ -778,9 +772,9 @@ export default {
         return;
       }
       const f = t.closest('[data-ly-for]');
-      if (f) {
+      if (f && live.isAdmin()) {
         ui.pickManager({title: 'Whose leg?', selected: st.target || data.me(), note: 'Admin: enter, change or remove any league member\u2019s leg.', returnFocus: f}).then(id => {
-          if (!id || id === 'none') return;
+          if (!id || id === 'none' || !live.isAdmin() || st.panel !== 'week') return;
           st.target = id === data.me() ? null : id;
           st.editing = false; st.draft = null;
           fill(ctx);
@@ -816,6 +810,12 @@ export default {
       e.preventDefault();
       submitLeg(ctx, st);
     });
+    // Update the deadline even when no other member is entering a leg.
+    ctx.timer(() => {
+      const active = activeWeek();
+      if (active && wkey(active.year, active.week) !== st.liveKey) watchLive(ctx, st);
+      fill(ctx);
+    }, 60000);
     if (!LAY) fetchAndFill(ctx);
     if (ctx.first) ui.stagger(el);
     if (ctx.visible) markSeen();
@@ -825,7 +825,7 @@ export default {
   onShow(ctx) {
     markSeen();
     const st = ST.get(ctx);
-    if (st && st.stale) fill(ctx);
+    if (st) fill(ctx);
     if (Date.now() - layAt > 2 * 60e3) { layAt = Date.now(); loadLay({fresh: true}).then(() => fill(ctx), () => {}); }
   },
 
@@ -835,7 +835,7 @@ export default {
       const y = Number(ctx.query?.y);
       selectedYear = data.SEASONS.some(s => s.year === y) ? y : data.SEASONS[0]?.year;
       const st=ST.get(ctx);
-      if(st) { st.el.querySelector('[data-lay-year]').value=String(selectedYear); st.editing=false; st.draft=null; watchLive(ctx,st); }
+      if(st) { st.el.querySelector('[data-lay-year]').value=String(selectedYear); st.panel=activeWeek() ? 'week' : 'history'; st.filter='all'; watchLive(ctx,st); }
     }
     if (ctx.reason === 'data') {
       selectSeason(ctx);

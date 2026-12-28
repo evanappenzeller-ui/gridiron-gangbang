@@ -1,5 +1,6 @@
 import * as data from '../core/data.js';
 import * as ui from '../core/ui.js';
+import {current} from '../core/week.js';
 import * as nfl from '../core/nfl.js';
 import {lineupAdvice} from '../core/lineup-advice.js';
 import {loadNews, newsFor, markRead, season} from '../core/team-updates.js';
@@ -26,53 +27,55 @@ const heading = (name, extra = '', action = '') =>
 function hero(raw, me, week) {
   const s = data.seasonByYear(raw.year);
   const row = s?.table.find(r => r.id === me);
-  const record = row ? `<span>${data.recStr(row.w, row.l, row.t)} · ${ui.ordinal(row.seed)} in regular season</span>` : '';
-  const match = raw.inProgress && raw.schedule?.find(g => g.week === week && (g.a === me || g.b === me));
-  const opponent = match && (match.a === me ? match.b : match.a);
-  const score = id => {
-    const pts = match.a === id ? match.pa : match.pb;
-    return Number.isFinite(pts) ? data.fmt(pts) : '—';
-  };
-  const matchup = !opponent ? '' : `<a class="mt-match" href="#/live">
-    <span class="mt-kicker">Week ${week} · Yahoo projections ${arrow()}</span>
-    <span class="mt-match-teams"><span><b>${score(me)}</b>You</span><em>vs</em>
-    <span><b>${score(opponent)}</b>${esc(data.name(opponent))}</span></span></a>`;
-  return `<div class="mt-hero"><div class="mt-identity"><div>
-    <p class="mt-kicker">${raw.year} · ${raw.inProgress ? (week ? 'Week ' + week : 'Season') : 'Final roster'}</p>
-    <h1>${esc(data.teamIn(s, me))}</h1><a href="#/managers/${esc(me)}">${record}${arrow()}</a>
-    </div>${youButtonHTML()}</div>${matchup}</div>`;
+  const record = row ? `<a href="#/managers/${esc(me)}">${data.recStr(row.w, row.l, row.t)} · ${ui.ordinal(row.seed)} in regular season ${arrow()}</a>` : '';
+  const cur = raw.inProgress && current();
+  const game = cur?.year === raw.year && cur.week === week && cur.games.find(g => g.a === me || g.b === me);
+  const vs = game && (game.a === me ? game.b : game.a);
+  const match = game && raw.schedule?.find(g => g.week === week && (g.a === me || g.b === me));
+  const pts = match && (match.a === me ? [match.pa, match.pb] : [match.pb, match.pa]);
+  const score = pts && pts.every(Number.isFinite) ? ' · Projected ' + pts.map(p => data.fmt(p)).join(' – ') : '';
+  const matchup = game ? `<a href="#/live?match=${encodeURIComponent(game.key)}">vs ${esc(data.name(vs))}${score} ${arrow()}</a>` : '';
+  return ui.largeTitle({
+    eyebrow: `My team · ${raw.year}${!raw.inProgress ? ' · Final roster' : week ? ' · Week ' + week : ''}`,
+    title: data.teamIn(s, me), trailing: youButtonHTML(),
+    subtitle: ui.raw(record + matchup)
+  });
 }
 
-function suggestions(raw, advice, me) {
+function yahoo(raw, me, cls = 'mt-yahoo') {
   const league = raw.yahoo?.league, team = raw.yahoo?.teams?.[me];
-  const link = /^\d+$/.test(league) && /^\d+$/.test(team)
-    ? `<a class="mt-yahoo" href="https://football.fantasysports.yahoo.com/f1/${league}/${team}/team" target="_blank" rel="noopener noreferrer">Open lineup in Yahoo ${arrow()}</a>`
-    : '';
-  const {moves, gain, warnings, message} = advice;
-  const extra = gain > 0 ? `<b class="mt-gain">+${gain.toFixed(1)} pts</b>` : '';
-  const swap = m => `<article class="mt-swap" data-start="${esc(m.start)}">
-    <div><span>Start</span><strong>${esc(m.start)}</strong><b>${esc(m.slot)}</b></div>
-    <div><span>Sit</span><strong>${esc(m.sit)}</strong>${moves.length > 1 ? `<b>+${m.gain.toFixed(1)}</b>` : ''}</div>
-    <p>${esc(m.reason)}</p></article>`;
-  return `<section class="mt-panel mt-advice">${heading('Start / sit', '', extra)}
-    ${moves.length ? moves.map(swap).join('') : `<p class="mt-copy">${esc(message)}</p>`}
-    ${warnings.length ? `<ul class="mt-warnings">${warnings.map(w => `<li>${esc(w)}</li>`).join('')}</ul>` : ''}
-    ${raw.inProgress ? link || '<p class="mt-note">Set your lineup in Yahoo Fantasy.</p>' : ''}
-    </section>`;
+  if (!raw.inProgress || raw.archivedAt) return '';
+  if (!/^\d+$/.test(league) || !/^\d+$/.test(team)) {
+    return `<a class="${cls}" href="https://football.fantasysports.yahoo.com/" target="_blank" rel="noopener noreferrer">Open Yahoo ${arrow()}</a>`;
+  }
+  return `<a class="${cls}" href="https://football.fantasysports.yahoo.com/f1/${league}/${team}/team"
+    target="_blank" rel="noopener noreferrer">Edit in Yahoo ${arrow()}</a>`;
 }
 
-function newsHTML(me, st) {
-  const {items, checkedAt, error} = newsFor(me);
-  const n = items.filter(item => !item.read).length;
-  const action = n ? '<button type="button" data-read-all>Mark all read</button>' : '';
-  const article = item => `<a class="mt-article${item.read ? '' : ' is-new'}" href="${esc(item.url)}"
+function suggestions({moves, message, warnings}, status) {
+  const swaps = moves.map(m => `<button type="button" data-start="${esc(m.start)}" data-mt-sit="${esc(m.sit)}">
+    <span>Start <strong>${esc(m.start)}</strong> over ${esc(m.sit)}</span>
+    <b>+${m.gain.toFixed(1)} pts ${arrow()}</b></button>`).join('');
+  return `<section class="mt-advice" aria-label="Start or sit">
+    ${swaps || `<p role="status" class="mt-copy">${esc(status || message)}</p>`}
+    ${warnings.length ? `<p class="mt-warnings">${esc(warnings.join(' '))}</p>` : ''}
+  </section>`;
+}
+
+function article(item) {
+  return `<a class="mt-article${item.read ? '' : ' is-new'}" href="${esc(item.url)}"
     data-news-id="${esc(item.id)}" target="_blank" rel="noopener noreferrer">
     <span class="mt-byline">${esc(item.source)}${stamp(item.at)}${item.read ? '' : '<i>New</i>'}</span>
     <strong>${esc(item.title)}${item.players.some(n => item.title.includes(n)) ? '' : `<small>${esc(item.players.join(' · '))}</small>`}</strong>${arrow()}</a>`;
+}
+
+function newsHTML({items, checkedAt, error}, st) {
+  const n = items.filter(item => !item.read).length;
+  const action = n ? '<button type="button" data-read-all>Mark all read</button>' : '';
   const empty = error || st.newsError ? 'Player news is unavailable.' :
     st.loading ? 'Checking for updates…' : 'No recent headlines for your roster.';
   const more = items.length > 4 ? `<button type="button" data-news-toggle aria-expanded="${st.expanded}">${st.expanded ? 'Show fewer stories' : 'Show all ' + items.length + ' stories'}</button>` : '';
-  return `<section class="mt-panel mt-news">${heading('Player news', badge(n), action)}
+  return `<section class="mt-news">${heading('Player news', badge(n), action)}
     ${items.length ? (st.expanded ? items : items.slice(0, 4)).map(article).join('') : `<p class="mt-copy">${empty}</p>`}
     ${more}
     ${checkedAt ? `<p class="mt-note">${error || st.newsError ? 'Showing saved news' : 'Last checked'}${stamp(checkedAt)}</p>` : ''}
@@ -81,38 +84,86 @@ function newsHTML(me, st) {
 }
 
 const espnTeam = t => ({WAS: 'WSH', JAC: 'JAX', LA: 'LAR'})[t] || t;
-function rosterHTML(raw, me, feed, week) {
+const flex = {'W/R/T': ['WR','RB','TE'], 'W/R': ['WR','RB'], 'W/T': ['WR','TE'], 'Q/W/R/T': ['QB','RB','WR','TE']};
+const label = slot => slot === 'W/R/T' ? 'FLEX' : slot;
+
+// Use the same lock, availability and projection checks as the whole lineup.
+// A single alternative does not change any other slot or the saved Yahoo roster.
+function compare(raw, me, feed, player, bench, move, now) {
   const ro = raw.rosters;
-  const players = ro?.teams?.[me] || [];
-  const current = raw.inProgress && Number(ro?.week) === week;
+  const options = bench.filter(b => b.fits.includes(player.slot) ||
+    flex[player.slot]?.some(pos => b.fits.includes(pos)));
+  if (!options.length && !move) return '<p class="mt-copy">No bench players eligible for this slot.</p>';
+  const matches = options.map(b => {
+    const pair = {...raw, rosters: {...ro, teams: {[me]: [player.row, b.row]}}};
+    const check = lineupAdvice(pair, me, feed, now);
+    const gain = check.moves[0]?.gain;
+    const result = gain ? `<b>+${gain.toFixed(1)} pts</b>` :
+      check.state === 'ready' ? 'No gain' : b.issue || player.issue || 'Unavailable';
+    return `<div class="mt-option" data-option="${esc(b.name)}">
+      <span>${esc(b.name)}${b.flag}<small>${esc(b.detail)}</small></span>
+      <span>${b.proj}<small>${result}</small></span></div>`;
+  }).join('');
+  const reason = move ? `<p class="mt-explain">Start ${esc(move.start)} at ${esc(move.slot)}. ${esc(move.reason)}</p>` : '';
+  return `${reason}${matches ? `<h4>Bench · ${esc(label(player.slot))}<span>PPR proj.</span></h4>${matches}` : ''}
+    ${move || !player.issue ? yahoo(raw, me, 'mt-edit') : ''}`;
+}
+
+function rosterHTML(raw, me, feed, week, st, news, advice, now) {
+  const ro = raw.rosters;
+  const rows = ro?.teams?.[me] || [];
+  const current = raw.inProgress && !raw.archivedAt && Number(ro?.week) === week && advice.state !== 'offseason';
   const pp = current && Number(raw.proj?.week) === week ? raw.proj.teams?.[me] : null;
-  const games = current && !feed?.stale && !feed?.error && feed?.week === week && feed?.year === raw.year ? feed.games : [];
+  const games = current && !feed?.stale && !feed?.error && feed?.week === week && feed?.year === raw.year ? feed.games || [] : [];
   const byTeam = new Map();
   for (const g of games) {
     byTeam.set(g.home.abbr, {g, opp: 'vs ' + g.away.abbr});
     byTeam.set(g.away.abbr, {g, opp: '@ ' + g.home.abbr});
   }
-  const player = ([name, pos, team, slot]) => {
-    const status = ro.status?.[me]?.[name];
+  const players = rows.map(row => {
+    const [name, pos, team, slot] = row;
+    const status = ro.status?.[me]?.[name] || '';
     const bye = current && Number(ro.byes?.[me]?.[name]) === week;
     const {g, opp} = byTeam.get(espnTeam(team)) || {};
     const tbd = g && (g.tbd || /POSTPON|CANCEL|SUSPEND/.test(g.status));
-    const locked = g && !tbd && nfl.gameStarted(g);
-    const when = !g ? '' : tbd ? 'TBD' : g.final ? 'Final' : locked ? 'Locked' : shortTime(g.kickoff, true);
-    const detail = [pos, team, bye ? 'Bye' : opp].filter(Boolean).join(' · ');
-    const projected = !bye && Number.isFinite(pp?.[name]) ? pp[name].toFixed(1) : '—';
-    return `<div class="mt-player" data-player="${esc(name)}">
-      <b class="mt-slot">${slot === 'W/R/T' ? 'FLEX' : esc(slot || '—')}</b>
-      <div><strong>${esc(name)}</strong>${status ? `<em>${esc(status)}</em>` : ''}
-        <small>${esc(detail)}${when && !bye ? ' · ' + esc(when) : ''}</small></div>
-      <span>${locked ? ui.icon('lock', {size: 13, label: 'Locked'}) : ''}${projected}</span></div>`;
+    const locked = g && !tbd && nfl.gameStarted(g, now);
+    const when = !g || bye ? '' : tbd ? 'TBD' : g.final ? 'Final' : locked ? 'Locked' : shortTime(g.kickoff, true);
+    const detail = [pos, team, bye ? 'Bye' : opp, when].filter(Boolean).join(' · ');
+    const proj = !bye && Number.isFinite(pp?.[name]) ? pp[name].toFixed(1) : '—';
+    const issue = locked ? 'Locked' : !current ? 'Inactive' : bye ? 'Bye' :
+      !g || tbd ? 'Unconfirmed' : proj === '—' ? 'No projection' : '';
+    const flag = status ? `<em>${esc(status)}</em>` : '';
+    const eligible = ro.eligible?.[me]?.[name];
+    const fits = (eligible?.length ? eligible : String(pos).split(',')).map(v => v.trim().toUpperCase());
+    const stories = news.items.filter(item => item.players.includes(name));
+    return {row, name, slot, detail, proj, locked, issue, flag, fits, stories};
+  });
+  const bench = players.filter(p => p.slot === 'BN').sort((a,b) => (parseFloat(b.proj) || 0) - (parseFloat(a.proj) || 0));
+  const player = (p, starter) => {
+    const {name, slot, detail, flag, proj, locked, stories} = p;
+    const move = advice.moves.find(m => m.sit === name);
+    const toggle = (starter && current) || stories.length;
+    const show = toggle && st.open === name;
+    const badgeText = stories.filter(item => !item.read).length;
+    const extra = move ? `<span class="mt-gain">+${move.gain.toFixed(1)} pts</span>` : '';
+    const controls = toggle ? `type="button" data-mt-player="${esc(name)}" aria-expanded="${!!show}"` : '';
+    const tag = toggle ? 'button' : 'div';
+    const options = show && starter && current ? compare(raw, me, feed, p, bench, move, now) : '';
+    return `<div class="mt-entry" data-player="${esc(name)}">
+      <${tag} class="mt-player" ${controls}>
+        <b class="mt-slot">${esc(label(slot) || '—')}</b>
+        <span><strong>${esc(name)}</strong>${flag}${badge(badgeText)}${extra}<small>${esc(detail)}</small></span>
+        <span class="mt-points">${locked ? ui.icon('lock', {size:13, label:'Locked'}) : ''}${proj}</span>
+        ${toggle ? arrow() : ''}</${tag}>
+      ${show ? `<div class="mt-detail">${options}${stories.map(article).join('')}</div>` : ''}</div>`;
   };
-  const group = (title, rows) => rows.length ? `<div class="mt-group"><h3>${title}<span>PPR proj.</span></h3>${rows.map(player).join('')}</div>` : '';
-  const reserved = p => ['IR', 'IR+', 'NA'].includes(p[3]);
-  return `<section class="mt-panel mt-roster">${heading('Roster', '', ro?.week ? `<span>Week ${Number(ro.week)}</span>` : '')}
+  const group = (title, rows, starter = false) => rows.length ? `<div class="mt-group mt-${title.toLowerCase()}">
+    <h3>${title}${starter && current ? '<small>Tap to compare</small>' : ''}<span>${pp ? 'PPR proj.' : ''}</span></h3>${rows.map(p => player(p, starter)).join('')}</div>` : '';
+  const reserved = p => ['IR', 'IR+', 'NA'].includes(p.slot);
+  return `<section class="mt-roster" aria-label="Yahoo roster">
     ${players.length ? '' : '<p class="mt-copy">No Yahoo roster is available for this team.</p>'}
-    ${group('Starters', players.filter(p => p[3] && p[3] !== 'BN' && !reserved(p)))}
-    ${group('Bench', players.filter(p => !p[3] || p[3] === 'BN'))}
+    ${group('Starters', players.filter(p => p.slot && p.slot !== 'BN' && !reserved(p)), true)}
+    ${group('Bench', players.filter(p => !p.slot || p.slot === 'BN'))}
     ${group('Reserve', players.filter(reserved))}
     <p class="mt-note">Yahoo roster${stamp(ro?.at)}
     ${pp ? `<br>${esc(raw.proj.src || 'Sleeper')} PPR projections${stamp(raw.proj.at)}` : ''}
@@ -121,32 +172,37 @@ function rosterHTML(raw, me, feed, week) {
 
 function paint(st) {
   const raw = season(), me = data.me(), week = weekOf(raw);
-  if (st.me !== me) { st.me = me; st.expanded = false; }
+  if (st.me !== me) { st.me = me; st.expanded = false; st.open = null; }
   if (!me || !raw) {
     st.el.innerHTML = me ? ui.empty({title: 'Waiting for league data'}) :
-      '<div class="mt-panel mt-guest"><h2>Choose your team</h2><button type="button" data-you>Choose a league profile</button></div>';
+      '<div class="mt-guest"><h2>Choose your team</h2><button type="button" data-you>Choose a league profile</button></div>';
+    st.ctx.refreshChrome?.();
     return;
   }
   const offline = navigator.onLine === false;
   const feed = offline ? null : st.feed;
-  const advice = lineupAdvice(raw, me, feed);
+  const now = Date.now(), news = newsFor(me);
+  const advice = lineupAdvice(raw, me, feed, now);
+  const rows = raw.rosters?.teams?.[me] || [];
   const status = offline ? 'Offline · Showing saved team data.' :
     feed?.error || feed?.stale ? 'Kickoff times are unavailable. Start / sit is paused.' : '';
   const html = `<div class="mt-wrap">${hero(raw, me, week)}
-    ${status ? `<p role="status" class="mt-status">${status}</p>` : ''}
     <nav class="mt-jump" aria-label="My team sections">
-      <button type="button" data-mt-go="advice">Start / sit</button>
-      <button type="button" data-mt-go="news">News ${badge(newsFor(me).items.filter(item => !item.read).length)}</button>
-      <button type="button" data-mt-go="roster">Roster</button>
+      ${rows.some(r => r[3] && !['BN','IR','IR+','NA'].includes(r[3])) ? '<button type="button" data-mt-go="starters">Starters</button>' : ''}
+      ${rows.some(r => !r[3] || r[3] === 'BN') ? '<button type="button" data-mt-go="bench">Bench</button>' : ''}
+      <button type="button" data-mt-go="news">News ${badge(news.items.filter(item => !item.read).length)}</button>
+      ${yahoo(raw, me)}
     </nav>
-    <div class="mt-grid"><div class="mt-rail">${suggestions(raw, advice, me)}${newsHTML(me, st)}</div>
-      ${rosterHTML(raw, me, feed, week)}</div></div>`;
+    <div class="mt-grid"><div>${suggestions(advice, status)}
+      ${rosterHTML(raw, me, feed, week, st, news, advice, now)}</div>${newsHTML(news, st)}</div></div>`;
   if (html === st.html && st.el.querySelector('.mt-wrap')) return;
   st.html = html;
   const focused = st.el.contains(document.activeElement) && document.activeElement;
-  const attr = ['data-mt-go', 'data-news-id', 'data-news-toggle', 'data-news-retry'].find(a => focused && focused.hasAttribute(a));
+  const attr = ['data-mt-go', 'data-mt-player', 'data-mt-sit', 'data-news-id', 'data-news-toggle', 'data-news-retry'].find(a => focused && focused.hasAttribute(a));
+  const scope = focused && focused.closest('.mt-detail') ? '.mt-detail ' : '';
   st.el.innerHTML = html;
-  if (attr) st.el.querySelector(`[${attr}="${CSS.escape(focused.getAttribute(attr))}"]`)?.focus({preventScroll: true});
+  st.ctx.refreshChrome?.();
+  if (attr) st.el.querySelector(`${scope}[${attr}="${CSS.escape(focused.getAttribute(attr))}"]`)?.focus({preventScroll: true});
 }
 
 function refresh(st) {
@@ -186,6 +242,19 @@ export default {
       }
       const me = data.me();
       if (!me || me !== st.me) return;
+      const target = e.target.closest('[data-mt-player],[data-mt-sit]');
+      if (target) {
+        const sit = target.dataset.mtSit;
+        const name = sit || target.dataset.mtPlayer;
+        st.open = !sit && st.open === name ? null : name;
+        paint(st);
+        if (st.open) {
+          const player = el.querySelector(`[data-mt-player="${CSS.escape(name)}"]`);
+          player?.focus({preventScroll:true});
+          player?.parentElement.scrollIntoView({block: sit ? 'start' : 'nearest', behavior:ui.RM ? 'instant' : 'smooth'});
+        }
+        return;
+      }
       const article = e.target.closest('[data-news-id]');
       if (article) {
         markRead(me, [article.dataset.newsId]);
