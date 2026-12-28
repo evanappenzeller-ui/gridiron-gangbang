@@ -89,13 +89,13 @@ const settled = l => l.hit === true || l.hit === false;
 const STAKE = () => Number(LAY && LAY.stake) || 5;
 const SIZE = () => Number(LAY && LAY.legs) || 12;
 
-// The lowest regular-season score of the fantasy week before: {id, pts} or null (week 1, or not played yet).
+// The lowest final score of the fantasy week before: {id, pts} or null (week 1, or not played yet).
 function lowestOf(year, week) {
   const s = data.seasonByYear(year);
   if (!s || week < 1) return null;
   let low = null;
-  s.games.filter(g => g.reg && g.week === week).forEach(g => {
-    [[g.a, g.sa], [g.b, g.sb]].forEach(([id, pts]) => { if (!low || pts < low.pts) low = {id, pts}; });
+  s.games.filter(g => g.week === week).forEach(g => {
+    [[g.a, g.sa], [g.b, g.sb]].forEach(([id, pts]) => { if (Number.isFinite(pts) && (!low || pts < low.pts)) low = {id, pts}; });
   });
   return low;
 }
@@ -163,6 +163,8 @@ function statusPill(w) {
   const st = statusOf(w), t = tally(w);
   if (st === 'hit') return ui.pill('Cashed', {tone: 'gold', icon: 'crown'});
   if (st === 'bust') return ui.pill(`Busted · ${t.hit}/${t.n}`, {tone: 'wrong'});
+  if (!activeWeek()) return ui.pill('Archived', {tone:'neutral'});
+  if (live.isClosed(w.year,w.week) && st === 'open') return ui.pill('Closed', {tone:'neutral', icon:'lock'});
   if (st === 'live') return ui.pill(`Live · ${t.hit}/${t.n}`, {tone: 'tint'});
   return ui.pill('Legs due', {tone: 'neutral', icon: 'clock'});
 }
@@ -195,7 +197,7 @@ function heroHTML(me, {noLegs} = {}) {
   }
   if (t.n && !noLegs) body += ui.group(legsOf(w).map(l => legRow(l, me)).join(''), {cls: 'ly-legs'});
 
-  return `<section class="card card-hero ly-hero ly-${st}" aria-label="This week">`
+  return `<section class="card card-hero ly-hero ly-${st}" aria-label="Week ${w.week}">`
     + `<div class="ly-hero-top"><p class="card-ovl">${activeWeek() ? 'This week' : w.year + ' archive'} · Week ${w.week}</p>${statusPill(w)}</div>`
     + `<h2 class="card-title">${!activeWeek() ? 'Saved slip' : st === 'open' ? 'Get your legs in' : st === 'hit' ? 'It hit.' : st === 'bust' ? 'Busted.' : 'Sweating it'}</h2>`
     + placerLine(w) + body + `</section>`;
@@ -555,20 +557,22 @@ function bodyHTML(st) {
   // Before legs close the entry box leads; once they close (games under way) the live tracker does.
   const lw = activeWeek(), w = currentWeek();
   const tracking = lw && w && w.year === lw.year && w.week === lw.week && live.isClosed(lw.year, lw.week) && legsOf(w).length;
-  if (tracking) return (live.isAdmin(me) && (st || {}).editing ? entryHTML(st, me) : '') + trackerHTML(w, me) + tilesHTML() + recordsHTML(me) + betTypesHTML() + weeksHTML(me);
+  const columns = content => `<div class="ly-layout"><div class="ly-main">${content}${tilesHTML()}${weeksHTML(me)}</div><aside class="ly-ledger">${recordsHTML(me)}${betTypesHTML()}</aside></div>`;
+  if (tracking) return columns((live.isAdmin(me) && (st || {}).editing ? entryHTML(st, me) : '') + trackerHTML(w, me));
   // Before: the entry box, "Get your legs in", then a preview of the tracker (the live week's legs, scored as they play).
   const thisWeek = lw && w && w.year === lw.year && w.week === lw.week;
-  if (thisWeek) return weekCardHTML(st || {}, me) + (legsOf(w).length ? trackerHTML(w, me, {preview: true}) : '') + tilesHTML() + recordsHTML(me) + betTypesHTML() + weeksHTML(me);
-  return (lw ? entryHTML(st || {}, me) : '') + heroHTML(me) + tilesHTML() + recordsHTML(me) + betTypesHTML() + weeksHTML(me);
+  if (thisWeek) return columns(weekCardHTML(st || {}, me) + (legsOf(w).length ? trackerHTML(w, me, {preview: true}) : ''));
+  if (!lw && !w) return ui.empty({title:'No saved slips',body:'No weekly parlays are available for this season.'});
+  return columns((lw ? entryHTML(st || {}, me) : '') + heroHTML(me));
 }
 
 function subtitle() {
-  return LAY ? `${SIZE()} legs · one each · lowest score places it for ${money(STAKE())}` : 'The weekly 12-leg parlay';
+  return LAY ? `${SIZE()} legs · ${money(STAKE())} stake · Lowest scorer places the bet` : 'The weekly 12-leg parlay';
 }
 
 function eyebrow() {
   const w = LAY && (buildWeeks(), currentWeek());
-  return w ? `${w.year} · Week ${w.week}` : 'Parlay';
+  return w ? `${w.year} · Week ${w.week}` : 'League slip';
 }
 
 // ---------------------------------------------------------------------------------------------- View
@@ -576,6 +580,22 @@ const ST = new WeakMap();
 function fill(ctx) {
   const st = ST.get(ctx);
   if (!st) return;
+  const lw = activeWeek();
+  const owner = [viewYear(), lw?.week, data.me()].join(':');
+  if (st.owner !== owner) {
+    st.owner = owner;
+    st.target = st.draft = null;
+    st.editing = false;
+  }
+  const target = st.target || data.me();
+  const draftKey = owner + ':' + target;
+  if (st.draftKey !== draftKey) {
+    st.draftKey = draftKey;
+    st.draft = null;
+    // Never carry a text field, selection or pending submit into a different person's slip.
+    st.body.querySelector('.ly-in')?.remove();
+    st.busy = false;
+  }
   if (LAY) ensureWatched(ctx, st); // an earlier week the file is missing legs of (a no-op once watched)
   // (not while the tab's out of sight, built ahead from Pick'em or Matchup or left behind: the live legs and box
   // scores would redraw the whole season's slips every 30 seconds for no one. Drawn on the way back instead)
@@ -646,7 +666,9 @@ function ensureWatched(ctx, st) {
     st.watched.add(k);
     const beginTracking = legs => {
       const saved = (LAY?.weeks || []).find(w => w.year === lw.year && w.week === wk);
-      if (st.tracking.has(k) || !(legs.length || legsOf(saved || {}).some(l => !settled(l)))) return;
+      const active = activeWeek();
+      const isCurrent = active && active.year === lw.year && active.week === wk;
+      if (st.tracking.has(k) || !(isCurrent || legs.length || legsOf(saved || {}).some(l => !settled(l)))) return;
       st.tracking.add(k);
       st.stops.push(track.track(lw.year, wk, T => { TRK.set(k, T); if (LAY) fill(ctx); }));
     };
@@ -675,7 +697,9 @@ async function submitLeg(ctx, st) {
   hideSug(st);
   st.busy = true;
   ui.setLoading(btn, true);
+  const draftKey = st.draftKey;
   const r = await live.setLeg(target, bet);
+  if (ST.get(ctx) !== st || st.draftKey !== draftKey) return;
   st.busy = false;
   ui.setLoading(btn, false);
   if (r === 'ok' || r === 'dev') {
@@ -690,7 +714,9 @@ async function removeLeg(ctx, st) {
   const target = st.target || data.me();
   if (!target || st.busy) return;
   st.busy = true;
+  const draftKey = st.draftKey;
   const r = await live.setLeg(target, null);
+  if (ST.get(ctx) !== st || st.draftKey !== draftKey) return;
   st.busy = false;
   if (r === 'ok' || r === 'dev') { st.editing = false; st.draft = null; ui.toast('Leg removed.'); fill(ctx); }
   else ui.toast(SAVE_MSG[r] || SAVE_MSG.failed, {icon: 'info'});
@@ -708,14 +734,20 @@ function markSeen() {
   dispatchEvent(new Event('gg:badge'));
 }
 
+const seasonOptions = () => data.SEASONS.map(s => `<option value="${s.year}"${s.year === viewYear() ? ' selected' : ''}>${s.year}${s.live ? ' · Current' : ' · Archived'}</option>`).join('');
+function selectSeason(ctx) {
+  const requested = Number(ctx.query?.y);
+  selectedYear = data.SEASONS.find(s => s.year === requested)?.year || data.SEASONS.find(s => s.live)?.year || data.SEASONS[0]?.year;
+}
+
 export default {
   id: 'lay',
-  title: 'The Lay',
+  title: 'Weekly parlay',
 
   render(ctx) {
-    selectedYear = data.SEASONS.some(s => s.year === Number(ctx.query?.y)) ? Number(ctx.query.y) : data.SEASONS[0]?.year;
-    return ui.largeTitle({eyebrow: eyebrow(), title: 'The Lay', subtitle: subtitle(), trailing: youButtonHTML()})
-      + `<label class="fh-year">Season <select data-lay-year aria-label="Parlay season">${data.SEASONS.map(s => `<option value="${s.year}"${s.year === viewYear() ? ' selected' : ''}>${s.year}${s.live ? ' · Current' : ' · Archived'}</option>`).join('')}</select></label><div class="ly-body">${bodyHTML({})}</div>`;
+    selectSeason(ctx);
+    return ui.largeTitle({eyebrow: eyebrow(), title: 'Weekly parlay', subtitle: subtitle(), trailing: youButtonHTML()})
+      + `<label class="fh-year">Season <select data-lay-year aria-label="Parlay season">${seasonOptions()}</select></label><div class="ly-body">${bodyHTML({})}</div>`;
   },
 
   mount(el, ctx) {
@@ -806,8 +838,11 @@ export default {
       if(st) { st.el.querySelector('[data-lay-year]').value=String(selectedYear); st.editing=false; st.draft=null; watchLive(ctx,st); }
     }
     if (ctx.reason === 'data') {
+      selectSeason(ctx);
       const st = ST.get(ctx), lw = activeWeek();
+      if (st) st.el.querySelector('[data-lay-year]').innerHTML = seasonOptions();
       if (st && (!lw || wkey(lw.year, lw.week) !== st.liveKey)) watchLive(ctx, st);
+      fill(ctx);
       fetchAndFill(ctx, {fresh: true});
       return;
     }

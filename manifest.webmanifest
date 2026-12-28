@@ -2,13 +2,13 @@
   "id": "./",
   "name": "Fantasy Hub",
   "short_name": "Fantasy Hub",
-  "description": "League stats, history, weekly parlay and trivia.",
+  "description": "Lineup advice, player news, live matchups, league history, weekly parlay and games.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#0c1320",
-  "theme_color": "#0c1320",
+  "background_color": "#060b15",
+  "theme_color": "#060b15",
   "icons": [
     {
       "src": "icons/hub-192.png",

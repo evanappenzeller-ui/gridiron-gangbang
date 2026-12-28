@@ -312,7 +312,7 @@ function followObjective(st) {
   if (goal.kind === 'army') { armySheet(st); return; }
   if (goal.kind === 'dragon') { dragonSheet(st, goal.id); return; }
   if (goal.kind === 'raid') { raidSheet(st, st.ctx); return; }
-  if (goal.kind === 'games') { st.ctx.nav('/puzzles'); return; }
+  if (goal.kind === 'games') { st.ctx.back(); return; }
   const b = F.mine().b.find(b => b.i === goal.id);
   if (!b) return;
   if (st.v) { const sz = F.KINDS[b.t].size; st.v.look(b.x + sz / 2, b.y + sz / 2, Math.min(42, st.v.zoom)); }
@@ -1820,8 +1820,8 @@ export default {
       const t = e.target;
       if (t.closest('[data-rl-buildings]')) { buildingsSheet(st); return; }
       if (t.closest('[data-rl-overlap]')) { buildingsSheet(st, st.overlap); return; }
-      // (the red X: Return to Home, the Daily Games, or Return to Game; the owner, Oct 28 2026)
-      if (t.closest('[data-rl-exit]')) { ui.confirmExit({game: 'Keepfall'}).then(home => { if (home && !st.dead) st.ctx.nav('/puzzles'); }); return; }
+      // (the red X: Return to More, or Return to Game; the owner, Oct 28 2026)
+      if (t.closest('[data-rl-exit]')) { ui.confirmExit({game: 'Keepfall'}).then(home => { if (home && !st.dead) st.ctx.back(); }); return; }
       if (t.closest('[data-rl-lore]')) { loreSheet(st); return; }
       if (t.closest('[data-rl-visit]')) { visitSheet(st); return; }
       if (t.closest('[data-rl-objective]')) { followObjective(st); return; }

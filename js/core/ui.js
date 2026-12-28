@@ -1391,9 +1391,9 @@ export function actionSheet({title, message, actions = [], cancelLabel = 'Cancel
  *  2026: "There should be a red X in the top left corner to exit the game mode"). attrs: its data attribute. */
 export const exitButton = (attrs, label = 'Exit the game') =>
   `<button type="button" class="gg-exit" ${attrs} aria-label="${esc(label)}">${icon('close')}</button>`;
-/** What the red X asks: Return to Home (resolves true) or Return to Game (false). cls: the game's sheet scope. */
+/** What the red X asks: Return to More (resolves true) or Return to Game (false). cls: the game's sheet scope. */
 export const confirmExit = ({game, cls = ''} = {}) =>
-  actionSheet({title: `Leave ${game}?`, actions: [{label: 'Return to Home', role: 'primary', value: 'home'}], cancelLabel: 'Return to Game', cls})
+  actionSheet({title: `Leave ${game}?`, actions: [{label: 'Return to More', role: 'primary', value: 'home'}], cancelLabel: 'Return to Game', cls})
     .then(v => v === 'home');
 
 /** Manager picker: 4x3 grid of 56px avatars. Resolves an id, 'none' (allowNone), or null when dismissed. */
@@ -1702,3 +1702,4 @@ export function install() {
   document.addEventListener('input', onInput, true);
 }
 install();
+

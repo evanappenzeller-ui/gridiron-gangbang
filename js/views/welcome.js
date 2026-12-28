@@ -43,7 +43,7 @@ function pageHTML() {
   const ovl = `<p class="ovl wl-ovl">${esc(data.DATA.league.name)}${first ? ` · ${first}–${last}` : ''}</p>`;
   return `<div class="wl-body">`
     + `<div class="wl-pick">`
-    + `<header class="wl-head" data-enter>${ovl}<h1 class="wl-title" id="wl-title">Who are you?</h1></header>`
+    + `<header class="wl-head" data-enter>${ovl}<h1 class="wl-title" id="wl-title">Choose your profile</h1><p class="wl-intro">Get your lineup, player news and weekly matchup on this device.</p></header>`
     + `<div class="wl-grid" role="group" aria-label="League members">${data.ids.map(cardHTML).join('')}</div>`
     + (data.USERS.length ? `<p class="ovl wl-sub" data-enter>App users</p><div class="wl-grid wl-users" role="group" aria-label="App users">${data.USERS.map(userCardHTML).join('')}</div>` : '')
     + `</div>`
@@ -55,7 +55,7 @@ function pageHTML() {
     + `</div>`
     + `</div>`
     + `<footer class="wl-foot">`
-    + ui.button({label: 'Pick yourself', kind: 'primary', block: true, attrs: {'data-wl-go': '', 'aria-disabled': 'true'}, cls: 'wl-go'})
+    + ui.button({label: 'Select a member', kind: 'primary', block: true, attrs: {'data-wl-go': '', 'aria-disabled': 'true'}, cls: 'wl-go'})
     + ui.button({label: 'Play as a guest', kind: 'secondary', block: true, icon: 'plus', attrs: {'data-wl-guest': ''}, cls: 'wl-guest-btn'})
     + ui.button({label: 'Just visiting', kind: 'plain', block: true, attrs: {'data-wl-skip': ''}, cls: 'wl-skip'})
     + `</footer>`;
@@ -164,3 +164,4 @@ export function showWelcome() {
   try { title.focus({preventScroll: true}); } catch (_) {}
   return done;
 }
+

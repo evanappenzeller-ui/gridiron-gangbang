@@ -14,7 +14,7 @@ import {energySVG, ENERGY_COLOR} from './dynasty-energy.js';
 import {printedCard} from './dynasty-pocket-card.js';
 import {attachHand} from './dynasty-pocket-hand.js';
 import {attachPreview, conditionBadges} from './dynasty-pocket-preview.js';
-import {attachMusic, musicSheet, soundSheet} from './dynasty-music.js';
+import {soundSheet} from './game-sound.js';
 import {tableOptions} from './dynasty-table-options.js';
 import {createTutorial, LESSONS} from '../core/dynasty-tutorial.js';
 
@@ -318,7 +318,7 @@ function energySheet(st) {
 }
 function battleMenu(st) {
   const {G,you,state} = st.x, p = G.p[you], op=G.p[1-you];
-  showSheet(st, 'Battle options', `<p>${esc(prompt(st))}</p><p>Turn ${G.turn} · First to 3 knockout points</p><p>Supporter: ${p.used.supporter ? 'used' : 'available'} · Retreat: ${p.used.retreat ? 'used' : 'available'}</p><p>Your deck: ${p.deck.length} · Hand: ${p.hand.length}<br>Opponent deck: ${op.deck.length} · Hand: ${op.hand.length}</p><div class="rp-actions">${button('View your hand','data-rp-expand-hand')}${button('Battle log','data-rp-log')}${button('How to play','data-rp-help')}${button('Table finish','data-rp-table')}${button('Jukebox','data-rp-settings')}${button('Sound','data-rp-sound')}${st.tutorial ? button('Skip tutorial','data-rt-skip') : state === 'over' ? '' : button('Concede','data-rp-concede')}</div>`, e=>onClick(st,e));
+  showSheet(st, 'Battle options', `<p>${esc(prompt(st))}</p><p>Turn ${G.turn} · First to 3 knockout points</p><p>Supporter: ${p.used.supporter ? 'used' : 'available'} · Retreat: ${p.used.retreat ? 'used' : 'available'}</p><p>Your deck: ${p.deck.length} · Hand: ${p.hand.length}<br>Opponent deck: ${op.deck.length} · Hand: ${op.hand.length}</p><div class="rp-actions">${button('View your hand','data-rp-expand-hand')}${button('Battle log','data-rp-log')}${button('How to play','data-rp-help')}${button('Table finish','data-rp-table')}${button('Sound','data-rp-sound')}${st.tutorial ? button('Skip tutorial','data-rt-skip') : state === 'over' ? '' : button('Concede','data-rp-concede')}</div>`, e=>onClick(st,e));
 }
 function tutorialHTML(st) {
   const step = st.tutorial.step, [title, body] = LESSONS[step], waiting = st.x.state === 'theirs' && step < 11;
@@ -519,7 +519,6 @@ function onClick(st,e) {
   if (q('[data-rp-expand-hand]')) return handSheet(st);
   if (q('[data-rp-energy]')) return e.detail === 0 ? energySheet(st) : energyHint(st);
   if (q('[data-rp-table]')) { closeSheet(st); return tableOptions(()=>draw(st)); }
-  if (q('[data-rp-settings]')) { closeSheet(st); return musicSheet(); }
   if (q('[data-rp-sound]')) { closeSheet(st); return soundSheet(); }
   if ((b=q('[data-rp-hand]'))) return inspect(st,{hand:Number(b.dataset.rpHand)});
   if ((b=q('[data-rp-slot]'))) return inspect(st,{u:b.dataset.rpSlot,side:Number(b.dataset.rpSide)});
@@ -544,7 +543,7 @@ export default {
     if (mid === 'tutorial' && D.pocketOpen()) { st.tutorial = createTutorial(); st.src = st.tutorial; }
     ST.set(ctx,st);
     if (!el.querySelector('[data-rp]')) el.innerHTML=this.render();
-    st.music=attachMusic(el,ctx.visible); st.sfx=sfx.attach(el,ctx.visible);
+    st.sfx=sfx.attach(el,ctx.visible);
     st.presentation=attachPresentation(el, {enabled:()=>!st.dead && !st.hidden && !st.stale && profileKey()===st.profile && D.mayPlay(), cancelHand:()=>st.hand?.cancel(), sound:(cue,o)=>st.sfx?.play(cue,o), blocked:()=>!!st.preview?.isOpen(), sceneEnd:ev=>sceneEnded(st,ev), settled:()=>presentationSettled(st)});
     st.preview=attachPreview(el, {enabled:()=>!st.dead && !st.hidden && !st.stale && profileKey()===st.profile && D.mayPlay() && !st.presentation?.busy(), sound:cue=>st.sfx?.play(cue)});
     st.hand=attachHand(el,{enabled:()=>usable(st) && !st.sheet && !st.preview?.isOpen() && !document.hidden, targets:i=>dropTargets(st,i), drop:(i,t)=>dropHand(st,i,t), inspect:i=>inspect(st,{hand:i}), preview:()=>st.sfx?.play('card'), energyTargets:()=>energyTargets(st), energyDrop:t=>dropEnergy(st,t), energyTap:()=>energyHint(st)});
@@ -554,20 +553,20 @@ export default {
     const click=e=>onClick(st,e);el.addEventListener('click',click);
     const visibility=()=>{ if (!document.hidden && !st.hidden && !st.stale && !st.dead && profileKey()===st.profile) { draw(st); soloVictory(st); } };
     document.addEventListener('visibilitychange',visibility);
-    st.stops.push(()=>document.removeEventListener('visibilitychange',visibility),()=>st.presentation.stop(),()=>st.preview.stop(),()=>st.hand.stop(),()=>el.removeEventListener('click',click),()=>st.music.stop(),()=>st.sfx.stop(),st.src.subscribe(()=>{
+    st.stops.push(()=>document.removeEventListener('visibilitychange',visibility),()=>st.presentation.stop(),()=>st.preview.stop(),()=>st.hand.stop(),()=>el.removeEventListener('click',click),()=>st.sfx.stop(),st.src.subscribe(()=>{
       // Deferred CPU checks can emit without a move. Keep a live hand gesture intact.
       const x=st.src.get(st.mid);
       if (!x || renderKey(x) !== st.rendered) draw(st);
     }),data.subscribe(t=>{
       if(t!=='me')return;
       st.presentation.clear();st.battleHold=null;clearTimeout(st.victoryTimer);st.preview.close();st.hand.cancel();closeSheet(st);st.eventAt=null;
-      if(profileKey()!==st.profile){st.stale=true;st.music.visible(false);st.sfx.visible(false);document.documentElement.classList.remove('is-dynasty-battle');if(!st.hidden&&!st.left){st.left=true;st.ctx.back();}return;}
+      if(profileKey()!==st.profile){st.stale=true;st.sfx.visible(false);document.documentElement.classList.remove('is-dynasty-battle');if(!st.hidden&&!st.left){st.left=true;st.ctx.back();}return;}
       draw(st);
     }));
     document.documentElement.classList.toggle('is-dynasty-battle',!!ctx.visible && D.mayPlay());
     D.load().then(()=>draw(st),()=>draw(st));draw(st);
   },
-  onShow(ctx) { const st=ST.get(ctx);if(st){if(st.stale){st.ctx.back();return;}st.hidden=false;st.music.visible(true);st.sfx.visible(true);document.documentElement.classList.toggle('is-dynasty-battle',D.mayPlay());draw(st);} },
-  onHide(ctx) { const st=ST.get(ctx);if(st){st.hidden=true;st.presentation.clear();st.battleHold=null;clearTimeout(st.victoryTimer);st.preview.close();st.eventAt=null;st.hand.cancel();closeSheet(st);st.music.visible(false);st.sfx.visible(false);document.documentElement.classList.remove('is-dynasty-battle');} },
+  onShow(ctx) { const st=ST.get(ctx);if(st){if(st.stale){st.ctx.back();return;}st.hidden=false;st.sfx.visible(true);document.documentElement.classList.toggle('is-dynasty-battle',D.mayPlay());draw(st);} },
+  onHide(ctx) { const st=ST.get(ctx);if(st){st.hidden=true;st.presentation.clear();st.battleHold=null;clearTimeout(st.victoryTimer);st.preview.close();st.eventAt=null;st.hand.cancel();closeSheet(st);st.sfx.visible(false);document.documentElement.classList.remove('is-dynasty-battle');} },
   unmount(el,ctx) {const st=ST.get(ctx);if(!st)return;st.dead=true;clearTimeout(st.victoryTimer);closeSheet(st);st.stops.forEach(fn=>fn());document.documentElement.classList.remove('is-dynasty-battle');D.flush();ST.delete(ctx);}
 };

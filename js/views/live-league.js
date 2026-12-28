@@ -167,10 +167,14 @@ function listHTML(L) {
   const s = data.seasonByYear(cur.year);
   const ups = upsOf(cur), played = cur.games.every(x => gameOf(cur, x));
   const wait = !ups && !played ? `<p class="lg-lead-in">Live scores start once Yahoo\u2019s Week ${esc(cur.week)} lineups sync.</p>` : '';
-  const mo = motwOf(L, cur), rest = mo ? cur.games.filter(x => x !== mo.x) : cur.games;
+  const mo = motwOf(L, cur);
+  const mine = cur.games.find(x => x.a === data.me() || x.b === data.me());
+  const rest = cur.games.filter(x => x !== mo?.x && x !== mine);
+  const personal = mine ? ui.group(`<div class="sc-mine-head">Your matchup${mine === mo?.x ? ' · Matchup of the Week' : ''}</div>` +
+    itemHTML(L, cur, s, mine), {cls:'ll-gms sc-mine'}) : '';
   return `<div class="sh lg-sh"><h2 id="ll-h">This week’s games</h2><span class="lg-at">${statusHTML(L, cur)}</span></div>` + wait
-    + (mo ? motwHTML(L, cur, s, mo) : '')
-    + ui.group(rest.map(x => itemHTML(L, cur, s, x)).join(''), {cls: 'll-gms', attrs: {'aria-labelledby': 'll-h'}});
+    + personal + (mo && mo.x !== mine ? motwHTML(L, cur, s, mo) : '')
+    + (rest.length ? ui.group(rest.map(x => itemHTML(L, cur, s, x)).join(''), {cls: 'll-gms sc-rest', attrs: {'aria-labelledby': 'll-h'}}) : '');
 }
 
 // ---------------------------------------------------------------------------------------------- The sheet
@@ -376,3 +380,4 @@ export function create(ctx, el) {
     stop() { L.on = false; stopFeed(); stopVotes(); stopReload(); el.removeEventListener('click', onClick); if (L.sheet && L.sheet.sh.open) L.sheet.sh.close(); L.sheet = null; }
   };
 }
+

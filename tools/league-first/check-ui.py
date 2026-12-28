@@ -1,8 +1,9 @@
 """Browser regression checks using local fixtures. All external requests are blocked; no production writes."""
-import functools, http.server, json, os, threading
+import functools, http.server, json, threading
 from datetime import datetime, timezone
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+from team_browser import DEMO, capture_layout, check_team, setup_team
 ROOT=Path(__file__).resolve().parents[2]
 OUT=Path('/tmp/hub-checks');OUT.mkdir(exist_ok=True)
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -10,57 +11,142 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 server=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Handler,directory=str(ROOT)))
 threading.Thread(target=server.serve_forever,daemon=True).start()
 URL=f'http://127.0.0.1:{server.server_port}'
+GAMES={
+ '17-0':'[data-sv-play]',
+ 'drill':'[data-dr-field]',
+ 'kick':'[data-kk-cv]',
+ 'return':'[data-rm-go]',
+ 'blitz':'[data-bb-play]',
+ 'dynasty':'[data-dy-start].is-ready',
+ 'keep':'[data-rl-house]',
+}
+
+def check_games(page,profile):
+ menu=page.locator('.v-more .fh-games')
+ assert set(menu.locator('[data-game]').evaluate_all('(els)=>els.map(e=>e.dataset.game)'))=={'daily',*GAMES}
+ for game in GAMES:
+  item=menu.locator(f'[data-game="{game}"]')
+  if profile=='none' and game in ('dynasty','keep'):
+   assert item.get_attribute('data-you') is not None,game
+  else:
+   assert item.get_attribute('href')=='#/puzzles/'+game,game
+ if profile!='evan': return
+ capture_layout(page,OUT,'more','more',(1440,320,390))
+ # Use existing save keys to bypass the optional introductory story in this isolated context.
+ page.evaluate("localStorage.setItem('gg-keepfall-lore-seen','3')")
+ for game,ready in GAMES.items():
+  print('Opening',game,flush=True)
+  try:
+   menu.locator(f'[data-game="{game}"]').click()
+   page.wait_for_url('**/#/puzzles/'+game+'*',timeout=12000)
+   screen=page.locator(f'.screen[data-path^="/puzzles/{game}"]:not(.is-animating)')
+   screen.locator(ready).first.wait_for(state='visible',timeout=15000)
+   assert not screen.locator('[data-screen-retry]').count(),game
+   page.screenshot(path=str(OUT/f'game-{game}.png'))
+   if game in ('dynasty','keep'):
+    selector='[data-dy-start] [data-dy-exit]' if game=='dynasty' else '[data-rl-exit]'
+    screen.locator(selector).click()
+    page.locator('.sh-action [data-as="0"]').click()
+   else:
+    screen.locator('[data-bb-back]' if game=='blitz' else '[data-nav-back]').click()
+   page.wait_for_url('**/#/more',timeout=10000)
+   page.locator('.v-more:not([data-under]):not(.is-animating) .fh-games').wait_for()
+   assert page.locator('#tabbar [data-tab="more"][aria-current="page"]').is_visible(),game
+  except Exception:
+   page.screenshot(path=str(OUT/f'failed-{game}.png'))
+   print(game,page.url,page.locator('body').inner_text()[:600],flush=True)
+   raise
+
 with sync_playwright() as p:
  browser=p.chromium.launch(headless=True)
  for profile in ['evan','mason','none']:
   context=browser.new_context(viewport={'width':1440,'height':1000},service_workers='block',timezone_id='America/Phoenix')
-  context.route('**/*',lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort())
+  context.route('**/*',lambda r:r.continue_() if r.request.url.startswith(URL+'/') and '/audio/' not in r.request.url else r.abort())
+  setup_team(context)
   context.add_init_script("localStorage.setItem('gg-welcome','1');localStorage.setItem('gg-me',"+json.dumps(profile)+");localStorage.setItem('gg-dev-lay',JSON.stringify({'2025-w17':{evan:{by:'evan',bet:'Archive-only leg: Eagles win',nick:'Evan',me:'evan',at:1}}}));")
   page=context.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
   page.clock.set_fixed_time(datetime(2026,12,27,12,tzinfo=timezone.utc))
   page.goto(URL,wait_until='networkidle');page.wait_for_selector('.fh-overview')
   assert page.locator('#tabbar button.tab').count()==5
   assert all(page.locator('#tabbar .tab-lb').nth(i).is_visible() for i in range(5))
-  page.screenshot(path=str(OUT/f'initial-{profile}.png'))
   assert 'league overview' in page.locator('body').inner_text().lower()
   assert page.locator('.fh-table tbody tr').count()==12
-  for width in [1440,390,320]:
-   page.set_viewport_size({'width':width,'height':900})
-   page.screenshot(path=str(OUT/f'home-{profile}-{width}.png'))
-   assert page.locator('.fh-overview').evaluate('(e)=>e.scrollWidth<=e.clientWidth+2'),'Home overflow'
-  page.set_viewport_size({'width':390,'height':900})
+  if profile!='none':
+   page.wait_for_selector('[data-team-home] .mt-unread')
+   page.locator('#tabbar [data-tab="puzzles"] .tab-dot').wait_for(state='visible',timeout=5000)
+  capture_layout(page,OUT,f'home-{profile}','overview',(1440,320,390))
+  check_team(page,profile,OUT)
+  if profile=='evan': page.locator('#tabbar [data-tab="puzzles"] .tab-dot').wait_for(state='hidden',timeout=5000)
+  page.locator('#tabbar [data-tab="live"]').click();page.wait_for_url('**/#/live')
+  page.wait_for_selector('.v-live [data-ll-g]')
+  if profile!='none':
+   assert page.locator('.v-live .sc-mine [data-ll-g]').count()==1
+   assert DEMO[profile][0] in page.locator('.v-live .sc-mine [data-ll-g]').first.get_attribute('aria-label')
+  else: assert page.locator('.v-live .sc-mine').count()==0
+  if profile=='evan':
+   capture_layout(page,OUT,'scores','live',(1440,320,390))
+   assert page.locator('[data-lg-mode]').evaluate_all("""tabs => tabs.every(t=>t.innerText.trim()===t.getAttribute('aria-label')&&getComputedStyle(t,'::after').content==='none')""")
   page.locator('#tabbar [data-tab="league"]').click();page.wait_for_url('**/#/league/standings');page.wait_for_selector('.v-league .hl-body')
-  page.evaluate("location.hash='/league/seasons?y=2025'");page.wait_for_timeout(500)
+  if profile=='evan': capture_layout(page,OUT,'league','league',(1440,320,390))
+  page.evaluate("location.hash='/league/seasons?y=2025'")
+  page.wait_for_selector('.v-league .ls-full[href="#/standings/2025"]')
   assert "didn't load" not in page.locator('body').inner_text()
   page.screenshot(path=str(OUT/f'archive-{profile}.png'))
   page.locator('#tabbar [data-tab="lay"]').click();page.wait_for_url('**/#/lay');page.wait_for_selector('[data-lay-year]')
-  page.select_option('[data-lay-year]','2025');page.wait_for_timeout(1800)
-  page.screenshot(path=str(OUT/f'parlay-debug-{profile}.png'))
+  page.wait_for_selector('.v-lay .ly-entry')
+  if profile=='evan':
+   capture_layout(page,OUT,'parlay','lay',(1440,320,390))
+   page.locator('.ly-in').fill('Draft for Evan')
+   for manager in ('mason', 'none', 'evan'):
+    page.evaluate("async id => (await import('/js/core/data.js')).setMe(id)", manager)
+    if manager=='none':
+     page.locator('.ly-entry [data-you]').get_by_text('Pick who you are',exact=True).wait_for()
+    else:
+     page.locator('.ly-who').get_by_text(DEMO[manager][0],exact=True).wait_for(timeout=5000)
+     assert page.locator('.ly-in').input_value()=='', 'Parlay draft leaked across members'
+   print('PASS: parlay draft isolation and guest profile prompt',flush=True)
+  page.select_option('[data-lay-year]','2025')
+  archived=page.locator('.v-lay [data-ly-slip="2025-17"]')
+  archived.locator('summary').click()
+  archived.get_by_text('Archive-only leg: Eagles win').wait_for()
   assert 'Archive-only leg: Eagles win' in page.locator('body').inner_text(),'Archived Firebase-only/stand-in leg missing'
   assert not page.locator('.ly-in').is_visible(),'Archive must not show entry form'
   page.screenshot(path=str(OUT/f'parlay-{profile}.png'))
-  # Supply an upcoming Yahoo-shaped schedule to exercise local-only parlay writes.
-  page.evaluate("""async () => { const d=await import('/js/core/data.js'); const s=d.DATA.seasons.find(s=>s.inProgress); s.schedule=[{week:16,a:'evan',b:'mason'}]; }""")
-  page.select_option('[data-lay-year]','2026');page.wait_for_timeout(500)
+  page.select_option('[data-lay-year]','2026')
+  page.wait_for_selector('.v-lay .ly-entry')
   if profile!='none':
-   page.locator('.ly-in').fill('Eagles win')
-   page.locator('[data-ly-submit]').click();page.wait_for_timeout(500)
-   assert page.evaluate("(p)=>Object.values(JSON.parse(localStorage.getItem('gg-dev-lay'))).some(w=>w[p]?.bet?.includes('Eagles'))",profile),'Parlay save failed'
-   page.locator('[data-ly-edit]').first.click();page.locator('.ly-in').fill('Chiefs win')
-   page.locator('[data-ly-submit]').click();page.wait_for_timeout(300)
-   assert page.evaluate("(p)=>Object.values(JSON.parse(localStorage.getItem('gg-dev-lay'))).some(w=>w[p]?.bet?.includes('Chiefs'))",profile),'Parlay edit failed'
+   for team in ('Eagles','Chiefs'):
+    if team=='Chiefs': page.locator('[data-ly-edit]').first.click()
+    page.locator('.ly-in').fill(team+' win')
+    page.locator('[data-ly-submit]').click()
+    page.wait_for_function("""([p,team])=>JSON.parse(localStorage.getItem('gg-dev-lay'))
+        ['2026-w16']?.[p]?.bet?.includes(team)""",arg=[profile,team],timeout=6000)
   else:
    assert not page.locator('.ly-in').is_visible(),'Guest must select a profile'
   page.locator('#tabbar [data-tab="more"]').click();page.wait_for_url('**/#/more');page.wait_for_selector('.v-more')
-  page.locator('.v-more a[href="#/puzzles/daily"]').click();page.wait_for_selector('[data-trivia-play]')
+  if profile=='evan': page.locator('#toasts').get_by_text('Your leg is in.',exact=True).wait_for(state='hidden',timeout=6500)
+  check_games(page,profile)
+  page.locator('.v-more a[href="#/puzzles/daily"]').click()
+  page.wait_for_selector('.screen:not(.is-animating) [data-trivia-play]')
   page.screenshot(path=str(OUT/f'trivia-{profile}.png'))
   page.locator('[data-trivia-play]').click();page.wait_for_timeout(700)
   assert "didn't load" not in page.locator('body').inner_text()
-  for route in ['/puzzles/blitz','/puzzles/keep','/puzzles/dynasty','/puzzles/return','/puzzles/17-0','/puzzles/drill','/puzzles/kick','/realm']:
-   page.evaluate('(r)=>location.hash=r',route);page.wait_for_timeout(250)
-   assert page.evaluate('location.hash')=='#/puzzles',route
+  page.wait_for_url('**/#/puzzles/play/*',timeout=10000)
   assert not errors,errors
-  print('PASS navigation, archives, parlay history, trivia, retired routes, responsive DOM:',profile,flush=True)
+  print('PASS navigation, My team, archives, parlay history, trivia, games, responsive DOM:',profile,flush=True)
   context.close()
+ context=browser.new_context(viewport={'width':390,'height':844},service_workers='block',reduced_motion='reduce')
+ context.route('**/*',lambda r:r.continue_() if r.request.url.startswith(URL+'/') and '/audio/' not in r.request.url else r.abort())
+ setup_team(context)
+ page=context.new_page()
+ page.clock.set_fixed_time(datetime(2026,12,27,12,tzinfo=timezone.utc))
+ page.goto(URL,wait_until='networkidle')
+ page.locator('[data-wl="evan"]').click(timeout=10000)
+ page.screenshot(path=str(OUT/'choose-team.png'))
+ page.locator('[data-wl-go]').click()
+ page.locator('[data-team-home] .mt-unread').wait_for(timeout=10000)
+ assert page.locator('[data-team-home]').get_attribute('href')=='#/my-team'
+ print('PASS: first visit and profile selection with reduced motion',flush=True)
+ context.close()
  browser.close()
 server.shutdown()

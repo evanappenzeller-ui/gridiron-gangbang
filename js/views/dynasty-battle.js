@@ -2,7 +2,7 @@ import {athleteHTML} from './dynasty-battle-athlete.js';
 import {rivalsUpdated, rivalsVersus} from '../core/features.js';
 import pocketView from './dynasty-pocket-battle.js';
 import {bindTableTouch} from './dynasty-table-touch.js';
-import {musicSheet, soundSheet, attachMusic} from './dynasty-music.js';
+import {soundSheet} from './game-sound.js';
 import * as sfx from '../core/dynasty-sfx.js';
 import {tableOptions} from './dynasty-table-options.js';
 // Gridiron Rivals match (/puzzles/dynasty/battle/<match id>). Rules and saved turns live in the core modules.
@@ -582,8 +582,7 @@ function endTurn(st) {
   ui.actionSheet({title: 'End your turn without attacking?', cls: 'pk-sheet', actions: [{label: 'End turn', role: 'primary', value: 'y'}]}).then(v => { if (v === 'y') send(st, {a: 'end'}); });
 }
 function more(st) {
-  ui.actionSheet({title: 'Battle', cls: 'pk-sheet', actions: [...(rivalsUpdated() ? [{label: 'Jukebox', value: 'music'}, {label: 'Sound', value: 'sound'}] : []), ...(D.tableOpen() ? [{label: 'Table finishes & challenges', value: 'table'}] : []), {label: 'Whole battle log', value: 'log'}, {label: 'Resign', role: 'destructive', value: 'resign'}]}).then(v => {
-    if (v === 'music' && !st.dead && !st.hidden) musicSheet();
+  ui.actionSheet({title: 'Battle', cls: 'pk-sheet', actions: [...(rivalsUpdated() ? [{label: 'Sound', value: 'sound'}] : []), ...(D.tableOpen() ? [{label: 'Table finishes & challenges', value: 'table'}] : []), {label: 'Whole battle log', value: 'log'}, {label: 'Resign', role: 'destructive', value: 'resign'}]}).then(v => {
     if (v === 'sound' && !st.dead && !st.hidden) soundSheet();
     if (v === 'table') tableOptions(() => draw(st));
     if (v === 'log') logSheet(st);
@@ -732,10 +731,8 @@ const legacyView = {
   mount(el, ctx) {
     const st = {el, ctx, mid: String((ctx.params && ctx.params.id) || ''), mode: null, focus: null, scenes: [], scene: null, hidden: false, setup: {act: null, actI: -1, bench: [], benchI: []}, dead: false, stops: [], evAt: null};
     ST.set(ctx, st);
-    st.music = attachMusic(el, ctx.visible);
     st.sfx = sfx.attach(el, ctx.visible);
     st.stops.push(() => st.sfx.stop());
-    st.stops.push(() => st.music.stop());
     fullScreen(st, ctx.visible);
     st.touch = tableGestures(st);
     st.stops.push(() => st.touch.stop());
@@ -778,9 +775,9 @@ const legacyView = {
     draw(st);
   },
 
-  onShow(ctx) { const st = ST.get(ctx); if (st) { st.hidden = false; st.music.visible(true); st.sfx.visible(true); fullScreen(st, true); draw(st); } },
+  onShow(ctx) { const st = ST.get(ctx); if (st) { st.hidden = false;  st.sfx.visible(true); fullScreen(st, true); draw(st); } },
 
-  onHide(ctx) { const st = ST.get(ctx); if (st) { st.hidden = true; st.music.visible(false); st.sfx.visible(false); st.touch?.cancel(); st.focus = null; closeFocus(st); clearCinema(st); fullScreen(st, false); } },
+  onHide(ctx) { const st = ST.get(ctx); if (st) { st.hidden = true;  st.sfx.visible(false); st.touch?.cancel(); st.focus = null; closeFocus(st); clearCinema(st); fullScreen(st, false); } },
 
   unmount(el, ctx) {
     const st = ST.get(ctx);

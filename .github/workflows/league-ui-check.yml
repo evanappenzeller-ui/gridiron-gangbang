@@ -1,7 +1,7 @@
 name: League-first checks
 on:
   push:
-    branches: ['codex/league-first-ui', 'claude/17-0-game-mode']
+    branches: ['codex/personal-team-games', 'codex/league-first-ui', 'claude/17-0-game-mode']
   workflow_dispatch:
 permissions:
   contents: read
@@ -21,12 +21,22 @@ jobs:
             fonts
             icons
             img
+            models
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python tools/league-first/check-archive.py
+      - run: python tools/league-first/check-news.py
+      - run: node tools/league-first/check-lineup.mjs
+      - name: Check live player news coverage (read only)
+        run: python tools/yahoo/player_news.py --check
+        timeout-minutes: 1
+        continue-on-error: true
       - run: pip install playwright
       - run: python -m playwright install --with-deps chromium
-      - run: python tools/league-first/check-archive.py
       - run: python tools/league-first/check-ui.py
       - uses: actions/upload-artifact@v4
         if: always()
