@@ -281,7 +281,7 @@ const loading = new Map();
 function loadView(id, retry) {
   if (!retry && mods.has(id)) return Promise.resolve(mods.get(id));
   if (!retry && loading.has(id)) return loading.get(id);
-  const imp = retry ? import(`./views/${id}.js?retry=${Date.now()}`) : (REGISTRY[id] ? REGISTRY[id]() : Promise.reject(new Error('No view ' + id)));
+  const imp = retry ? import(`./views/${id === 'puzzles' ? 'weekly-trivia' : id}.js?retry=${Date.now()}`) : (REGISTRY[id] ? REGISTRY[id]() : Promise.reject(new Error('No view ' + id)));
   const p = imp.then(m => {
     const v = (m && m.default) || {};
     mods.set(id, v); modNS.set(id, m); loading.delete(id);

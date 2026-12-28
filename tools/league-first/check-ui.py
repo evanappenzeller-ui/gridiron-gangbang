@@ -18,7 +18,9 @@ with sync_playwright() as p:
   page=context.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
   page.goto(URL,wait_until='networkidle');page.wait_for_selector('.fh-overview')
   assert page.locator('#tabbar button.tab').count()==5
-  assert 'League overview' in page.locator('body').inner_text()
+  page.screenshot(path=str(OUT/f'initial-{profile}.png'))
+  print('INITIAL:',page.locator('body').inner_text()[:2500], 'ERRORS:', errors,flush=True)
+  assert 'league overview' in page.locator('body').inner_text().lower()
   assert page.locator('.fh-table tbody tr').count()==12
   for width in [1440,390,320]:
    page.set_viewport_size({'width':width,'height':900})

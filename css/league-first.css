@@ -124,3 +124,6 @@ html.league-first {
   .fh-season-bar .fh-link {font-size:13px;}
 }
 @media(prefers-reduced-motion:reduce) {.league-first * {scroll-behavior:auto!important;}}
+
+/* Old daily streaks remain stored, but are not presented as weekly streaks. */
+.league-first .c-rstreak {display:none;}
