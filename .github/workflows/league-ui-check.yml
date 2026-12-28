@@ -1,7 +1,7 @@
 name: League-first checks
 on:
   push:
-    branches: ['codex/league-first-ui', 'claude/17-0-game-mode']
+    branches: ['codex/personal-team-games', 'codex/league-first-ui', 'claude/17-0-game-mode']
   workflow_dispatch:
 permissions:
   contents: read
@@ -21,6 +21,7 @@ jobs:
             fonts
             icons
             img
+            models
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'

@@ -140,3 +140,34 @@ html.league-first {
  .league-first #tabbar {left:0;right:0;bottom:0;height:calc(64px + var(--sa-b));padding-bottom:var(--sa-b);}
 }
 @media(min-width:1000px) {.league-first #tabbar .tab {flex-direction:row;justify-content:flex-start;gap:14px;}}
+
+/* More: the library is separate from standings and team activity. */
+.fh-more {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;}
+.fh-more .fh-panel {margin:0;}
+.fh-more h2 {margin-bottom:14px;}
+.fh-more .fh-library {grid-column:1/-1;}
+.fh-games {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;}
+.fh-tile {display:flex;align-items:center;gap:12px;border-radius:9px;background:var(--surface-2);padding:8px;text-align:left;min-width:0;}
+.fh-tile:hover,.fh-tile:focus-visible {background:var(--surface-3);outline:1px solid var(--tint);}
+.fh-tile img {border-radius:5px;width:56px;height:auto;aspect-ratio:3/4;object-fit:cover;}
+.fh-tile b,.fh-tile small {display:block;line-height:1.35;}
+.fh-tile b {font-size:15px;font-weight:650;}
+.fh-tile small {color:var(--ink-2);font-size:12px;margin-top:5px;}
+@media(max-width:1120px) {.fh-games {grid-template-columns:repeat(2,minmax(0,1fr));}}
+@media(max-width:720px) {.fh-more {grid-template-columns:1fr;gap:16px;}}
+@media(max-width:530px) {
+ .fh-games {gap:8px;}
+ .fh-tile {gap:8px;}
+ .fh-tile img {width:40px;}
+ .fh-tile b {font-size:13px;overflow-wrap:anywhere;}
+ .fh-tile small {font-size:11px;}
+}
+@media(max-width:360px) {
+ .fh-tile {padding:6px;gap:6px;}
+ .fh-tile img {width:32px;}
+ .fh-tile b {font-size:12px;}
+}
+html.league-first:is(.is-blitz,.is-dynasty-playing,.is-dynasty-battle,.is-realm-playing) #stage {left:0;}
+.league-first .screen:is(.v-blitz,.v-dynasty,.v-dynasty-battle,[class*="v-realm"]) {padding:0;}
+.league-first .screen:is(.v-blitz,.v-dynasty,.v-dynasty-battle,[class*="v-realm"])>.screen-body {padding:0;max-width:none;}
+.league-first .screen:is(.v-17-0,.v-drill,.v-kick,.v-return)>.screen-body {max-width:620px;}

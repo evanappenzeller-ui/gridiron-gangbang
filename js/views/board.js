@@ -134,6 +134,9 @@ export function whenVisible(el, fn, {threshold = .6} = {}) {
 
 // ---------------------------------------------------------------------------- Countdown (hub + results)
 export function msToMidnight(now = new Date()) {
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate()+1) - now;
+}
+function msToTriviaReset(now = new Date()) {
   return nextTriviaReset(now) - now;
 }
 function isNewDay() {
@@ -144,7 +147,7 @@ export function countdownHTML(newDay = false) {
   if (newDay) {
     return `<div class="c-cd c-cd-new" role="status"><span class="c-cd-nt">${ui.icon('sparkle', {size: 18})}<span>New puzzles are here</span></span>${ui.button({label: 'Load', size: 's', attrs: {'data-cd-load': ''}})}</div>`;
   }
-  return `<p class="c-cd">${ui.icon('clock', {size: 15})}<span>New puzzles in <span class="c-cd-v">${esc(ui.untilText(msToMidnight()))}</span></span></p>`;
+  return `<p class="c-cd">${ui.icon('clock', {size: 15})}<span>New puzzles in <span class="c-cd-v">${esc(ui.untilText(msToTriviaReset()))}</span></span></p>`;
 }
 /** Minute tick: updates the time, or swaps in the "New puzzles are here" banner once the day changed. */
 export function tickCountdown(host, {animate = true} = {}) {
@@ -158,7 +161,7 @@ export function tickCountdown(host, {animate = true} = {}) {
     return;
   }
   const v = host.querySelector('.c-cd-v');
-  const t = ui.untilText(msToMidnight());
+  const t = ui.untilText(msToTriviaReset());
   if (!v) host.innerHTML = countdownHTML(false);
   else if (v.textContent !== t) v.textContent = t;
 }
