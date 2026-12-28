@@ -253,7 +253,7 @@ function fantasyHTML(g, st) {
   };
   return `<section class="gm-card gm-fan"><p class="gm-ch">Fantasy points · PPR</p><ol>${list.map(row).join('')}</ol>`
     + (kick.length ? `<h3 class="gm-per">Kickers</h3><ol>${kick.map(k => row(Object.assign({}, k, {head: null, pos: 'K', owner: gd.ownerOf(own, k)}))).join('')}</ol>` : '')
-    + `<p class="gm-foot">The league's scoring: 1 a catch, 0.1 a rushing or receiving yard, 0.04 a passing yard, 6 a TD (4 passing), −1 an interception, −2 a fumble lost. A picture is the player's manager in the league.</p></section>`;
+    + `<p class="gm-foot">The league's scoring: 1 a catch, 0.1 a rushing or receiving yard, 0.04 a passing yard, 6 a TD (4 passing), −1 an interception, −2 a fumble lost; kickers 0.1 a field-goal yard, 1 an extra point. A picture is the player's manager in the league.</p></section>`;
 }
 
 // ---------------------------------------------------------------------------------------------- Screen

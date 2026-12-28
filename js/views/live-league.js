@@ -192,7 +192,7 @@ const shortName = r => r.pos === 'DEF' ? r.name : r.name.replace(/^([A-Za-z])[A-
 function luPlayer(r, k) {
   if (!r) return `<span class="ll-lu-p ${k} is-empty">Empty</span>`;
   const g = r.game, vs = g ? (g.home.abbr === r.team ? 'vs ' + g.away.abbr : '@ ' + g.home.abbr) : '';
-  return `<span class="ll-lu-p ${k} is-${r.state}"><b>${esc(shortName(r))}</b>`
+  return `<span class="ll-lu-p ${k} is-${r.state}${r.pos === 'DEF' ? ' is-def' : ''}"><b>${esc(shortName(r))}</b>`
     + `<span>${r.state === 'in' ? '<i class="ll-lu-on" aria-hidden="true"></i>' : ''}${esc(clockOf(r))}</span>`
     + ((r.state === 'pre' ? vs : r.line) ? `<em>${esc(r.state === 'pre' ? vs : r.line)}</em>` : '') + `</span>`;
 }
@@ -303,7 +303,7 @@ export function eyebrow() {
 }
 export function html(shown, more = '') {
   return `<div class="lg-body ll" data-ll${shown ? '' : ' hidden'}><section class="ll-games" data-ll-list></section>${more}`
-    + `<p class="lg-foot">Unofficial live scores: each manager’s Yahoo lineup scored from ESPN’s box scores in the league’s scoring (PPR, kickers by distance, defenses by sacks, takeaways and points allowed), every 30 seconds while games are on. Projections start from Yahoo’s and follow the scores as Yahoo’s app does: points already scored, plus each player’s share of the projection for the time left. Yahoo’s projections and win chances sync hourly, every 15 minutes on game days. Yahoo’s final replaces them once the week syncs.</p></div>`;
+    + `<p class="lg-foot">Unofficial live scores: each manager’s Yahoo lineup scored from ESPN’s box scores in the league’s own scoring settings, every 30 seconds while games are on. Once a player’s game is over, his points are Yahoo’s as soon as they sync. Projections start from Yahoo’s and follow the scores as Yahoo’s app does: points already scored, plus each player’s share of the projection for the time left. Yahoo’s projections and win chances sync hourly, every 15 minutes on game days. Yahoo’s final replaces them once the week syncs.</p></div>`;
 }
 
 export function create(ctx, el) {

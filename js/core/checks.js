@@ -1685,10 +1685,11 @@ export async function runChecks() {
     return {pass: !bad.length, detail: bad.length ? bad.join('; ') : `the ball at the ${s.spot} in the red zone; Allen ${P['Josh Allen'].pts}, Cook ${P['James Cook'].pts} PPR; #/live opens the Scores tab`};
   });
 
-  check('Live league scores (everyone\'s, Oct 30 2026): Yahoo\'s starters (BN and IR sit; WAS is ESPN\'s WSH) scored from ESPN\'s box scores, kickers by distance, defenses by sacks, takeaways, touchdowns and points allowed, two-point conversions, each player\'s game state, projected totals from Yahoo\'s, and each side\'s chance to win', async () => {
+  check('Live league scores (everyone\'s, Oct 30 2026): Yahoo\'s starters (BN and IR sit; WAS is ESPN\'s WSH) scored from ESPN\'s box scores in the league\'s own scoring (kickers by the yard; defenses by sacks, takeaways, touchdowns, blocks, stops, tackles for loss, three-and-outs, points and yards allowed), Yahoo\'s own points once a player\'s game is over, two-point conversions, each player\'s game state, projected totals from Yahoo\'s, and each side\'s chance to win', async () => {
     const [gd, fl] = await Promise.all([import('./gameday.js'), import('./fantasy-live.js')]);
     const bad = [];
     const cat = (name, keys, rows) => ({name, keys, labels: [], athletes: rows.map(([id, nm, st]) => ({athlete: {id, displayName: nm}, stats: st}))});
+    const snap = (down, distance, yardsToEndzone, type = 'Rush') => ({type: {text: type}, text: '', start: {down, distance, yardsToEndzone}});
     const box = gd.parseBox({
       boxscore: {players: [
         {team: {id: '2', abbreviation: 'BUF'}, statistics: [
@@ -1696,24 +1697,41 @@ export async function runChecks() {
           cat('receiving', ['receptions', 'receivingYards', 'receivingTouchdowns', 'receivingTargets'], [['3', 'Khalil Shakir', ['5', '60', '1', '7']]]),
           cat('fumbles', ['fumbles', 'fumblesLost', 'fumblesRecovered'], [['3', 'Khalil Shakir', ['1', '1', '0']]]),
           cat('kicking', ['fieldGoalsMade/fieldGoalAttempts', 'fieldGoalPct', 'longFieldGoalMade', 'extraPointsMade/extraPointAttempts', 'totalKickingPoints'], [['4', 'Tyler Bass', ['3/4', '75.0', '52', '2/2', '13']]]),
-          cat('defensive', ['totalTackles', 'soloTackles', 'sacks'], [['5', 'Greg Rousseau', ['4', '3', '2']], ['6', 'Ed Oliver', ['3', '2', '0.5']]])]},
+          cat('defensive', ['totalTackles', 'soloTackles', 'sacks', 'tacklesForLoss'], [['5', 'Greg Rousseau', ['4', '3', '2', '3']], ['6', 'Ed Oliver', ['3', '2', '0.5', '1']]])]},
         {team: {id: '28', abbreviation: 'WSH'}, statistics: [
           cat('passing', ['completions/passingAttempts', 'passingYards', 'passingTouchdowns', 'interceptions'], [['7', 'Jayden Daniels', ['18/29', '201', '1', '2']]]),
           cat('rushing', ['rushingAttempts', 'rushingYards', 'rushingTouchdowns'], [['8', 'Brian Robinson Jr.', ['14', '61', '0']]]),
           cat('fumbles', ['fumbles', 'fumblesLost', 'fumblesRecovered'], [['8', 'Brian Robinson Jr.', ['1', '1', '0']]]),
-          cat('defensive', ['totalTackles', 'soloTackles', 'sacks'], [['9', 'Bobby Wagner', ['8', '5', '1']]])]}]},
+          cat('defensive', ['totalTackles', 'soloTackles', 'sacks'], [['9', 'Bobby Wagner', ['8', '5', '1']]])]}],
+        teams: [{team: {id: '2', abbreviation: 'BUF'}, statistics: [{name: 'totalYards', displayValue: '410'}, {name: 'fourthDownEff', displayValue: '1-1'}, {name: 'sacksYardsLost', displayValue: '1-6'}]},
+          {team: {id: '28', abbreviation: 'WSH'}, statistics: [{name: 'totalYards', displayValue: '290'}, {name: 'fourthDownEff', displayValue: '1-3'}, {name: 'sacksYardsLost', displayValue: '3-20'}]}]},
+      // Washington: a three-and-out (a yard of slack in ESPN's spots), a punt after a penalty's first down (none), a punt
+      // after a first down (none), a blocked field goal, one a penalty wiped out, and a fumble through the end zone.
+      drives: {previous: [
+        {team: {id: '28', abbreviation: 'WSH'}, result: 'PUNT', plays: [snap(1, 10, 75), snap(2, 8, 74), snap(3, 8, 73), {id: 'p1', type: {text: 'Punt'}, text: 'T.Way punts 50 yards', start: {down: 4, distance: 8, yardsToEndzone: 27}}]},
+        {team: {id: '28', abbreviation: 'WSH'}, result: 'PUNT', plays: [snap(1, 10, 75, 'Penalty'), snap(1, 10, 70), snap(2, 10, 70), snap(3, 10, 70)]},
+        {team: {id: '28', abbreviation: 'WSH'}, result: 'PUNT', plays: [snap(1, 10, 75), snap(1, 10, 60), snap(2, 10, 60), snap(3, 10, 60)]},
+        {team: {id: '28', abbreviation: 'WSH'}, result: 'BLOCKED FG', plays: [{id: 'b1', type: {text: 'Blocked Field Goal'}, text: 'J.Moody 43 yard field goal is BLOCKED (E.Oliver)'},
+          {id: 'b0', type: {text: 'Penalty'}, text: 'J.Moody 48 yard field goal is BLOCKED (E.Oliver). PENALTY on BUF, Offside, 5 yards, enforced at BUF 30 - No Play.'}]}],
+      current: {team: {id: '28', abbreviation: 'WSH'}, plays: [{id: 'b1', type: {text: 'Blocked Field Goal'}, text: 'J.Moody 43 yard field goal is BLOCKED (E.Oliver)'}]}},
       scoringPlays: [
         {type: {text: 'Field Goal Good'}, text: 'Tyler Bass 52 Yd Field Goal', team: {id: '2', abbreviation: 'BUF'}},
         {type: {text: 'Field Goal Good'}, text: 'Tyler Bass 41 Yd Field Goal', team: {abbreviation: 'BUF'}},
         {type: {text: 'Field Goal Good'}, text: 'Tyler Bass 23 Yd Field Goal', team: {abbreviation: 'BUF'}},
         {type: {text: 'Interception Return Touchdown'}, text: 'Taron Johnson 34 Yd Interception Return (Tyler Bass Kick)', team: {abbreviation: 'BUF'}},
         {type: {text: 'Passing Touchdown'}, text: 'Terry McLaurin 12 Yd pass from Jayden Daniels (Jayden Daniels Pass to Terry McLaurin for Two-Point Conversion)', team: {id: '28'}},
+        {type: {text: 'Kickoff'}, scoringType: {name: 'touchdown'}, text: 'Cam Lewis 24 Yd Fumble Return (Tyler Bass Kick)', team: {abbreviation: 'BUF'}},
+        {type: {text: 'Punt Return Touchdown'}, text: 'Khalil Shakir 67 Yd Punt Return (Tyler Bass Kick)', team: {abbreviation: 'BUF'}},
+        {type: {text: 'Passing Touchdown'}, text: 'Khalil Shakir 5 Yd pass from Josh Allen PAT Attempt Blocked. Recovered by B.Wagner.', team: {abbreviation: 'BUF'}},
         {type: {text: 'Safety'}, text: 'Jayden Daniels sacked in end zone for a Safety', team: {abbreviation: 'BUF'}}]});
     const K = box.kickers.find(k => k.name === 'Tyler Bass'), D = box.defs.BUF, P = Object.fromEntries(box.players.map(p => [p.name, p]));
-    if (!K || K.pts !== 14 || K.fg.join() !== '52,41,23') bad.push('kicker ' + JSON.stringify(K) + ' (want 5+4+3 and 2 XP: 14)');
-    if (!D || D.sacks !== 2.5 || D.int !== 2 || D.fr !== 1 || D.td !== 1 || D.sfty !== 1) bad.push('defense ' + JSON.stringify(D));
-    if (gd.defPoints(D, 9) !== 2.5 + 2 + 2 + 6 + 2 + 4) bad.push('defense points ' + gd.defPoints(D, 9) + ' (want 18.5)');
-    if (gd.defPoints({}, 0) !== 10 || gd.defPoints({}, 35) !== -4 || gd.defPoints({}, 21) !== 0 || gd.defPoints({}, 20) !== 1) bad.push('points-allowed tiers');
+    if (!K || K.pts !== 13.6 || K.fg.join() !== '52,41,23') bad.push('kicker ' + JSON.stringify(K) + ' (want 116 yards and 2 XP: 13.6)');
+    // 3 sacks (one no player was given), 2 INT, 1 FR, 2 TD, a return TD, a safety, a block, 2 stops, 4 TFL, a three-and-out,
+    // 9 points and 290 yards allowed. Washington's allowed leave out what the Bills' defense scored.
+    if (!D || [D.sacks, D.int, D.fr, D.td, D.retTd, D.sfty, D.blk, D.stops, D.tfl, D.outs, D.yds, D.own].join() !== '3,2,1,2,1,1,1,2,4,1,290,0' || box.defs.WSH.own !== 14) bad.push('defense ' + JSON.stringify(box.defs));
+    const dPts = 3 + 6 + 2 + 12 + 8 + 4 + 3 + 2 + 2 + .5 - 1;
+    if (gd.defPoints(D, 9) !== dPts) bad.push('defense points ' + gd.defPoints(D, 9) + ` (want ${dPts})`);
+    if (gd.defPoints({}, 0) !== 0 || gd.defPoints({}, 35) !== -5 || gd.defPoints({}, 21) !== -3 || gd.defPoints({}, 20) !== -2 || gd.defPoints({own: 14}, 27) !== -1 || gd.defPoints({yds: 500}, 0) !== -5 || gd.defPoints({yds: 299}, 0) !== 0) bad.push('points and yards allowed tiers');
     if (!P['Jayden Daniels'] || P['Jayden Daniels'].s.two !== 1 || P['Jayden Daniels'].pts !== 12.04) bad.push('passer two-point ' + (P['Jayden Daniels'] && P['Jayden Daniels'].pts));
     if (!P['Terry McLaurin'] || P['Terry McLaurin'].pts !== 2 || P['Terry McLaurin'].team !== 'WSH') bad.push('catcher two-point ' + JSON.stringify(P['Terry McLaurin']));
     // Lineups: Yahoo's starters only, in order; Yahoo's WAS is ESPN's WSH.
@@ -1729,13 +1747,13 @@ export async function runChecks() {
       {id: 'g2', state: 'pre', home: team('KC', null), away: team('LV', null), kickoff: new Date(Date.now() + 864e5)}]};
     const m = fl.matchup(feed, ups, 'evan', 'ben');
     const want = r2 => Math.round(r2 * 100) / 100;
-    const ev = want(P['Josh Allen'].pts + P['Khalil Shakir'].pts + P['Brian Robinson Jr.'].pts + 14 + 18.5);
+    const ev = want(P['Josh Allen'].pts + P['Khalil Shakir'].pts + P['Brian Robinson Jr.'].pts + 13.6 + dPts);
     if (!m || m.a.pts !== ev) bad.push(`Evan's live score ${m && m.a.pts} (want ${ev})`);
     const st = m ? m.b.rows.map(r => r.state).join() : '';
     if (st !== 'in,in,pre,bye,in') bad.push('states ' + st + ' (want in,in,pre,bye,in)');
     if (!m || m.b.left !== 4 || m.b.on !== 3 || !m.started || m.over) bad.push(`left ${m && m.b.left}, on ${m && m.b.on}`);
     const dP = m && m.b.rows[4];
-    if (!dP || dP.pts !== gd.defPoints(box.defs.WSH, 26) || !/26 pts allowed/.test(dP.line)) bad.push('Commanders defense ' + JSON.stringify(dP && {pts: dP.pts, line: dP.line}));
+    if (!dP || dP.pts !== gd.defPoints(box.defs.WSH, 26) || !/12 pts, 410 yds allowed/.test(dP.line)) bad.push('Commanders defense ' + JSON.stringify(dP && {pts: dP.pts, line: dP.line}));
     // Projected totals: Yahoo's before kickoff (a bye takes no share), the score once every game is over, and in between
     // the score plus the share for the time left; none without Yahoo's projection.
     const gl = fl.gameLeft;
@@ -1771,6 +1789,16 @@ export async function runChecks() {
     if (Math.abs(wc(0, 120, 0, 120) - .5) > 1e-6 || wc(100, 100, 90, 90) !== 1 || wc(80, 80, 95, 95) !== 0) bad.push('level, or nothing left');
     if (!(wc(0, 130, 0, 120) > .5 && wc(0, 130, 0, 120) < wc(100, 130, 90, 120) && wc(100, 130, 90, 120) < .999)) bad.push('a lead late counts for more');
     if (wc(0, 120, 0, null) !== null || fl.winChance(null) !== null) bad.push('a chance without projections');
+    // Yahoo's own points stand once a player's game is over, this week's only; the league's settings replace the built-in ones.
+    const yl = JSON.parse(JSON.stringify(league));
+    yl.seasons[0].points = {week: 8, teams: {evan: {'Josh Allen': 21.5, 'Bills': 0}}};
+    const yu = fl.lineups(yl, 2026, 8), ya = fl.teamScore(when('post'), yu.get('evan')), yb = fl.teamScore(feed, yu.get('evan'));
+    if (ya.rows[0].pts !== 21.5 || ya.rows[4].pts !== 0 || ya.rows[3].pts !== 13.6 || yb.pts !== ev) bad.push(`Yahoo's points: ${ya.rows.map(r => r.pts)} over, ${yb.pts} live (want ${ev})`);
+    yl.seasons[0].points.week = 7;
+    yl.seasons[0].scoring = {5: 6, 19: 3, 20: 3, 21: 3, 22: 4, 23: 5, 29: 1};
+    const ys = fl.teamScore(when('post'), fl.lineups(yl, 2026, 8).get('evan'));
+    if (ys.rows[0].pts !== 12 || ys.rows[3].pts !== 14 || ys.rows[4].pts !== 0) bad.push('another scoring: ' + ys.rows.map(r => r.pts));
+    gd.useScoring(null);
     // The league file's own rosters, when they carry slots: nine starters a team.
     const real = fl.lineups(data.DATA || {}, 2026, null);
     if (real && [...real.values()].some(l => l.length < 8 || l.length > 10)) bad.push('league rosters: ' + [...real].map(([k, l]) => k + ' ' + l.length).join(', '));

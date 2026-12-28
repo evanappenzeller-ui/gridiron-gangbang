@@ -1,9 +1,10 @@
 // Live league scores (Oct 30 2026, everyone's; the owner: "Can you insert live scores into the app?"): the week's
 // matchups scored as the NFL games play. Each manager's starters are Yahoo's lineup (league.json seasons[].rosters:
 // [name, position, NFL team, slot], synced by tools/yahoo; BN and IR sit), each scored from ESPN's box scores
-// (core/gameday.js) in the league's scoring: Yahoo's standard PPR, kickers by distance, defenses by sacks, takeaways,
-// touchdowns, safeties and points allowed. Unofficial: once the week's final comes in from Yahoo (the next sync),
-// Matchup shows Yahoo's scores instead. No DOM. Owner: MATCHUP.
+// (core/gameday.js) in the league's own scoring (league.json seasons[].scoring, Yahoo's settings, synced). A player whose
+// game is over counts Yahoo's own points once a sync has them (seasons[].points: Dec 28 2026, the owner, with Yahoo's
+// matchup beside the app's: "The data does not match"), stat corrections and all. Unofficial: once the week's final comes
+// in from Yahoo (the next sync), Matchup shows Yahoo's scores instead. No DOM. Owner: MATCHUP.
 //
 // Projected totals (Oct 30 2026, the owner: "Add total point projections"): Yahoo's projection for the team (league.json
 // schedule pa/pb, synced with the lineups; Yahoo's API gives it for the team, not each player, and doesn't move it with
@@ -13,8 +14,10 @@
 // counts his points; one playing, his points and his share for the time left; one yet to play, his share; one on a bye,
 // nothing. Before kickoff it is Yahoo's projection.
 //
-//   lineups(league, year, week) -> Map(manager -> [{name, pos, team, slot}]): the starters in Yahoo's order; null when
-//                                 that season has no rosters with slots, or they're another week's (rosters.week)
+//   lineups(league, year, week) -> Map(manager -> [{name, pos, team, slot, yahoo}]): the starters in Yahoo's order (yahoo:
+//                                 Yahoo's points for the week once his game is over, else null); null when that season has
+//                                 no rosters with slots, or they're another week's (rosters.week). Puts the season's scoring
+//                                 in use (gameday.useScoring)
 //   playerProj(league, year, week) -> Map(manager -> Map(player name -> projected points)), or null (another week's)
 //   teamScore(feed, lineup, yp, pp) -> {pts, proj (the projected total; null without Yahoo's projection yp), left (yet to play
 //                                 or playing), on (playing now), started, done, rows: [{name, pos, team, slot, pts,
@@ -41,10 +44,13 @@ export function lineups(league, year, week) {
   const ro = season && season.rosters;
   if (!ro || !ro.teams || typeof ro.teams !== 'object') return null;
   if (ro.week != null && week != null && +ro.week !== +week) return null;
+  gd.useScoring(season.scoring);
+  const done = season.points && week != null && +season.points.week === +week && season.points.teams || {};
   const out = new Map();
   Object.entries(ro.teams).forEach(([mgr, ps]) => {
     const list = (Array.isArray(ps) ? ps : []).filter(p => Array.isArray(p) && p[0] && p.length >= 4 && !SIT.has(String(p[3] || '').toUpperCase()))
-      .map(([name, pos, team, slot]) => ({name: String(name), pos: String(pos || ''), team: espnOf(team), slot: String(slot)}));
+      .map(([name, pos, team, slot]) => ({name: String(name), pos: String(pos || ''), team: espnOf(team), slot: String(slot),
+        yahoo: done[mgr] && typeof done[mgr][name] === 'number' ? done[mgr][name] : null}));
     if (list.length) out.set(mgr, list);
   });
   return out.size ? out : null;
@@ -71,13 +77,18 @@ function find(list, name, team) {
   return same.find(x => x.team === team) || (same.length === 1 ? same[0] : null);
 }
 function defLine(d, allowed) {
-  const out = [];
-  if (d.sacks) out.push(`${d.sacks} sack${d.sacks === 1 ? '' : 's'}`);
-  if (d.int) out.push(`${d.int} INT`);
-  if (d.fr) out.push(`${d.fr} FR`);
-  if (d.td) out.push(`${d.td} TD`);
-  if (d.sfty) out.push(`${d.sfty} safety`);
-  out.push(`${allowed} pts allowed`);
+  const out = [], some = (n, one, many = one + 's') => { if (n) out.push(`${n} ${n === 1 ? one : many}`); };
+  some(d.sacks, 'sack');
+  some(d.int, 'INT', 'INT');
+  some(d.fr, 'FR', 'FR');
+  some(d.td, 'TD', 'TD');
+  some(d.retTd, 'return TD', 'return TD');
+  some(d.sfty, 'safety', 'safeties');
+  some(d.blk, 'blocked kick');
+  some(d.stops, '4th-down stop');
+  some(d.tfl, 'TFL', 'TFL');
+  some(d.outs, 'three-and-out');
+  out.push(`${gd.allowedOf(d, allowed)} pts${d.yds == null ? '' : `, ${d.yds} yds`} allowed`);
   return out.join(' · ');
 }
 function kLine(k) {
@@ -88,7 +99,7 @@ function kLine(k) {
   return out.join(' · ');
 }
 
-function rowOf(feed, p) {
+function espnRow(feed, p) {
   const g = gameFor(feed, p.team);
   const row = Object.assign({}, p, {pts: 0, state: 'bye', game: g, line: '', p: null});
   if (!g) return row;
@@ -102,12 +113,17 @@ function rowOf(feed, p) {
     if (d) Object.assign(row, {pts: gd.defPoints(d, allowed), line: defLine(d, allowed)});
   } else if (p.pos === 'K') {
     const k = find(box.kickers, p.name, p.team);
-    if (k) Object.assign(row, {pts: k.pts, line: kLine(k), p: k});
+    if (k) Object.assign(row, {pts: gd.kPoints(k), line: kLine(k), p: k});
   } else {
     const x = find(box.players, p.name, p.team);
-    if (x) Object.assign(row, {pts: x.pts, line: gd.statLine(x), p: x});
+    if (x) Object.assign(row, {pts: gd.points(x.s), line: gd.statLine(x), p: x});
   }
   return row;
+}
+
+function rowOf(feed, p) {
+  const row = espnRow(feed, p);
+  return row.state === 'post' && p.yahoo != null ? Object.assign(row, {pts: p.yahoo}) : row;
 }
 
 export function gameLeft(g) {

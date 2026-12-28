@@ -6,7 +6,8 @@ runs late or skips them), so the lineups the app scores live are the ones that l
 Yahoo's projections and win chances stay close to Yahoo's app. It copies the league's final scores, next
 games, team names and Yahoo's projections for the current week into `data/league.json`, along with every
 team's roster, each rostered player's projection for the week (Sleeper's free projections: Yahoo's API projects only
-the team's total, and the app shares that total out by them) and the season's pickups, drops and trades, then commits
+the team's total, and the app shares that total out by them), the league's scoring settings, Yahoo's own points for
+the players whose games are over (the app shows them in place of its count from ESPN) and the season's pickups, drops and trades, then commits
 and publishes it (only when something changed). The app picks up
 the new file on its next refresh, and standings, power rankings, playoff odds and the Matchup tab all
 follow from it; the Live tab's owners and waiver wire go by the rosters, and the Draft tab lists the trades.
@@ -45,6 +46,7 @@ repository variable `YAHOO_LEAGUE_ID` with the number from the league's Yahoo ad
 - `sync.py`: the sync. The top of the file explains its commands (`link`, `connect`, `sync`).
 - `check-sync.py`: runs the sync against a stand-in Yahoo on a copy of the league file (rosters, moves,
   a second run changing nothing, Yahoo refusing the moves). Run it after changing `sync.py`.
+- `check-points.py`: the scoring settings and player points against stand-ins for Yahoo and ESPN.
 - `token.enc`: the Yahoo login, encrypted with the client secret. Delete it and reconnect to start over.
 - `teams.json`: which Yahoo team is which manager, matched automatically once a season. Edit it if a
   match is ever wrong.

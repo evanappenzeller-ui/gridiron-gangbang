@@ -166,7 +166,7 @@ def main():
         out = os.path.join(root, 'out.txt')
         env = dict(os.environ, YAHOO_ROOT=root, YAHOO_AUTH_BASE=base + '/oauth2', YAHOO_API_BASE=base + '/v2',
                    YAHOO_CLIENT_ID='id', YAHOO_CLIENT_SECRET='secret', YAHOO_LEAGUE_ID=KEY, GITHUB_OUTPUT=out,
-                   SLEEPER_API_BASE=base + '/sleeper')
+                   SLEEPER_API_BASE=base + '/sleeper', ESPN_API_BASE=base + '/espn')
         env.pop('GITHUB_STEP_SUMMARY', None)
 
         def run(*args):

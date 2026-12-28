@@ -7,10 +7,15 @@
 //                         every 30 s while a game is on (or just final, until its box settles), every 5 min otherwise,
 //                         not at all while the page is hidden or once every game is over
 //   parseBox(json)     -> {players: [{id, name, team, head, s: {cmp, att, passYds, passTd, int, car, rushYds, rushTd,
-//                         tgt, rec, recYds, recTd, fum, fumLost, retTd, two}}], kickers: [{name, key, team, fg: [yards of
-//                         each made], fgAtt, xp, xpAtt, pts}], defs: {TEAM: {sacks, int, fr, td, sfty}}} (pure; for the checks)
-//   points(s)          -> the PPR points of a stat line (2 decimals)
-//   kPoints(k), defPoints(d, allowed) -> a kicker's points, a defense's (Yahoo's standard; core/fantasy-live.js)
+//                         tgt, rec, recYds, recTd, fum, fumLost, retTd, fumTd, two}}], kickers: [{name, key, team, fg:
+//                         [yards of each made], fgAtt, xp, xpAtt, pts}], defs: {TEAM: {sacks, int, fr, td, sfty, retTd,
+//                         blk (blocked kicks), stops (4th downs), tfl, outs (three-and-outs), yds (allowed; null when the
+//                         box has no team stats), own (points the other side's defense scored: not charged to this one)}}}
+//                         (pure; for the checks)
+//   useScoring(map)    -> takes the league's scoring from Yahoo ({stat id: points}, league.json seasons[].scoring; SCORING
+//                         without one)
+//   points(s)          -> the points of a stat line (2 decimals)
+//   kPoints(k), defPoints(d, allowed) -> a kicker's points, a defense's (allowed: the other team's score)
 //   norm(name)         -> a player's name as the matches go by (no case, accents, punctuation or Jr/III)
 //   statLine(p)        -> "24/31, 288 yds, 3 TD, 1 INT · 6 car, 41 yds" (the parts he has)
 //   posOf(p, list)     -> 'QB' | 'RB' | 'WR' | 'TE': the player list's (data/nfl-players.json), else read off his stats
@@ -26,35 +31,51 @@
 //   pastWeek(year, week) -> Promise<{year, week, games, boxes}>: a finished week's box scores (the waiver wire's week
 //                         before), fetched once a session (again only if a box failed to load)
 //
-// Scoring (PPR, Yahoo's standard, which the league plays): 1 a catch, 0.1 a rushing or receiving yard, 0.04 a passing
-// yard, 6 a rushing, receiving or return TD, 4 a passing TD, -1 an interception thrown, -2 a fumble lost, 2 a two-point
-// conversion (passer and catcher; read off the scoring plays). Kickers: 3 a field goal under 40 yards, 4 from 40-49,
-// 5 from 50+, 1 an extra point. Defenses: 1 a sack, 1 an interception, 2 a fumble recovery, 6 a touchdown (returns and
-// blocked kicks too), 2 a safety, and by points allowed: 0 10, 1-6 7, 7-13 4, 14-20 1, 21-27 0, 28-34 -1, 35+ -4.
+// Scoring: the league's own settings on Yahoo (Dec 28 2026, the owner, with both apps side by side: "The data does not
+// match": the app had scored kickers and defenses by Yahoo's old standard). PPR: 1 a catch, 0.1 a rushing or receiving
+// yard, 0.04 a passing yard, 6 a rushing, receiving, return or fumble-recovery TD, 4 a passing TD, -1 an interception
+// thrown, -2 a fumble lost, 2 a two-point conversion. Kickers: 0.1 a yard of each field goal made, 1 an extra point.
+// Defenses: 1 a sack, 3 an interception, 2 a fumble recovery, 6 a touchdown, 8 a kickoff or punt return TD, 4 a safety,
+// 3 a blocked kick, 1 a 4th-down stop, 0.5 a tackle for loss, 0.5 a three-and-out; points allowed 0-6 0, 7-13 -1, 14-20
+// -2, 21-27 -3, 28-34 -4, 35+ -5 (not those the other side's defense scored: its touchdowns and safeties); yards allowed
+// under 300 0, 300-399 -2, 400-499 -3, 500+ -5. ESPN's box has no 4th-down stops, blocks or three-and-outs by name: they
+// are read off the team stats and the drives. Checked against Yahoo's own stats for 130 defense weeks (weeks 8-16, 2026).
 // Kickers and defenses score only in the league's matchups (core/fantasy-live.js); the Live tab lists the four positions.
 import * as nfl from './nfl.js';
 
 const SUMMARY = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary?event=';
 const LIVE_MS = 30e3, IDLE_MS = 5 * 60e3, SETTLE = 15 * 60e3;
 
-export const PPR = {passYds: 0.04, passTd: 4, int: -1, rushYds: 0.1, rushTd: 6, rec: 1, recYds: 0.1, recTd: 6, retTd: 6, fumLost: -2, two: 2};
-export function points(s) {
-  if (!s) return 0;
-  const t = Object.entries(PPR).reduce((a, [k, w]) => a + (Number(s[k]) || 0) * w, 0);
-  return Math.round(t * 100) / 100;
+// By Yahoo's stat ids, as the league had them on Dec 28 2026 (the sync keeps seasons[].scoring current: useScoring).
+export const SCORING = {4: .04, 5: 4, 6: -1, 9: .1, 10: 6, 11: 1, 12: .1, 13: 6, 15: 6, 16: 2, 18: -2, 57: 6,
+  29: 1, 84: .1,
+  32: 1, 33: 3, 34: 2, 35: 6, 36: 4, 37: 3, 49: 8, 67: 1, 68: .5, 77: .5,
+  50: 0, 51: 0, 52: -1, 53: -2, 54: -3, 55: -4, 56: -5, 71: 0, 72: 0, 73: 0, 74: -2, 75: -3, 76: -5};
+let RULES = SCORING;
+export function useScoring(map) {
+  const got = Object.entries(map && typeof map === 'object' ? map : {}).filter(([, v]) => typeof v === 'number' && isFinite(v));
+  RULES = got.length ? Object.fromEntries(got) : SCORING;
 }
-
 const r2 = n => Math.round(n * 100) / 100;
+const worth = (id, n) => (RULES[id] || 0) * (Number(n) || 0);
+const total = (ids, s) => Object.entries(ids).reduce((a, [id, k]) => a + worth(id, s[k]), 0);
+
+const LINE = {4: 'passYds', 5: 'passTd', 6: 'int', 9: 'rushYds', 10: 'rushTd', 11: 'rec', 12: 'recYds', 13: 'recTd', 15: 'retTd', 16: 'two', 18: 'fumLost', 57: 'fumTd'};
+export const points = s => (s ? r2(total(LINE, s)) : 0);
+
+// A field goal by its yards (84), and by its distance (19-23: under 20, 20s, 30s, 40s, 50+) where a league scores those.
 export function kPoints(k) {
   if (!k) return 0;
   const fg = Array.isArray(k.fg) ? k.fg : [];
-  return r2(fg.reduce((a, y) => a + (y >= 50 ? 5 : y >= 40 ? 4 : 3), 0) + (Number(k.xp) || 0));
+  return r2(fg.reduce((a, y) => a + worth(84, y) + worth(Math.min(23, Math.max(19, 18 + Math.floor(y / 10))), 1), 0) + worth(29, k.xp));
 }
-const PA = [[0, 10], [6, 7], [13, 4], [20, 1], [27, 0], [34, -1]];
+const DEF = {32: 'sacks', 33: 'int', 34: 'fr', 35: 'td', 36: 'sfty', 37: 'blk', 49: 'retTd', 67: 'stops', 68: 'tfl', 77: 'outs'};
+const PA = [[0, 50], [6, 51], [13, 52], [20, 53], [27, 54], [34, 55]];
+export const allowedOf = (d, allowed) => Math.max(0, (Number(allowed) || 0) - ((d && d.own) || 0));
 export function defPoints(d, allowed) {
-  const x = d || {}, pa = Number(allowed) || 0;
-  const tier = (PA.find(([hi]) => pa <= hi) || [0, -4])[1];
-  return r2((x.sacks || 0) + (x.int || 0) + 2 * (x.fr || 0) + 6 * (x.td || 0) + 2 * (x.sfty || 0) + tier);
+  const x = d || {}, pa = allowedOf(x, allowed);
+  const yds = x.yds == null ? 0 : worth(71 + Math.min(5, Math.max(0, Math.floor(x.yds / 100))), 1);
+  return r2(total(DEF, x) + worth((PA.find(([hi]) => pa <= hi) || [0, 56])[1], 1) + yds);
 }
 
 // ---------------------------------------------------------------------------------------------- Box scores
@@ -71,13 +92,16 @@ const FIELDS = {
 };
 // Kickers' and defenses' columns (core/fantasy-live.js scores them).
 const KICK = {fg: ['fieldGoalsMade/fieldGoalAttempts', 'FG'], xp: ['extraPointsMade/extraPointAttempts', 'XP']};
-const SACKS = ['sacks', 'SACKS'];
+const SACKS = ['sacks', 'SACKS'], TFL = ['tacklesForLoss', 'TFL'];
 const colOf = (cat, [k, lb]) => { const ks = Array.isArray(cat.keys) ? cat.keys : [], ls = Array.isArray(cat.labels) ? cat.labels : []; return ks.indexOf(k) >= 0 ? ks.indexOf(k) : ls.indexOf(lb); };
 const madeOf = v => { const m = /^(\d+)\s*\/\s*(\d+)/.exec(String(v || '')); return m ? [+m[1], +m[2]] : [0, 0]; };
 // A scoring play's two-point try: "(Joe Burrow Pass to Ja'Marr Chase for Two-Point Conversion)", "(Bijan Robinson Run
 // for Two-Point Conversion)"; a failed one scores nothing.
 const TWO = /\(([^()]*?)\s+(pass to|run for|rush for|pass for)\s*([^()]*?)\s*(?:for\s+)?two[- ]point conversion\)/i;
-const DEF_TD = /return|blocked|interception|defensive/i; // with "touchdown": a pick-six, a fumble or kick return, a blocked kick
+// Touchdowns not scored by an offense, by the play's type and its text (ESPN types some by what came first on the play: a
+// kickoff's fumble return is a "Kickoff").
+const KICK_RET = /\b(kickoff|punt) return\b/i, TAKEN = /\b(interception|fumble) return\b|\bblocked (punt|field goal|kick)\b/i, RECOVERED = /fumble recovery/i, OWN = /\(own\)/i;
+const BLOCKED = /\b(field goal|punt|extra point)(?: attempt)? is blocked/i;
 const toNum = v => { const n = parseFloat(String(v == null ? '' : v).replace(/,/g, '')); return isFinite(n) ? n : 0; };
 const headOf = a => {
   const h = a && a.headshot && (typeof a.headshot === 'string' ? a.headshot : a.headshot.href);
@@ -112,7 +136,8 @@ export function parseBox(j) {
   players.forEach(p => { p.s.retTd = (p.s.krTd || 0) + (p.s.prTd || 0); delete p.s.krTd; delete p.s.prTd; });
   // Kickers, and each team's sacks (its players' defensive lines).
   const K = new Map(), defs = {}, order = [], byId = {};
-  const def = t => defs[t] || (defs[t] = {sacks: 0, int: 0, fr: 0, td: 0, sfty: 0});
+  const def = t => defs[t] || (defs[t] = {sacks: 0, int: 0, fr: 0, td: 0, sfty: 0, retTd: 0, blk: 0, stops: 0, tfl: 0, outs: 0, yds: null, own: 0});
+  const foe = t => (order.length === 2 && order.includes(t) ? order.find(x => x !== t) : null);
   teams.forEach(tm => {
     const team = String((tm && tm.team && tm.team.abbreviation) || '').toUpperCase();
     if (!team) return;
@@ -129,16 +154,31 @@ export function parseBox(j) {
           K.set(norm(nm) + '|' + team, {name: String(nm), key: norm(nm), team, fg: [], fgm, fgAtt, xp, xpAtt});
         });
       } else if (cat && cat.name === 'defensive') {
-        const si = colOf(cat, SACKS);
-        if (si >= 0) rows.forEach(x => { if (x && Array.isArray(x.stats)) def(team).sacks += toNum(x.stats[si]); });
+        [[SACKS, 'sacks'], [TFL, 'tfl']].forEach(([col, f]) => {
+          const i = colOf(cat, col);
+          if (i >= 0) rows.forEach(x => { if (x && Array.isArray(x.stats)) def(team)[f] += toNum(x.stats[i]); });
+        });
       }
     });
   });
   // Takeaways: the other side's interceptions thrown and fumbles lost.
   players.forEach(p => {
-    const other = order.length === 2 && order.includes(p.team) ? order.find(t => t !== p.team) : null;
+    const other = foe(p.team);
     if (other) { def(other).int += p.s.int || 0; def(other).fr += p.s.fumLost || 0; }
   });
+  // What the other offense did, from its team stats: yards, 4th downs it failed, and its sacks (a sack no player is given
+  // is in these alone).
+  (Array.isArray(j && j.boxscore && j.boxscore.teams) ? j.boxscore.teams : []).forEach(tm => {
+    const other = foe(String((tm && tm.team && tm.team.abbreviation) || '').toUpperCase());
+    if (!other) return;
+    const v = Object.fromEntries((Array.isArray(tm.statistics) ? tm.statistics : []).map(x => [x && x.name, String((x && x.displayValue) || '')]));
+    const pair = k => { const m = /^(\d+)-(\d+)/.exec(v[k] || ''); return m ? [+m[1], +m[2]] : null; };
+    if (/^-?\d/.test(v.totalYards || '')) def(other).yds = toNum(v.totalYards);
+    const fourth = pair('fourthDownEff'), sacked = pair('sacksYardsLost');
+    if (fourth) def(other).stops = Math.max(0, fourth[1] - fourth[0]);
+    if (sacked) def(other).sacks = Math.max(def(other).sacks, sacked[0]);
+  });
+  readDrives(j, foe, def, byId);
   // The scoring plays: each field goal's distance, two-point conversions, and the defenses' touchdowns and safeties.
   (Array.isArray(j && j.scoringPlays) ? j.scoringPlays : []).forEach(sp => {
     const text = String((sp && sp.text) || ''), type = String((sp && sp.type && sp.type.text) || '');
@@ -150,7 +190,16 @@ export function parseBox(j) {
       return;
     }
     if (defs[team] && /safety/i.test(type) && !/touchdown/i.test(type)) { def(team).sfty++; return; }
-    if (defs[team] && /touchdown/i.test(type) && DEF_TD.test(type)) def(team).td++;
+    if (defs[team] && (/touchdown/i.test(type) || (sp && sp.scoringType && sp.scoringType.name) === 'touchdown')) {
+      const what = type + ' | ' + text.replace(/\(.*$/, '');
+      if (TAKEN.test(what) || (RECOVERED.test(text) && !OWN.test(type))) def(team).td++;
+      else if (KICK_RET.test(what)) def(team).retTd++;
+      else if (RECOVERED.test(text)) { // his own side's fumble, in the end zone: his touchdown
+        const k = norm(text.replace(/\s+(\d+\s*y(ar)?ds?\.?\s+)?fumble recovery.*$/i, ''));
+        const p = players.find(x => x.key === k && x.team === team);
+        if (p) p.s.fumTd = (p.s.fumTd || 0) + 1;
+      }
+    }
     const two = TWO.exec(text);
     if (two && !/fail|no good/i.test(two[0])) {
       (/pass to/i.test(two[2]) ? [two[1], two[3]] : [two[1]]).map(n => n.trim()).filter(Boolean).forEach(n => {
@@ -161,13 +210,42 @@ export function parseBox(j) {
       });
     }
   });
+  Object.keys(defs).forEach(t => { const x = defs[foe(t)]; if (x) defs[t].own = 6 * x.td + 2 * x.sfty; });
   const kickers = [...K.values()].map(k => {
-    while (k.fg.length < k.fgm) k.fg.push(0); // a made kick the plays don't list (yet): 3
+    while (k.fg.length < k.fgm) k.fg.push(0); // a made kick the plays don't list yet: its yards come with its play
     delete k.fgm;
     return Object.assign(k, {pts: kPoints(k)});
   });
   players.forEach(p => { p.pts = points(p.s); });
   return {players, kickers, defs};
+}
+
+// Off the drives: the kicks a defense blocked, its three-and-outs (a punt with no first down on the drive, a penalty's
+// included: the line to gain never moved, give or take a yard of ESPN's spots; a kneel or a turnover is none), and the
+// fumbles lost through the end zone (a touchback: no one's recovery).
+function readDrives(j, foe, def, byId) {
+  const dr = (j && j.drives) || {}, seen = new Set(), scorer = new Map();
+  const abbr = t => String((t && (t.abbreviation || byId[String(t.id)])) || '').toUpperCase();
+  (Array.isArray(j && j.scoringPlays) ? j.scoringPlays : []).forEach(sp => { if (sp && sp.id) scorer.set(String(sp.id), abbr(sp.team)); });
+  [...(Array.isArray(dr.previous) ? dr.previous : []), ...(dr.current ? [dr.current] : [])].forEach(d => {
+    const team = abbr(d && d.team), other = foe(team);
+    if (!other) return;
+    const plays = (Array.isArray(d.plays) ? d.plays : []).filter(p => p && !(p.id && seen.has(String(p.id))));
+    plays.forEach(p => {
+      if (p.id) seen.add(String(p.id));
+      const text = String(p.text || ''), blk = BLOCKED.exec(text);
+      if (/\bno play\b/i.test(text)) return;
+      if (blk) { // an extra point is the scorer's kick, whoever had the drive (a pick-six)
+        const by = foe((/extra/i.test(blk[1]) && scorer.get(String(p.id))) || team);
+        if (by) def(by).blk++;
+      }
+      if (/FUMBLES.*out of bounds in end zone, touchback/i.test(text)) def(other).fr = Math.max(0, def(other).fr - 1);
+    });
+    if (!/punt/i.test(String(d.result || ''))) return;
+    const gain = plays.filter(p => p.start && p.start.down >= 1 && p.start.down <= 3 && p.start.yardsToEndzone > 0 && !/time-?out|warning|period|end of/i.test(String((p.type && p.type.text) || '')))
+      .map(p => p.start.yardsToEndzone - (p.start.distance || 0));
+    if (gain.length && Math.max(...gain) - Math.min(...gain) < 5) def(other).outs++;
+  });
 }
 
 /** His line, the parts he has: passing, then rushing, then receiving, then turnovers and return TDs. */
@@ -177,6 +255,7 @@ export function statLine(p) {
   if (s.car) out.push(`${s.car} car, ${s.rushYds || 0} yds` + (s.rushTd ? `, ${s.rushTd} TD` : ''));
   if (s.rec || s.tgt || s.recYds) out.push(`${s.rec || 0}${s.tgt ? '/' + s.tgt : ''} rec, ${s.recYds || 0} yds` + (s.recTd ? `, ${s.recTd} TD` : ''));
   if (s.retTd) out.push(`${s.retTd} return TD`);
+  if (s.fumTd) out.push(`${s.fumTd} fumble TD`);
   if (s.two) out.push(`${s.two} 2PT`);
   if (s.fumLost) out.push(`${s.fumLost} fum lost`);
   return out.join(' · ');

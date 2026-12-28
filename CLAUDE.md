@@ -4,6 +4,30 @@ The current user request supersedes the earlier games-first Home and daily trivi
 
 # Gridiron Gangbang: rules for working on this app
 
+## Live scores: scored by the league's own Yahoo settings (December 28, 2026)
+
+Evan, with Yahoo's matchup (119.04-93.04) beside the app's Game center (115.04-94.84): "The data does not match". Everyone.
+The app had scored kickers and defenses by Yahoo's old standard; the league's settings differ. Offense was already right.
+- **The rules** are Yahoo's settings by stat id: `tools/yahoo/sync.py` `read_scoring` keeps them in `seasons[].scoring`;
+  `core/fantasy-live.js` `lineups()` puts them in use (`gameday.useScoring`); `gameday.js` `SCORING` is the same map for a file
+  without them. Kickers: 0.1 a yard of each field goal made, 1 an extra point. Defenses: 1 a sack, 3 an interception, 2 a
+  fumble recovery, 6 a TD, 8 a kick/punt return TD, 4 a safety, 3 a blocked kick, 1 a 4th-down stop, 0.5 a tackle for loss,
+  0.5 a three-and-out, points allowed (0-6 0, 7-13 -1, 14-20 -2, 21-27 -3, 28-34 -4, 35+ -5; not those the other side's
+  defense scored) and yards allowed (under 300 0, 300s -2, 400s -3, 500+ -5).
+- **Reading ESPN**: 4th-down stops and yards come from the box's team stats; blocked kicks, three-and-outs and fumbles through
+  the end zone from the drives (`readDrives`); ESPN has none of them by name. Weeks 8-15 of 2026: all 92 team totals equal
+  Yahoo's finals (3 before). A defense can still be half a point off now and then (a TFL or three-and-out Yahoo counts apart).
+- **Yahoo's own points** replace the count for a player once his game is over: the sync's `seasons[].points` ({week, at, teams:
+  {manager: {player: points}}}, games ESPN has final and 3 h 30 past kickoff; dropped on a new week or a finished season).
+- A projected total can differ from Yahoo's app by a little while someone has yet to play: Yahoo's API gives no player's
+  projection (Sleeper's stand in).
+- The lineup sheet shows a defense's line in full (`.is-def`), points and yards allowed last. Home keeps its scores up while a
+  new league file loads.
+Verify the kit check "Live league scores…" and `python3 -B tools/yahoo/check-points.py`. `tools/matchup/check-live-browser.cjs`,
+`tools/live/check-scores-browser.cjs` (both expect Scores to open on NFL; it opens on League since the League-first release) and
+`tools/yahoo/check-sync.py` (its stand-in league is out of date) fail with or without this change. This supersedes "Yahoo's
+standard scoring" in the Live league scores section below.
+
 ## Press Room: every no-show gets an empty chair (December 8, 2026)
 
 Evan: "Update press room with empty slots for the no shows. I want them to know they failed." Everyone. No-shows no longer
@@ -2212,7 +2236,7 @@ section of the scores tab"); NFL keeps the games and waiver wire, ESPN's feed ru
 performers for that game. Matchup no longer lists "This week's games" (Oct 30
 2026, the owner: "Remove this from the matchups tab"). `js/core/fantasy-live.js`
 scores Yahoo's starters (`seasons[].rosters` slots, with `week`; BN/IR sit) from ESPN's box scores (`core/gameday.js`
-`parseBox`, which also reads kickers, defenses and two-point conversions) in Yahoo's standard scoring. It is unofficial:
+`parseBox`, which also reads kickers, defenses and two-point conversions) in the league's own scoring. It is unofficial:
 Yahoo's final (the sync) replaces it. Each side's projected total sits under its score (Oct 30 2026, the owner: "Add total
 point projections"): Yahoo gives only the team's projection (schedule `pa`/`pb`, not moved by results), so
 `fantasy-live.js` shares it among the starters (position and `data/nfl-players.json` relevance, `gameday.rankOf`) and

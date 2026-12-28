@@ -27,9 +27,13 @@ What a sync writes, for the season Yahoo is on:
   proj       each rostered player's projected points for the current week (Sleeper's free projections in PPR:
              Yahoo's API gives only the team's total), {week, at (UTC, when these or Yahoo's projections last changed),
              src, teams: {manager: {player name: points}}}; the app shares Yahoo's team total out by them
+  scoring    the league's scoring settings, {Yahoo stat id: points}: the app scores live games by them (core/gameday.js)
+  points     Yahoo's own points for the current week, for the players whose games are over: {week, at, teams: {manager:
+             {player name: points}}}. The app shows these in place of its ESPN count. ESPN's scoreboard says which games are
+             over; a game counts from OVER_AFTER past its kickoff, so Yahoo has its last plays in
   pickups, drops, trades   the season's moves from Yahoo's League Transactions (same shape as the ones entered by
              hand). Yahoo's replace the ones on file from the same span; older ones on file Yahoo didn't return stay.
-The rosters, moves and player projections are extras: if one fails, the run warns and still syncs the scores.
+The rosters, moves, player points and player projections are extras: if one fails, the run warns and still syncs the scores.
 Yahoo team ids are matched to managers once per season (by team name, then manager nickname) and
 kept in TEAMS_FILE; fix that file by hand if a match is ever wrong.
 """
@@ -52,6 +56,7 @@ TOKEN_FILE = os.path.join(ROOT, 'tools', 'yahoo', 'token.enc')
 AUTH = os.environ.get('YAHOO_AUTH_BASE', 'https://api.login.yahoo.com/oauth2')
 API = os.environ.get('YAHOO_API_BASE', 'https://fantasysports.yahooapis.com/fantasy/v2')
 SLEEPER = os.environ.get('SLEEPER_API_BASE', 'https://api.sleeper.app')
+ESPN = os.environ.get('ESPN_API_BASE', 'https://site.api.espn.com')
 REDIRECT = os.environ.get('YAHOO_REDIRECT_URI') or 'https://evanappenzeller-ui.github.io/gridiron-gangbang/yahoo.html'
 
 
@@ -415,6 +420,68 @@ def sync_moves(tok, key, data, season, ids, year, week):
     return changed
 
 
+# --- scoring and player points ----------------------------------------------------------------------
+
+OVER_AFTER = datetime.timedelta(hours=3, minutes=30)
+
+
+def read_scoring(lg):
+    """{stat id: points} from the league's settings; {} when Yahoo sent none."""
+    out = {}
+    for s in lg.findall('settings/stat_modifiers/stats/stat'):
+        try:
+            out[txt(s, 'stat_id', '')] = round(float(txt(s, 'value', '')), 4)
+        except ValueError:
+            continue
+    out.pop('', None)
+    return out
+
+
+def teams_done(year, week, at=None):
+    """The NFL teams (Yahoo's abbreviations, tm) whose game of the week is over and has settled."""
+    at = at or datetime.datetime.now(datetime.timezone.utc)
+    url = f'{ESPN}/apis/site/v2/sports/football/nfl/scoreboard?seasontype=2&week={week}&dates={year}'
+    with urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0 (score sync)'}), timeout=30) as r:
+        events = json.load(r).get('events') or []
+    out = set()
+    for e in events:
+        if not e.get('status', {}).get('type', {}).get('completed'):
+            continue
+        if at - datetime.datetime.fromisoformat(e['date'].replace('Z', '+00:00')) < OVER_AFTER:
+            continue
+        out |= {tm(c['team']['abbreviation']) for c in e['competitions'][0]['competitors']}
+    return out
+
+
+def sync_points(tok, key, season, ids, year, week):
+    """Yahoo's points for the players whose games are over into season['points']; returns whether they changed. A failure
+    only warns, and keeps the ones on file."""
+    old = season.get('points') or {}
+    if old.get('week') != week:
+        season.pop('points', None)
+        old = {}
+    try:
+        done = teams_done(year, week)
+        got = {}
+        for tid, m in ids.items() if done else ():
+            mine = {}
+            for p in get(tok, f'team/{key}.t.{tid}/roster;week={week}/players/stats;type=week;week={week}').iter('player'):
+                pts = num(p, 'player_points/total')
+                if pts is not None and tm(txt(p, 'editorial_team_abbr')) in done:
+                    mine[player_of(p)[0]] = pts
+            if mine:
+                got[m] = mine
+    except Waiting:
+        raise
+    except Exception as e:
+        print(f'::warning::Player points not synced: {e}')
+        return False
+    if not got or old.get('teams') == got:
+        return False
+    season['points'] = {'week': week, 'at': now_utc(), 'teams': got}
+    return True
+
+
 # --- player projections ----------------------------------------------------------------------------
 # Yahoo's API projects only a team's total (team_projected_points), and Yahoo's app shows that total moving as games
 # finish: points scored plus the rest of the players' projections. To follow it, the app needs each starter's part of
@@ -630,6 +697,14 @@ def sync():
     else:
         season.pop('archivedAt', None)
     extras = sync_moves(tok, key, data, season, ids, year, cur_w)
+    scoring = read_scoring(lg)
+    if scoring and scoring != season.get('scoring'):
+        season['scoring'] = scoring
+        extras.append('scoring')
+    if finished:
+        season.pop('points', None)
+    elif sync_points(tok, key, season, ids, year, cur_w):
+        extras.append('points')
     if not finished and sync_proj(season, year, cur_w, was != now_w):
         extras.append('proj')
 
@@ -653,7 +728,8 @@ def sync():
         bits.append('week ' + ', '.join(map(str, new_weeks)) + ' final' + ('s' if len(new_weeks) > 1 else ''))
     if proj:
         bits.append(f'week {cur_w} projections')
-    bits += [{'rosters': 'rosters', 'moves': 'transactions', 'proj': 'player projections'}[x] for x in extras]
+    bits += [{'rosters': 'rosters', 'moves': 'transactions', 'proj': 'player projections',
+              'scoring': 'scoring settings', 'points': 'player points'}[x] for x in extras]
     msg = 'Yahoo: ' + (', '.join(bits) if bits else 'score and schedule updates') if changed else ''
     print(f'{year} league {key}: finished weeks {finals[0] if finals else "-"}-{finals[-1] if finals else "-"}, '
           f'current week {cur_w}, ' + ('league.json updated' if changed else 'no changes'))

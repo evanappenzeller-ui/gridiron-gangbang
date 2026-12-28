@@ -192,8 +192,10 @@ export default {
     st.refresh=()=>{
       const c=week.current();
       if(st.key!==(c?.key||null) || st.source!==data.DATA){
+        const same=!!c && st.key===c.key; // a sync's new league file, mid-week: the scores stay up while they're counted again
         stop(st); st.source=data.DATA;
-        st.legs=st.error=st.feed=null;
+        st.legs=st.error=null;
+        if(!same)st.feed=null;
         if(c){
           st.key=c.key;
           st.stop=lay.subscribe(c.year,c.week,(legs,error)=>{
