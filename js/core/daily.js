@@ -1,4 +1,3 @@
-import {triviaDate} from './trivia-week.js';
 // The Daily: puzzles, saved progress, scoring, share text and the Firebase league board.
 // Logic moved unchanged from the old single-file app. No DOM rendering here.
 // Puzzles v2: a day entry with `v: 2` has five puzzles (College, Silhouettes, Mystery, Journey, Grid; 1,500
@@ -359,7 +358,7 @@ export function replayTestPuzzle(slug) {
 function initDay(pz) {
   PZ = pz;
   PP = PZ.P;
-  dayIndex = devDay ? devDay - 1 : indexFor(PZ.start, triviaDate());
+  dayIndex = devDay ? devDay - 1 : indexFor(PZ.start, new Date());
   PNUM = dayIndex + 1;
   FULL_DAYS.clear();
   DAY = dayFor(PNUM);
@@ -367,7 +366,7 @@ function initDay(pz) {
   SLUGS = slugsFor(DAY);
   PTS = ptsTable(DAY);
   PROMPTS = promptsFor(DAY);
-  TODAY_LABEL = devDay ? dayLabel(PNUM, {long: true}) : 'Week of ' + triviaDate().toLocaleDateString('en-US', {month:'long', day:'numeric'});
+  TODAY_LABEL = dayLabel(PNUM, {long: true});
   SKEY = 'gg-v3-daily-' + PNUM;
   TEST = false;
   DS = readDS(SKEY, DAY, PNUM);
@@ -406,7 +405,7 @@ let seenIndex = null;
 // A dev ?day= override pins the day, so it never reports a new day.
 export function checkDay() {
   if (!PZ || devDay) return false;
-  const i = indexFor(PZ.start, triviaDate());
+  const i = indexFor(PZ.start, new Date());
   if (i === dayIndex) return false;
   if (i !== seenIndex) {
     seenIndex = i;
@@ -1294,8 +1293,8 @@ export function shareText(ds = DS, day = DAY) {
   const leagueName = DATA && DATA.league ? DATA.league.name : 'Gridiron Gangbang';
   const ver = dayVersion(day), v2 = ver >= 2;
   const sq = c => c && c.ok ? '🟩' : '🟥';
-  const when = PZ && PNUM ? dateOf(PNUM) : triviaDate();
-  const lines = [`${day?.test?'Test day · ':''}${leagueName} weekly trivia, week of ${when.toLocaleDateString('en-US', {month: 'short', day: 'numeric'})}: ${nf(totalPts(ds, day))} pts`];
+  const when = PZ && PNUM ? dateOf(PNUM) : new Date(); // the day played, even shared after midnight
+  const lines = [`${day?.test?'Test day · ':''}${leagueName} daily, ${when.toLocaleDateString('en-US', {month: 'short', day: 'numeric'})}: ${nf(totalPts(ds, day))} pts`];
   if (ver >= 4) {
     const line = {
       col: () => 'College ' + ds.col.a.map((a, r) => day.c[r] && a === day.c[r][2] ? '🟩' : '🟥').join(''),

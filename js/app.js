@@ -49,7 +49,7 @@ export const REGISTRY = {
   overview: () => import('./views/overview.js'),
   'my-team': () => import('./views/my-team.js'),
   more: () => import('./views/more.js'),
-  puzzles: () => import('./views/weekly-trivia.js'),
+  puzzles: () => import('./views/daily-trivia.js'),
   results: () => import('./views/results.js'),
   run: () => import('./views/run.js'),
   pickem: () => import('./views/pickem.js'),
@@ -276,7 +276,7 @@ const loading = new Map();
 function loadView(id, retry) {
   if (!retry && mods.has(id)) return Promise.resolve(mods.get(id));
   if (!retry && loading.has(id)) return loading.get(id);
-  const imp = retry && Object.hasOwn(arcade, id) ? loadGame(id, true) : retry ? import(`./views/${id === 'puzzles' ? 'weekly-trivia' : id}.js?retry=${Date.now()}`) : (REGISTRY[id] ? REGISTRY[id]() : Promise.reject(new Error('No view ' + id)));
+  const imp = retry && Object.hasOwn(arcade, id) ? loadGame(id, true) : retry ? import(`./views/${id === 'puzzles' ? 'daily-trivia' : id}.js?retry=${Date.now()}`) : (REGISTRY[id] ? REGISTRY[id]() : Promise.reject(new Error('No view ' + id)));
   const p = imp.then(m => {
     const v = (m && m.default) || {};
     mods.set(id, v); modNS.set(id, m); loading.delete(id);

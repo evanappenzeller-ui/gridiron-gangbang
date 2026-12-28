@@ -1,8 +1,27 @@
 # League-first release (December 27, 2026)
 
-The current user request supersedes the earlier games-first Home and daily trivia instructions. Home is now a league overview, with Scores, League, Parlay and More as the five tabs. Weekly Trivia resets Monday on the device; historical daily results remain intact. Retired arcade links redirect Home and their modules/assets are no longer precached. Yahoo sync includes upcoming playoff games, fetches the complete final season before archiving, and retains past seasons. Parlay has a season picker and reads Firebase-only slips even after the season closes. Existing progress is never wiped.
+The current user request supersedes the earlier games-first Home and daily trivia instructions. Home is now a league overview, with Scores, League, Parlay and More as the five tabs. Trivia was weekly (a Monday reset) for a day; it is daily again since December 28 (below). Historical daily results remain intact. Retired arcade links redirect Home and their modules/assets are no longer precached. Yahoo sync includes upcoming playoff games, fetches the complete final season before archiving, and retains past seasons. Parlay has a season picker and reads Firebase-only slips even after the season closes. Existing progress is never wiped.
 
 # Gridiron Gangbang: rules for working on this app
+
+## Daily trivia again, and the Two-Minute Drill's sim at the top (December 28, 2026)
+
+Evan: "The trivia needs to be updated daily. For the two minute drill, the screen should stay at the top when showing the sim
+so the user doesn't have to scroll". Everyone. This supersedes "Weekly Trivia" in the League-first release.
+- **Trivia**: a new day at local midnight, as before December 27 (`core/daily.js` counts days from today, not from the week's
+  Monday; `core/trivia-week.js` is gone). `views/weekly-trivia.js` is `views/daily-trivia.js`; the page, More, the results, the
+  board's empty words, the countdown and the share line ("… daily, Dec 28: 600 pts") say today again, and Streaks is back on the
+  board and the results. No day was lost: Dec 27 and 28 were puzzle days 91 and 92 under both, so streaks carry on.
+- **The drill** (`views/drill.js`): a snap or a replay brings the page to its top (`showTop`; it had scrolled about 100 px down
+  to the field, hiding the scoreboard) and holds it there while the sim runs. `bigField` sizes the field to what's left under the
+  scoreboard, with Tap to skip on screen (on short phones the page still scrolls a little after the play for the next call's
+  buttons). `screenRoom` counts the tab bar only when it lies across the page: from 1000 px wide it is a side
+  rail, which had been read as a bar at the top and scrolled the sim out of sight. `views/kick.js` and `views/return.js` read
+  the rail the same way (their stages are only smaller there) and are unchanged.
+Verify `node tools/puzzles/check-daily-reset.cjs` (six dates, midnight with the page open, the streak, the share line) and
+`node tools/drill/check-sim-top.cjs` (every frame of a play and a replay on eight screens); both take `--shots=<dir>`.
+`check-trivia-v6.cjs` (its 1280 x 800 crossword), `check-rollout.cjs`, `check-challenges.cjs` and some kit checks fail with or
+without this change.
 
 ## Live scores: scored by the league's own Yahoo settings (December 28, 2026)
 

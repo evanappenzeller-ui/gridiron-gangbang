@@ -3,7 +3,7 @@ import {dynastyOpen} from '../core/features.js';
 import {youButtonHTML} from './you.js';
 
 const games = [
-  ['daily','Weekly trivia','puzzles'],
+  ['daily','Daily trivia','puzzles'],
   ['17-0','17–0','seventeen'],
   ['drill','Two-Minute Drill','drill'],
   ['kick','Kick It','kick'],
@@ -23,7 +23,7 @@ function gameTiles() {
     const choose = !profile && (id === 'dynasty' || id === 'keep');
     const tag = choose ? 'button' : 'a';
     const action = choose ? 'type="button" data-you' : 'href="#/puzzles/' + id + '"';
-    const label = choose ? 'Choose profile' : id === 'daily' ? 'Weekly' : ['dynasty','keep'].includes(id) ? 'Anytime' : 'Daily';
+    const label = choose ? 'Choose profile' : ['dynasty','keep'].includes(id) ? 'Anytime' : 'Daily';
     return `<${tag} class="fh-tile" data-game="${id}" ${action}>
       <img src="img/games/tiles/${art}-v1.webp" alt="" width="60" height="80" loading="lazy" decoding="async">
       <span><b>${name}</b><small>${label}</small></span>

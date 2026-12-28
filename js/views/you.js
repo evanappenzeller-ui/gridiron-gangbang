@@ -72,7 +72,7 @@ function guestRow() {
 function guestSec() {
   if (data.user()) return '<div data-guest-sec hidden></div>'; // an app user has a player of their own
   return sec('Guest player', ui.group(guestRow(), {cls: 'c-ys-guestg'}), data.guest()
-    ? 'Your weekly trivia scores show under this name on the league’s boards, tagged Guest.'
+    ? 'Your daily trivia, 17–0 and Two-Minute Drill scores show under this name on the league’s boards, tagged Guest.'
     : 'Not in the league? Make your own player to put your scores on the league’s boards.', 'data-guest-sec');
 }
 // Your picture, in place of your initials (views/photo.js crops it, core/avatars.js shares it): once you're someone.

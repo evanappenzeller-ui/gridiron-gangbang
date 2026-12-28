@@ -5,13 +5,13 @@ import {mountBoard, countdownHTML} from './board.js';
 const ST = new WeakMap();
 function card() {
   if (daily.status === 'error') return ui.empty({title:'Trivia could not load',body:'Check your connection and try again.',action:{label:'Retry',attrs:{'data-trivia-retry':''}}});
-  if (daily.status !== 'ready') return ui.skeleton('rows',3,{label:'Loading weekly trivia'});
+  if (daily.status !== 'ready') return ui.skeleton('rows',3,{label:'Loading daily trivia'});
   const done = daily.allDone() || daily.playedElsewhere();
-  if (daily.checkDay()) return `<section class="fh-panel"><h2>A new week of trivia is ready</h2><button class="btn btn-primary" data-trivia-new>Load this week</button></section>`;
-  return `<section class="fh-panel fh-trivia"><p class="fh-eyebrow">${data.esc(daily.TODAY_LABEL)}</p><h2>${done ? 'Your challenge is complete' : 'How well do you know football?'}</h2><p class="fh-muted">One challenge each week. New questions every Monday at midnight on your device.</p><div class="fh-trivia-steps">${daily.STEPS.map((s,i)=>`<div><span>${i+1}</span><b>${data.esc(s.label)}</b><small>${s.done() ? 'Complete' : 'To play'}</small></div>`).join('')}</div><button type="button" class="btn btn-primary btn-block" data-trivia-play>${done ? 'View results' : daily.anyStarted() ? 'Continue trivia' : 'Start trivia'}</button>${done ? countdownHTML() : ''}</section>`;
+  if (daily.checkDay()) return `<section class="fh-panel"><h2>Today’s trivia is ready</h2><button class="btn btn-primary" data-trivia-new>Load today’s trivia</button></section>`;
+  return `<section class="fh-panel fh-trivia"><p class="fh-eyebrow">${data.esc(daily.TODAY_LABEL)}</p><h2>${done ? 'You’re done for today' : 'How well do you know football?'}</h2><p class="fh-muted">A new challenge every day at midnight on your device.</p><div class="fh-trivia-steps">${daily.STEPS.map((s,i)=>`<div><span>${i+1}</span><b>${data.esc(s.label)}</b><small>${s.done() ? 'Complete' : 'To play'}</small></div>`).join('')}</div><button type="button" class="btn btn-primary btn-block" data-trivia-play>${done ? 'View results' : daily.anyStarted() ? 'Continue trivia' : 'Start trivia'}</button>${done ? countdownHTML() : ''}</section>`;
 }
 export default {
-  id:'puzzles',title:'Weekly Trivia',
+  id:'puzzles',title:'Daily Trivia',
   render(){return `<div class="fh-trivia-body">${card()}</div><div class="c-board-host"></div>`;},
   mount(el,ctx){
     const st={el,board:mountBoard(el.querySelector('.c-board-host'),{mode:'today',ctx})};ST.set(ctx,st);

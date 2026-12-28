@@ -1374,21 +1374,17 @@ function camBoard(st, p, after) {
   return b;
 }
 const spotText = (s, ball, poss) => (ball === 50 ? 'Midfield' : dr.spot(s, ball, poss));
-/** The field's size for the play, like Kick It's: out to the stage's edges (pad wider each side) and from just under
- *  the nav bar (where showField puts it) down to the skip button over the tab bar. {w, h, pad, h0}, or null when it
- *  can't be measured or the screen has no more room. (The stage has its is-snap look on: the skip button under the
+/** The field's size for the play, like Kick It's: out to the stage's edges (pad wider each side) and, with the pane at
+ *  its top (showTop), from under the scoreboard down to the skip button over the tab bar. {w, h, pad, h0}, or null when
+ *  it can't be measured or the screen has no more room. (The stage has its is-snap look on: the skip button under the
  *  field in place of the legend.) */
-// The room Tap to skip takes under the field, with the stage's padding under it (drill.css .dr-skipbar).
-const SKIP_ROOM = 60;
 function bigField(st, f) {
   const stage = f.closest('.dr-stage'), scr = stage && stage.closest('.screen');
   if (!scr) return null;
-  const nav = scr.querySelector(':scope > .nav'), bar = document.getElementById('tabbar'), sr = scr.getBoundingClientRect();
-  const under = (nav ? nav.getBoundingClientRect().bottom : sr.top) + 8;
-  const above = Math.min(sr.bottom, bar && bar.offsetHeight ? bar.getBoundingClientRect().top : Infinity) - 8;
-  const below = stage.getBoundingClientRect().bottom - f.getBoundingClientRect().bottom;
+  const {above} = screenRoom(scr), fr = f.getBoundingClientRect(), top = fr.top + scr.scrollTop;
+  const below = stage.getBoundingClientRect().bottom - fr.bottom;
   const pad = parseFloat(getComputedStyle(stage).paddingLeft) || 0;
-  const h0 = f.clientHeight, h = Math.round(Math.min(900, above - below - under));
+  const h0 = f.clientHeight, h = Math.round(Math.min(900, above - below - top));
   if (!h0 || h < h0 + 24) return pad ? {w: f.clientWidth + 2 * pad, h: h0, pad, h0} : null;
   return {w: f.clientWidth + 2 * pad, h, pad, h0};
 }
@@ -2471,37 +2467,17 @@ function callNow(s, token) {
   } catch (_) { return null; }
 }
 // ============================================================================ Playing a snap
-/** Brings the field into view for a snap: the calls sit below it, so the call that was just tapped usually has the
- *  field scrolled up out of sight. For a snap played on the camera (snap) the field goes just under the nav bar, to
- *  grow down from there (runAnim), the pane made tall enough to scroll that far. Otherwise the stage goes just
- *  under the nav bar; when it can't all fit above the tab bar, the field's bottom stays in view; nothing moves when the
- *  field is already in full view. */
-function showField(st, snap = false) {
-  const stage = st.el.querySelector('.dr-stage'), f = st.el.querySelector('[data-dr-field]');
-  const scr = stage && stage.closest('.screen');
-  if (!scr || !f || !st.ctx.visible) return;
-  const nav = scr.querySelector(':scope > .nav'), bar = document.getElementById('tabbar');
-  const sr = scr.getBoundingClientRect();
-  const under = (nav ? nav.getBoundingClientRect().bottom : sr.top) + 8;
-  if (snap && !ui.RM) {
-    // (On a screen too short for the field and the skip button under it, the button and the field's bottom stay in view.)
-    const br = bar && bar.offsetHeight ? bar.getBoundingClientRect() : null, above = Math.min(sr.bottom, br ? br.top : Infinity) - 8;
-    const fr = f.getBoundingClientRect(), d = fr.top - under, low = fr.bottom + SKIP_ROOM - above;
-    const target = Math.max(0, Math.round(scr.scrollTop + (fr.height + SKIP_ROOM > above - under ? low : d)));
-    // The pane at least tall enough to stay scrolled there whatever goes on under it (the board loading, the field
-    // going back to its size): kept till the next snap.
-    const paneTop = scr.scrollTop + st.el.getBoundingClientRect().top - sr.top;
-    st.el.style.minHeight = `${Math.ceil(target + scr.clientHeight - paneTop)}px`;
-    if (Math.abs(scr.scrollTop - target) > 1) glide(st, scr, fr.top - (target - scr.scrollTop));
-    return;
-  }
-  const br = bar && bar.offsetHeight ? bar.getBoundingClientRect() : null;
-  const above = Math.min(sr.bottom, br ? br.top : Infinity) - 8;
-  const fr = f.getBoundingClientRect();
-  if (fr.top >= under && fr.bottom <= above) return;
-  let d = stage.getBoundingClientRect().top - under;
-  if (fr.bottom - d > above) d = fr.bottom - above;
-  glide(st, scr, fr.top - (Math.max(0, scr.scrollTop + d) - scr.scrollTop));
+/** A snap is watched from the top of the pane (Evan, Dec 28 2026: "the screen should stay at the top when showing the sim
+ *  so the user doesn't have to scroll"): the scoreboard, the field grown to the room under it (bigField) and Tap to skip
+ *  all show, and nothing scrolls while it plays. The calls sit under the field, so a tap on one can come from further
+ *  down: then the pane goes up. (Call it before the calls close: the pane is held as tall as it is till it's up there, so
+ *  it glides instead of being cut short.) */
+function showTop(st) {
+  const f = st.el.querySelector('[data-dr-field]'), scr = f && f.closest('.screen');
+  if (!scr || !st.ctx.visible || scr.scrollTop < 1) return;
+  stopGlide(st);
+  if (!ui.RM) st.el.style.minHeight = `${st.el.offsetHeight}px`; // (stopGlide lets go of it)
+  glide(st, scr, f.getBoundingClientRect().top + scr.scrollTop);
 }
 /** Scrolls the pane till the field's top is at y on screen, and sees that it gets there: the browser's smooth scroll,
  *  watched for a second and a half. An iPhone's can stop short when the page changes under it, as it does here (the
@@ -2541,6 +2517,7 @@ function stopGlide(st) {
   const g = st.glide;
   if (!g) return;
   st.glide = null;
+  st.el.style.minHeight = '';
   cancelAnimationFrame(g.raf);
   g.scr.removeEventListener('touchmove', g.stop);
   g.scr.removeEventListener('wheel', g.stop);
@@ -2563,9 +2540,9 @@ async function go(st, token) {
   scoreLast(st, sBefore, p);
   if (p.kind === 'timeout') { finishPlay(st, p); return; }
   st.busy = true;
+  showTop(st);
   setPanel(st);
   patchRoutes(st);
-  showField(st, p.kind !== 'expired');
   const c1 = p.kind === 'expired' ? p.after.clock : p.clock;
   if (p.c0 !== c1) await runOff(st, p.c0, c1);
   if (st.dead) return;
@@ -2625,8 +2602,8 @@ async function replayLast(st) {
   if (!L || st.busy || !L.canReplay) return;
   const p = L.p;
   st.busy = true;
+  showTop(st);
   setPanel(st);
-  showField(st, true);
   const f = swapField(st, viewOf(p), {fade: false});
   if (!f) { st.busy = false; return; }
   const clock = st.el.querySelector('[data-dr-clock]');
@@ -2666,7 +2643,7 @@ function testPlay(st, on) {
   ui.haptic('medium');
   setDaily(st);
   rerender(st);
-  setTimeout(() => { if (!st.dead) showField(st); }, 200);
+  setTimeout(() => { if (!st.dead) showTop(st); }, 200);
   ui.announce(on ? 'Test play: a fresh start on today’s drill. It won’t count.' : 'Test play over: back to your real game.');
 }
 function rerender(st, {fade = true} = {}) {
@@ -2695,10 +2672,12 @@ function openMenu(st, k) {
 // the call scrolls), and opening a type of play brings the whole game into view. With no call to fit (the final), a
 // yard is YD.rest.
 const YD = {max: 16, min: 5.5, rest: 9};
-/** What's on screen of the pane's scroller: from under the top bar (under) to over the tab bar (above), 8px in. */
+/** What's on screen of the pane's scroller: from under the top bar (under) to over the tab bar (above), 8px in. (On a
+ *  wide screen the tab bar stands beside the pane, top to bottom, and takes none of its height.) */
 function screenRoom(scr) {
   const nav = scr.querySelector(':scope > .nav'), bar = document.getElementById('tabbar'), sr = scr.getBoundingClientRect();
-  return {under: (nav ? nav.getBoundingClientRect().bottom : sr.top) + 8, above: Math.min(sr.bottom, bar && bar.offsetHeight ? bar.getBoundingClientRect().top : Infinity) - 8};
+  const br = bar && bar.offsetHeight ? bar.getBoundingClientRect() : null, across = br && br.right > sr.left + 1 && br.left < sr.right - 1;
+  return {under: (nav ? nav.getBoundingClientRect().bottom : sr.top) + 8, above: Math.min(sr.bottom, across ? br.top : Infinity) - 8};
 }
 /** The game, from its title (the drill and the day, over the scoreboard) to the end of the call, as it stands:
  *  {head, box, scr, rest (its height but the field's)}, or null (no call: a snap on, or the final). */
@@ -2718,15 +2697,15 @@ function fitField(st) {
   if (g) { const r = screenRoom(g.scr); yd = Math.max(YD.min, Math.min(YD.max, Math.floor((r.above - r.under - g.rest) / 36 * 4) / 4)); }
   st.el.style.setProperty('--dr-yd', `${yd}px`);
 }
-/** Brings the whole game into view, in the same place every time: its title just under the top bar, or, when it
- *  can't all show, the end of the call just over the tab bar. */
+/** Brings the whole game into view, in the same place every time: the top of the pane (where the snap was watched), or,
+ *  when it can't all show from there, the end of the call just over the tab bar. */
 function frameGame(st) {
   stopGlide(st); // (the snap's, still watching for the field: this place wins)
   fitField(st);
   const g = gameBlock(st);
   if (!g || !st.ctx.visible) return;
   const r = screenRoom(g.scr), top = g.head.getBoundingClientRect().top, bottom = g.box.getBoundingClientRect().bottom;
-  const d = bottom - top <= r.above - r.under ? top - r.under : bottom - r.above;
+  const d = bottom - top <= r.above - r.under ? -g.scr.scrollTop : bottom - r.above;
   if (Math.abs(d) <= 1) return;
   glide(st, g.scr, st.el.querySelector('[data-dr-field]').getBoundingClientRect().top - d);
 }
