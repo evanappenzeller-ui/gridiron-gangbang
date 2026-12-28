@@ -1,5 +1,5 @@
 """Browser regression checks using local fixtures. All external requests are blocked; no production writes."""
-import functools, http.server, json, threading
+import functools, http.server, json, threading, shutil
 from datetime import datetime, timezone
 from pathlib import Path
 from playwright.sync_api import sync_playwright
@@ -58,7 +58,7 @@ def check_games(page,profile):
    raise
 
 with sync_playwright() as p:
- browser=p.chromium.launch(headless=True)
+ browser=p.chromium.launch(headless=True, executable_path=shutil.which('google-chrome'))
  for profile in ['evan','mason','none']:
   context=browser.new_context(viewport={'width':1440,'height':1000},service_workers='block',timezone_id='America/Phoenix')
   context.route('**/*',lambda r:r.continue_() if r.request.url.startswith(URL+'/') and '/audio/' not in r.request.url else r.abort())
@@ -76,6 +76,18 @@ with sync_playwright() as p:
    page.wait_for_selector('[data-team-home] .mt-unread')
    page.locator('#tabbar [data-tab="team"] .tab-dot').wait_for(state='visible',timeout=5000)
   capture_layout(page,OUT,f'home-{profile}','overview',(1440,320,390))
+  if profile=='evan':
+   other=page.locator('.sb-game').nth(1)
+   selected=other.get_attribute('data-match')
+   other.click()
+   page.wait_for_function("id => document.querySelector('.sb-game[aria-pressed=true]').dataset.match===id",arg=selected)
+   page.locator('.sb-feature a[href^="#/live?match="]').click()
+   page.wait_for_selector('.sh-ll')
+   assert page.locator('.sh-ll .ll-lu-w').is_visible()
+   page.keyboard.press('Escape')
+   page.locator('.v-live [data-nav-back]').click()
+   page.wait_for_selector('.v-overview:not([data-under]) .sb-feature')
+   page.locator('.sb-game').first.click()
   check_team(page,profile,OUT)
   if profile=='evan': page.locator('#tabbar [data-tab="team"] .tab-dot').wait_for(state='hidden',timeout=5000)
   page.locator('.sb-head [href="#/live"]').click();page.wait_for_url('**/#/live')
@@ -97,6 +109,10 @@ with sync_playwright() as p:
      page.select_option('.ex-a select','evan')
      page.select_option('.ex-b select','corbin')
      page.wait_for_selector('.ex-series')
+     page.locator('.ex-story').filter(has_text='0.08').wait_for()
+     page.select_option('.ex-scope select','all')
+     assert page.locator('a.ex-game').count()>=10
+     page.select_option('.ex-scope select','regular')
     elif tab=='finder':
      page.wait_for_selector('.ex-q select')
      assert page.locator('a.ex-game').count()>=7
@@ -124,6 +140,8 @@ with sync_playwright() as p:
   page.wait_for_selector('.v-lay .ly-entry')
   if profile=='evan':
    capture_layout(page,OUT,'parlay','lay',(1440,320,390))
+   page.locator('[data-ly-filter="open"]').click()
+   page.locator('[data-ly-filter="all"]').click()
    page.locator('[data-ly-panel="stats"]').click()
    page.wait_for_selector('.ly-board')
    capture_layout(page,OUT,'stats','lay',(1440,390))

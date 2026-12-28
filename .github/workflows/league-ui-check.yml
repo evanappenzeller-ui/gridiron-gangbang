@@ -36,7 +36,11 @@ jobs:
         timeout-minutes: 1
         continue-on-error: true
       - run: pip install playwright
-      - run: python -m playwright install --with-deps chromium
+      - name: Use runner Chrome or install Chromium
+        run: |
+          if ! command -v google-chrome; then
+            python -m playwright install --with-deps chromium
+          fi
       - run: python tools/league-first/check-ui.py
       - uses: actions/upload-artifact@v4
         if: always()

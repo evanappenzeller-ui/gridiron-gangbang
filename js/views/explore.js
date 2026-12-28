@@ -38,18 +38,29 @@ function rivalries(q) {
   if (data.ids.length < 2) return empty('Two managers are needed for a rivalry.');
   const a = data.ids.includes(q.a) ? q.a : data.me() || data.ids[0];
   const b = data.ids.includes(q.b) && q.b !== a ? q.b : data.defaultOpponent(a);
-  const r = data.h2hC(a, b), delta = Math.round((r.ap - r.bp) * 100) / 100;
+  const scope = ['all','playoffs'].includes(q.scope) ? q.scope : 'regular';
+  const games = data.h2hC(a,b).games.filter(g=>scope==='all'||(scope==='regular'?g.reg:g.playoff));
+  const r = {games,aw:0,bw:0,t:0,ap:0,bp:0,streak:{who:null,n:0}};
+  for (const g of games) {
+    r.ap+=g.my; r.bp+=g.their;
+    r[g.tie?'t':g.win===a?'aw':'bw']++;
+    const winner=g.tie?null:g.win;
+    r.streak.n=winner ? (winner===r.streak.who ? r.streak.n+1 : 1) : 0;
+    r.streak.who=winner;
+  }
+  const delta = Math.round((r.ap - r.bp) * 100) / 100;
   const controls = filters(field('a','Manager', managers(), a)
-    + field('b','Opponent', managers().filter(([id]) => id !== a), b));
-  if (!r.games.length) return controls + empty('These managers haven’t played each other yet.');
+    + field('b','Opponent', managers().filter(([id]) => id !== a), b)
+    + field('scope','Games', [['regular','Regular season'],['playoffs','Playoffs'],['all','All games']], scope));
+  if (!r.games.length) return controls + empty('No meetings for these managers in this selection.');
   const lead = delta === 0 ? 'Level on total points'
     : `${name(delta > 0 ? a : b)} leads by <strong>${fmt(Math.abs(delta))}</strong> points`;
   const streak = r.streak.n >= 2 ? ` · ${name(r.streak.who)} has won ${r.streak.n} straight` : '';
   return controls + `<div class="ex-series"><span>${name(a)}<small>${fmt(r.ap)} pts</small></span>
-    <strong>${recStr(r.aw, r.bw, r.t)}<small>All-time</small></strong>
+    <strong>${recStr(r.aw, r.bw, r.t)}<small>Series</small></strong>
     <span>${name(b)}<small>${fmt(r.bp)} pts</small></span></div>
     <p class="ex-story">${lead}${streak}.</p>
-    <h2>All meetings <small>${r.games.length}</small></h2>` + gamesHTML([...r.games].reverse(), a);
+    <h2>Meetings <small>${r.games.length}</small></h2>` + gamesHTML([...r.games].reverse(), a);
 }
 
 // Only compare full regular-season fields. A partial week can still supply
