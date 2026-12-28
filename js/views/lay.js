@@ -191,13 +191,13 @@ function heroHTML(me, {noLegs} = {}) {
     const miss = missingOf(w);
     body += `<div class="ly-meter" role="img" aria-label="${t.n} of ${size} legs in"><i style="--f:${Math.min(1, t.n / size)}"></i></div>`
       + `<p class="ly-meter-lb"><b>${t.n} of ${size}</b> legs in</p>`;
-    if (miss.length) body += `<p class="ly-waiting">Waiting on ${esc(miss.map(data.name).join(', '))}</p>`;
+    if (activeWeek() && miss.length) body += `<p class="ly-waiting">Waiting on ${esc(miss.map(data.name).join(', '))}</p>`;
   }
   if (t.n && !noLegs) body += ui.group(legsOf(w).map(l => legRow(l, me)).join(''), {cls: 'ly-legs'});
 
   return `<section class="card card-hero ly-hero ly-${st}" aria-label="This week">`
-    + `<div class="ly-hero-top"><p class="card-ovl">This week · Week ${w.week}</p>${statusPill(w)}</div>`
-    + `<h2 class="card-title">${st === 'open' ? 'Get your legs in' : st === 'hit' ? 'It hit.' : st === 'bust' ? 'Busted.' : 'Sweating it'}</h2>`
+    + `<div class="ly-hero-top"><p class="card-ovl">${activeWeek() ? 'This week' : w.year + ' archive'} · Week ${w.week}</p>${statusPill(w)}</div>`
+    + `<h2 class="card-title">${!activeWeek() ? 'Saved slip' : st === 'open' ? 'Get your legs in' : st === 'hit' ? 'It hit.' : st === 'bust' ? 'Busted.' : 'Sweating it'}</h2>`
     + placerLine(w) + body + `</section>`;
 }
 
@@ -523,7 +523,7 @@ function betTypesHTML() {
 // Past slips, compact and in week order: one card per week (week, placer, a square per leg, the result); tap to open
 // its legs as one-line rows (with what a settled leg came to, its stat, in small type under it).
 function weeksHTML(me) {
-  const past = WEEKS.filter(w => legsOf(w).length).filter(w => w !== currentWeek() || statusOf(w) === 'hit' || statusOf(w) === 'bust');
+  const past = WEEKS.filter(w => legsOf(w).length).filter(w => !activeWeek() || w !== currentWeek() || statusOf(w) === 'hit' || statusOf(w) === 'bust');
   if (!past.length) return '';
   return ui.sectionHeader({title: 'Every slip'}) + `<div class="ly-slips">` + past.map(w => {
     const t = tally(w), st = statusOf(w), p = placerOf(w);
