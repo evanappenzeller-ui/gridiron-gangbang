@@ -1,0 +1,35 @@
+name: League-first checks
+on:
+  push:
+    branches: ['codex/league-first-ui', 'claude/17-0-game-mode']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            js
+            css
+            data
+            tools/league-first
+            tools/yahoo
+            fonts
+            icons
+            img
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright
+      - run: python -m playwright install --with-deps chromium
+      - run: python tools/league-first/check-archive.py
+      - run: python tools/league-first/check-ui.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: league-first-screenshots
+          path: /tmp/hub-checks

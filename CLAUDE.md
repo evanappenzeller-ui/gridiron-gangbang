@@ -1,3 +1,7 @@
+# League-first release (December 27, 2026)
+
+The current user request supersedes the earlier games-first Home and daily trivia instructions. Home is now a league overview, with Scores, League, Parlay and More as the five tabs. Weekly Trivia resets Monday on the device; historical daily results remain intact. Retired arcade links redirect Home and their modules/assets are no longer precached. Yahoo sync includes upcoming playoff games, fetches the complete final season before archiving, and retains past seasons. Parlay has a season picker and reads Firebase-only slips even after the season closes. Existing progress is never wiped.
+
 # Gridiron Gangbang: rules for working on this app
 
 ## Press Room: every no-show gets an empty chair (December 8, 2026)
@@ -2324,3 +2328,4 @@ and `check-scope.cjs` in `tools/dynasty`. The start check covers phone/tablet/la
 motion, all four profiles and unchanged individual pack/coin privileges.
 
 Pack update: Standard and Starter cap at Epic (including Standard trainers); Team caps at Legendary. Mythic pulls are exclusive to Epic packs. Removed odds flow to the highest allowed tier. Preview groups rotate through the top 12 eligible players per stable profile on each Packs visit, stored separately from gameplay saves. Existing collections are unchanged.
+

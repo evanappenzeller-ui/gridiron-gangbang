@@ -1,3 +1,7 @@
+# League-first redesign (December 27, 2026)
+
+Evan explicitly requested the app be refocused for the league: professional, minimal navigation; stats and history first; weekly parlay and weekly trivia retained. This shared redesign supersedes owner-only restrictions for this work. Arcade routes are retired, while their saved data and source history remain intact. Preserve Yahoo history, archived seasons, parlay slips and existing member profiles.
+
 # Project instructions
 
 Read and follow CLAUDE.md for the existing app rules and deployment process.
@@ -54,3 +58,4 @@ This supersedes Rivals-specific owner-only pilot restrictions. Keep other apps, 
 and individual pack/coin privileges unchanged. Preserve saves and old match versions. Audio
 preferences belong to each stable profile key; Evan's existing audio preferences remain intact.
 Future Rivals changes go to this four-account group by default unless Evan specifies otherwise.
+

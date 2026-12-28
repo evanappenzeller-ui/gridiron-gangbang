@@ -300,9 +300,8 @@ function statsHTML() {
 // ---------------------------------------------------------------------------------------------- NFL · League
 // The switch, Pick'em's scoreboard buttons (views/pickem.js leagueTabsHTML; img/nfl.webp, img/league.webp).
 const MODE_KEY = 'gg-live-mode';
-const MODES = [{id: 'nfl', sub: '', label: 'NFL scores', src: 'img/nfl.webp'}, {id: 'cfb', sub: '', label: 'College scores', src: 'img/ncaa.webp'},
-  {id: 'lg', sub: 'League', label: 'League scores', src: 'img/league.webp'}];
-const modeNow = () => { const m = ui.lsGet(MODE_KEY); return m === 'lg' || m === 'cfb' ? m : 'nfl'; };
+const MODES = [{id:'lg', label:'League', src:'img/league.webp'}, {id:'nfl', label:'NFL', src:'img/nfl.webp'}, {id:'cfb', label:'College', src:'img/ncaa.webp'}];
+const modeNow = () => { const m = ui.lsGet(MODE_KEY); return ['lg','nfl','cfb'].includes(m) ? m : 'lg'; };
 const SUBS = {nfl: 'Every game as it plays, the red zone first', cfb: 'Every FBS game, the Top 25 first', lg: 'The league\u2019s matchups as they play'};
 function switchHTML(on) {
   return `<div class="pk-lg lg-sw" role="tablist" aria-label="Scores">${MODES.map(m => `<button type="button" role="tab" class="pk-lg-t" data-lg-mode="${m.id}"`
@@ -486,3 +485,4 @@ export default {
     ST.delete(ctx);
   }
 };
+

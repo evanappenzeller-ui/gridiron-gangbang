@@ -39,14 +39,15 @@ import {needsWelcome, showWelcome} from './views/welcome.js';
 import {available, dynastyOpen} from './core/features.js';
 import {showReleaseNotice} from './core/release.js';
 import {beginHomeTransition, syncHomeChrome} from './core/home-navigation.js';
-import * as home from './core/home-record.js'; // Home's own record: what each profile opened (visit, below) and pinned
 
-export const APP_VERSION = '3.0';
+export const APP_VERSION = '4.0';
 
 // ============================================================================ Registry and routes
 // Routed views only. standings.js and the hall-*.js segments are League's sub-modules (league.js imports them).
 export const REGISTRY = {
-  puzzles: () => import('./views/puzzles.js'),
+  overview: () => import('./views/overview.js'),
+  more: () => import('./views/more.js'),
+  puzzles: () => import('./views/weekly-trivia.js'),
   results: () => import('./views/results.js'),
   run: () => import('./views/run.js'),
   pickem: () => import('./views/pickem.js'),
@@ -61,20 +62,12 @@ export const REGISTRY = {
   lay: () => import('./views/lay.js'),
   live: () => import('./views/live.js'),
   game: () => import('./views/game.js'),
-  realm: () => import('./views/realm.js'),
-  'realm-raid': () => import('./views/realm-raid.js'),
-  'realm-scout': () => import('./views/realm-scout.js'),
-  'realm-replay': () => import('./views/realm-replay.js'),
-  'realm-visit': () => import('./views/realm-visit.js'),
-  dynasty: () => import('./views/dynasty.js'),
   media: () => import('./views/media.js'),
-  blitz: () => import('./views/blitz.js'),
-  'dynasty-battle': () => import('./views/dynasty-battle.js'),
-  _kit: () => import('./views/_kit.js')
+
 };
 // Every tab, in order. The Keep lives in Daily Games; it has no separate tab or idle tab warm-up. Live (views/live.js:
 // the week's games, top performers and PPR stats) is everyone's (Oct 25 2026).
-const ALL_TABS = ['puzzles', 'pickem', 'lay', 'live', 'matchup', 'league', 'draft'];
+const ALL_TABS = ['puzzles', 'live', 'league', 'lay', 'more'];
 const OWNER_TABS = [];
 export const TABS = ALL_TABS.filter(t => !OWNER_TABS.includes(t));
 /** Brings TABS (and the tab bar's buttons) in line with who this phone is. True if they changed. */
@@ -87,9 +80,9 @@ function syncTabs() {
 }
 export const ownerTab = t => OWNER_TABS.includes(t);
 const HOME = 'puzzles'; // the tab the app opens on: the history base, where Back from another tab's root lands
-const TAB_VIEW = {puzzles: 'puzzles', pickem: 'pickem', matchup: 'rivals', league: 'league', draft: 'moves', lay: 'lay', live: 'live'}; // root view ids
-const ROOTS = {puzzles: '/puzzles', pickem: '/pickem', matchup: '/matchup', league: '/league/standings', draft: '/draft', lay: '/lay', live: '/live'};
-const TAB_TITLES = {puzzles: 'Daily Games', pickem: "Pick'em", matchup: 'Matchup', league: 'League', draft: 'Draft', lay: 'The Lay', live: 'Scores'};
+const TAB_VIEW = {puzzles: 'overview', more: 'more', league: 'league', lay: 'lay', live: 'live'}; // root view ids
+const ROOTS = {puzzles: '/puzzles', pickem: '/pickem', matchup: '/matchup', league: '/league/standings', draft: '/draft', more: '/more', lay: '/lay', live: '/live'};
+const TAB_TITLES = {puzzles: 'Home', more: 'More', pickem: "Pick'em", matchup: 'Matchup', league: 'League', draft: 'Draft', lay: 'Parlay', live: 'Scores'};
 // Old bare hashes (#daily, #records...) from the first app. Null prototype: '#constructor' is not a legacy hash.
 const LEGACY = Object.assign(Object.create(null), {daily: '/puzzles', records: '/league/records', trophies: '/league/trophies', standings: '/league/standings', rivals: '/matchup', moves: '/draft'});
 const PUZZLES = ['college', 'silhouette', 'mystery', 'journey', 'grid', 'plays', 'stats', 'connections', 'numbers', 'bonus']; // every day's steps are some of these (daily.SLUGS)
@@ -107,11 +100,13 @@ const enc = encodeURIComponent;
  */
 function matchSegs(p, q) {
   const [a, b, c, d] = p, n = p.length;
+  // Arcade modes retired by the league-first redesign. Old links safely return Home.
+  if (a === 'realm' || (a === 'puzzles' && ['17-0','drill','kick','return','dynasty','keep','blitz'].includes(b))) return {redirect: '/puzzles', query: false};
   const R = (view, open, tab, params = {}, home) => ({view, open, tab, params, home: home || (tab === 'any' ? 'league' : tab)});
   const yr = x => /^\d{4}$/.test(x || '') ? Number(x) : null;
   switch (a) {
     case 'puzzles':
-      if (n === 1) return R('puzzles', 'root', 'puzzles');
+      if (n === 1) return R('overview', 'root', 'puzzles');
       if (n === 3 && b === 'play' && PUZZLES.includes(c)) return R('run', 'cover', 'puzzles', {puzzle: c});
       if (n === 2 && b === 'results') return R('results', 'cover', 'puzzles');
       // A game's own page, pushed over the Daily Games list (views/puzzles.js with params.game): Daily Puzzles (its card
@@ -133,14 +128,16 @@ function matchSegs(p, q) {
       // Blitz Breakout (views/blitz.js, Dec 1 2026): the side-on flight game, full screen, from its case on the shelf.
       if (n === 2 && b === 'blitz') return R('blitz', 'push', 'puzzles');
       return null;
+    case 'more':
+      return n === 1 ? R('more', 'root', 'more') : null;
     case 'pickem':
       // NFL Pick'em (optional ?week=N) is a tab root now: links to it switch to the tab.
-      if (n === 1) return R('pickem', 'root', 'pickem');
+      if (n === 1) return R('pickem', 'push', 'more');
       return null;
     case 'matchup': {
-      if (n === 1) return R('rivals', 'root', 'matchup');
+      if (n === 1) return R('rivals', 'push', 'live');
       const pr = n === 2 ? pairOf(b) : null;
-      return pr ? R('rivals', 'root', 'matchup', pr) : null;
+      return pr ? R('rivals', 'push', 'live', pr) : null;
     }
     case 'league':
       // One root with a segmented control: Standings · Seasons · Trophies · Records · Shame (?y= on Shame and Seasons).
@@ -151,11 +148,11 @@ function matchSegs(p, q) {
       if (n === 3 && b === 'records') return R(TAB_VIEW.league, 'root', 'league', {seg: 'records', focus: c});
       return null;
     case 'draft': {
-      if (n === 1) return R('moves', 'root', 'draft', {seg: 'drafts'});
-      if (n === 2 && b === 'trades') return R('moves', 'root', 'draft', {seg: 'trades'});
-      if (n === 2 && b === 'repeats') return R('moves', 'root', 'draft', {seg: 'repeats'});
+      if (n === 1) return R('moves', 'push', 'more', {seg: 'drafts'});
+      if (n === 2 && b === 'trades') return R('moves', 'push', 'more', {seg: 'trades'});
+      if (n === 2 && b === 'repeats') return R('moves', 'push', 'more', {seg: 'repeats'});
       const y = n === 2 ? yr(b) : null;
-      return y != null ? R('moves', 'root', 'draft', {seg: 'drafts', year: y}) : null;
+      return y != null ? R('moves', 'push', 'more', {seg: 'drafts', year: y}) : null;
     }
     case 'lay':
       // The Lay: the weekly 12-leg parlay (data/lay.json).
@@ -229,11 +226,11 @@ function matchSegs(p, q) {
       // Press Room: #/press (the archive, latest presser featured), #/press/2026-w4 (that week's presser featured: the
       // share link). Pushed on any tab; a cold link sits on Matchup (its Press Room card). The view checks the key
       // (an unknown one lands on the archive with a toast).
-      if (n === 1) return R('press', 'push', 'any', {}, 'matchup');
-      if (n === 2 && b) return R('press', 'push', 'any', {key: b}, 'matchup');
+      if (n === 1) return R('press', 'push', 'any', {}, 'live');
+      if (n === 2 && b) return R('press', 'push', 'any', {key: b}, 'live');
       return null;
     case '_kit':
-      if (n === 1) return R('_kit', 'push', 'any', {}, 'puzzles');
+      if (n === 1) return {redirect: '/puzzles'};
       return null;
   }
   return null;
@@ -660,7 +657,6 @@ function syncVisibility() {
   syncHomeChrome(top && top.el);
   // Every way into a game ends here (tiles, deep links, a game's own buttons, covers, Back), so this is where an open
   // is counted for Home (core/home-record.js); Home and the other tabs only mark that the game was left.
-  try { home.visit(top && top.el.dataset.path); } catch (_) {}
 }
 
 // ============================================================================ Transitions (5.2)
@@ -2358,14 +2354,14 @@ function takeBootMark() {
   } catch (_) { return null; }
 }
 async function start() {
-  await syncOwnerEffects();
+  // League-first interface is shared by every profile.
   syncTabs();
   let hash0 = location.hash;
   const st0 = history.state;
   const marked = takeBootMark();
   if (marked && st0 && st0.gg === 1 && st0.n === 0) hash0 = marked;
   const first = parseRoute(hash0);
-  if (first && first.tab === HOME) daily.ensure().catch(() => {});
+  if (first && ['puzzles','run','results'].includes(first.view)) daily.ensure().catch(() => {});
   if (st0 && st0.gg === 1 && typeof st0.n === 'number' && st0.n > 0) {
     try { window.name = BOOT_MARK + JSON.stringify({h: hash0, t: Date.now(), prev: window.name || ''}); } catch (_) {}
     S.n = st0.n;
@@ -2385,7 +2381,7 @@ async function start() {
   requestAnimationFrame(() => ui.onIdle(() => {
     daily.ensure().catch(() => {});
     // Live Rivals: presence, challenges and the challenge notice (core/rivals-live.js; the Rivals group alone publishes).
-    import('./core/rivals-live.js').then(m => m.start({nav})).catch(e => console.error(e));
+    // Retired games no longer start background presence or challenges.
     // A tab root may export warm(): called once here, so its first visit has nothing to wait for (Pick'em finds the
     // week's slate; importing it already brought back the week this phone last saw, for its screen and its dot).
     TABS.forEach(t => loadView(TAB_VIEW[t]).then(() => {
@@ -2417,3 +2413,4 @@ async function boot() {
 export const __dev = {S, projection, parseRoute, allMounted, get queueBusy() { return qBusy; }, enableSwipeBack};
 
 run(boot);
+
