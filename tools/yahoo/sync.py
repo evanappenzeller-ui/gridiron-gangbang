@@ -616,6 +616,7 @@ def sync():
     now_w = [g for g in season['schedule'] if g['week'] == cur_w]
     season['inProgress'] = not finished
     season['endWeek'] = end_w
+    season['playoffStart'] = po_start
     season['currentWeek'] = cur_w
     season['source'] = 'Yahoo'
     if finished:

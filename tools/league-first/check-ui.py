@@ -71,9 +71,12 @@ with sync_playwright() as p:
   assert all(page.locator('#tabbar .tab-lb').nth(i).is_visible() for i in range(5))
   assert 'league overview' in page.locator('body').inner_text().lower()
   assert page.locator('.fh-table tbody tr').count()==12
-  if profile!='none': page.wait_for_selector('[data-team-home] .mt-unread')
+  if profile!='none':
+   page.wait_for_selector('[data-team-home] .mt-unread')
+   page.locator('#tabbar [data-tab="puzzles"] .tab-dot').wait_for(state='visible',timeout=5000)
   capture_layout(page,OUT,f'home-{profile}','overview',(1440,320,390))
   check_team(page,profile,OUT)
+  if profile=='evan': page.locator('#tabbar [data-tab="puzzles"] .tab-dot').wait_for(state='hidden',timeout=5000)
   page.locator('#tabbar [data-tab="live"]').click();page.wait_for_url('**/#/live')
   page.wait_for_selector('.v-live [data-ll-g]')
   if profile!='none':
@@ -89,7 +92,17 @@ with sync_playwright() as p:
   page.screenshot(path=str(OUT/f'archive-{profile}.png'))
   page.locator('#tabbar [data-tab="lay"]').click();page.wait_for_url('**/#/lay');page.wait_for_selector('[data-lay-year]')
   page.wait_for_selector('.v-lay .ly-entry')
-  if profile=='evan': capture_layout(page,OUT,'parlay','lay',(1440,320,390))
+  if profile=='evan':
+   capture_layout(page,OUT,'parlay','lay',(1440,320,390))
+   page.locator('.ly-in').fill('Draft for Evan')
+   for manager in ('mason', 'none', 'evan'):
+    page.evaluate("async id => (await import('/js/core/data.js')).setMe(id)", manager)
+    if manager=='none':
+     page.locator('.ly-entry [data-you]').get_by_text('Pick who you are',exact=True).wait_for()
+    else:
+     page.locator('.ly-who').get_by_text(manager.title(),exact=True).wait_for(timeout=5000)
+     assert page.locator('.ly-in').input_value()=='', 'Parlay draft leaked across members'
+   print('PASS: parlay draft isolation and guest profile prompt',flush=True)
   page.select_option('[data-lay-year]','2025')
   archived=page.locator('.v-lay [data-ly-slip="2025-17"]')
   archived.locator('summary').click()
@@ -120,5 +133,18 @@ with sync_playwright() as p:
   assert not errors,errors
   print('PASS navigation, My team, archives, parlay history, trivia, games, responsive DOM:',profile,flush=True)
   context.close()
+ context=browser.new_context(viewport={'width':390,'height':844},service_workers='block',reduced_motion='reduce')
+ context.route('**/*',lambda r:r.continue_() if r.request.url.startswith(URL+'/') and '/audio/' not in r.request.url else r.abort())
+ setup_team(context)
+ page=context.new_page()
+ page.clock.set_fixed_time(datetime(2026,12,27,12,tzinfo=timezone.utc))
+ page.goto(URL,wait_until='networkidle')
+ page.locator('[data-wl="evan"]').click(timeout=10000)
+ page.screenshot(path=str(OUT/'choose-team.png'))
+ page.locator('[data-wl-go]').click()
+ page.locator('[data-team-home] .mt-unread').wait_for(timeout=10000)
+ assert page.locator('[data-team-home]').get_attribute('href')=='#/my-team'
+ print('PASS: first visit and profile selection with reduced motion',flush=True)
+ context.close()
  browser.close()
 server.shutdown()

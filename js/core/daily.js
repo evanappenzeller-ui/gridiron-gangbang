@@ -1294,9 +1294,8 @@ export function shareText(ds = DS, day = DAY) {
   const leagueName = DATA && DATA.league ? DATA.league.name : 'Gridiron Gangbang';
   const ver = dayVersion(day), v2 = ver >= 2;
   const sq = c => c && c.ok ? '🟩' : '🟥';
-  // The header date is today's (a dev ?day= preview shows the previewed puzzle day's date instead).
-  const when = devDay && PZ ? dateOf(PNUM) : new Date();
-  const lines = [`${day?.test?'Test day · ':''}${leagueName} daily, ${when.toLocaleDateString('en-US', {month: 'short', day: 'numeric'})}: ${nf(totalPts(ds, day))} pts`];
+  const when = PZ && PNUM ? dateOf(PNUM) : triviaDate();
+  const lines = [`${day?.test?'Test day · ':''}${leagueName} weekly trivia, week of ${when.toLocaleDateString('en-US', {month: 'short', day: 'numeric'})}: ${nf(totalPts(ds, day))} pts`];
   if (ver >= 4) {
     const line = {
       col: () => 'College ' + ds.col.a.map((a, r) => day.c[r] && a === day.c[r][2] ? '🟩' : '🟥').join(''),

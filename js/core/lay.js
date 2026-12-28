@@ -104,6 +104,7 @@ function who() {
  * Resolves 'ok' | 'dev' (saved to the stand-in) | 'closed' | 'invalid' | 'denied' (rules not published) | 'failed'.
  */
 export async function setLeg(by, bet) {
+  const member = data.me();
   const lw = liveWeek();
   if (!lw || !data.M[by]) return 'invalid';
   if (!canEdit(by)) return 'notyours';
@@ -121,6 +122,10 @@ export async function setLeg(by, bet) {
   }
   let F;
   try { F = await fire.getFire(); } catch (_) { return 'failed'; }
+  const current = liveWeek();
+  if (!current || week.weekKey(current.year, current.week) !== key) return 'closed';
+  if (member !== data.me() || !canEdit(by)) return 'notyours';
+  if (isClosed(lw.year, lw.week) && !isAdmin()) return 'closed';
   const ref = F.fs.doc(F.db, 'lay', key, 'legs', by);
   try {
     if (text) await F.fs.setDoc(ref, Object.assign({by, bet: text}, who(), {at: F.fs.serverTimestamp()}));
@@ -130,3 +135,4 @@ export async function setLeg(by, bet) {
     return fire.codeOf(err) === 'denied' ? 'denied' : 'failed';
   }
 }
+

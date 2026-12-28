@@ -270,7 +270,7 @@ function seeBoard() {
   const b = visibleBoard();
   if (b) { scrollToEl(b.el); return; }
   if (navCtx) {
-    Promise.resolve(navCtx.nav('/puzzles')).then(() => { const v = visibleBoard(); if (v) scrollToEl(v.el); }).catch(() => {});
+    Promise.resolve(navCtx.nav('/puzzles/daily')).then(() => { const v = visibleBoard(); if (v) scrollToEl(v.el); }).catch(() => {});
   }
 }
 

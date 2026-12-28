@@ -39,6 +39,7 @@ export function loadNews({force = false} = {}) {
       clearTimeout(timeout);
       nextFetch = Date.now() + (failed ? 30000 : 150000);
       pending = null;
+      window.dispatchEvent(new Event('gg:badge'));
     });
   return pending;
 }
@@ -56,6 +57,7 @@ export function markRead(me, ids) {
   for (const id of ids) read.add(id);
   while (read.size > 512) read.delete(read.values().next().value);
   lsSet('gg-news-read:' + me, JSON.stringify([...read]));
+  window.dispatchEvent(new Event('gg:badge'));
 }
 export function newsFor(me) {
   const roster = new Set((season()?.rosters?.teams?.[me] || []).map(([name]) => name));

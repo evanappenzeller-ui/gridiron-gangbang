@@ -42,7 +42,9 @@ import {beginHomeTransition, syncHomeChrome} from './core/home-navigation.js';
 
 import {arcade, loadGame} from './core/arcade.js';
 
-export const APP_VERSION = '4.1';
+import {newsFor} from './core/team-updates.js';
+
+export const APP_VERSION = '5.0';
 
 // ============================================================================ Registry and routes
 // Routed views only. standings.js and the hall-*.js segments are League's sub-modules (league.js imports them).
@@ -1487,89 +1489,29 @@ function updateTabBar(T, {animate = true} = {}) {
   }
 }
 // ============================================================================ Tab badges
-// A 6 px tint dot on a tab icon: Puzzles while today's puzzles aren't finished, Pick'em while this week has open (not
-// kicked off) games you haven't submitted a pick for or drafts you haven't submitted, unless you have locked in (its
-// label says which: badgeText(); on a cold open it goes by the week this phone last saw), Matchup while MOTW voting is
-// open and you haven't voted. Each of those tabs'
-// root view modules exports badge() → boolean: cheap, reading only what that module (or a subscription it already
-// runs) holds, never a request of its own. A module not imported yet counts as no dot, except Puzzles: until
-// puzzles.json is in (a cold open on another tab loads it at idle) its dot comes from the Daily itself, then from what
-// this phone showed today (gg-ring, same local date), so it never flashes a wrong state.
-// Polled after every navigation, on the Daily's events, on 'me' and 'data', every 30 s while the page is visible, when
-// a view module finishes loading, and whenever a view dispatches a 'gg:badge' event (on any node, or window).
-const BADGE_TABS = ['puzzles', 'pickem', 'matchup', 'lay'];
-const RING_KEY = 'gg-ring'; // {date, parts, left}: also read by the Puzzles screen for its loading state
-const ringDate = () => new Date().toDateString();
-function cachedRing() {
-  try {
-    const v = JSON.parse(ui.lsGet(RING_KEY) || 'null');
-    return v && v.date === ringDate() && Array.isArray(v.parts) && v.parts.length >= 1 && v.parts.length <= 5 ? v : null;
-  } catch (_) { return null; }
-}
-const dailyReady = () => daily.status === 'ready' && !!daily.DAY;
-// Puzzles left today: from the Daily once loaded, else the cached count, else null (unknown).
-function puzzlesLeft() {
-  if (dailyReady()) return daily.STEPS.filter(s => !s.done()).length;
-  const c = cachedRing();
-  return c && typeof c.left === 'number' ? c.left : null;
-}
-// Each arc's fill (points / max, gold when perfect, done-with-zero): the cache the Puzzles screen reads before load.
-function cacheRing() {
-  if (!dailyReady() || daily.DEV_DAY != null) return; // a dev ?day= preview never caches under the real date
-  try { if (daily.dateOf(daily.PNUM).toDateString() !== ringDate()) return; } catch (_) { return; } // past midnight, not reloaded yet
-  const parts = daily.STEPS.map(s => {
-    const done = s.done(), p = s.pts();
-    return {frac: Math.min(1, p / s.max), perfect: p === s.max, doneZero: done && p === 0};
-  });
-  const v = JSON.stringify({date: ringDate(), parts, left: daily.STEPS.filter(s => !s.done()).length});
-  if (ui.lsGet(RING_KEY) !== v) ui.lsSet(RING_KEY, v);
-}
+// Home represents unread roster news. The internal tab id survives old deep links.
+const BADGE_TABS = ['puzzles','lay'];
 function badgeOf(T) {
-  if (T === 'puzzles' && !dailyReady()) { const l = puzzlesLeft(); return l != null && l > 0; }
+  if (T === 'puzzles') return !!data.me() && newsFor(data.me()).items.some(x => !x.read);
   const ns = modNS.get(TAB_VIEW[T]);
-  if (ns && typeof ns.badge === 'function') {
-    try { return !!ns.badge(); } catch (e) { console.error(e); }
-  }
-  if (T === 'puzzles') { const l = puzzlesLeft(); return l != null && l > 0; }
-  return false;
+  return !!ns?.badge?.();
 }
 function badgeLabel(T, on) {
   const base = TAB_TITLES[T];
-  if (T === 'puzzles') {
-    const l = puzzlesLeft();
-    if (l === 0 && !on) return `${base}, all done`;
-    if (on) return l ? `${base}, ${l === 1 ? '1 puzzle' : l + ' puzzles'} left` : `${base}, not finished`;
-    return base;
-  }
   if (!on) return base;
-  if (T === 'pickem') {
-    // The module says why (drafts not submitted, or games to pick) once it has loaded.
-    const ns = modNS.get(TAB_VIEW[T]);
-    let why = '';
-    try { why = ns && typeof ns.badgeText === 'function' ? ns.badgeText() : ''; } catch (e) { console.error(e); }
-    return `${base}, ${why || 'games to pick'}`;
-  }
-  if (T === 'lay') return `${base}, new`;
-  return T === 'matchup' ? `${base}, vote open` : base;
+  return T === 'puzzles' ? base + ', unread player news' : base + ', new';
 }
 let badgeQueued = false;
 function updateBadges() {
   badgeQueued = false;
   const bar = $('tabbar');
   if (!bar) return;
-  cacheRing();
   BADGE_TABS.forEach(T => {
     const btn = bar.querySelector(`.tab[data-tab="${T}"]`);
     const dot = btn && btn.querySelector('.tab-dot');
     if (!dot) return;
     const on = badgeOf(T);
     const label = badgeLabel(T, on);
-    // The home screen's app icons (views/puzzles.js appsHTML) carry the same dots and names.
-    document.querySelectorAll(`.hm-app[data-go-tab="${T}"]`).forEach(a => {
-      const d = a.querySelector('.hm-dot');
-      if (a.getAttribute('aria-label') !== label) a.setAttribute('aria-label', label);
-      if (d && d.hidden !== !on) d.hidden = !on;
-    });
     if (btn.getAttribute('aria-label') !== label) btn.setAttribute('aria-label', label);
     if (dot.hidden !== !on) {
       dot.hidden = !on;

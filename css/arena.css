@@ -16,11 +16,11 @@ html.league-first {
   --thumb:color-mix(in srgb,var(--beam) 22%,#101c2c);
   --shot:clamp(208px,40vw,350px);
   background:
-    linear-gradient(180deg,transparent 55%,var(--tint-soft) 100%) right top/100% var(--shot) no-repeat local,
+    linear-gradient(180deg,transparent 64%,var(--tint-soft) 100%) right top/100% var(--shot) no-repeat local,
     linear-gradient(180deg,#060b1511 28%,var(--bg) 100%) right top/100% var(--shot) no-repeat local,
     linear-gradient(90deg,var(--bg) 6%,#060b15dd 30%,#060b1511 82%) center top/100% var(--shot) no-repeat local,
     var(--scene) right top/auto var(--shot) no-repeat local,
-    radial-gradient(ellipse at top right,var(--tint-soft),transparent 78%),var(--bg);
+    linear-gradient(180deg,var(--tint-soft),transparent) 0 var(--shot) / 100% 74vh no-repeat local,var(--bg);
 }
 .league-first :is(.v-overview,.v-live,.v-league,.v-lay,.v-more) .lt {padding:16px 0 24px;min-height:128px}
 .league-first .lt-eyebrow,.fh-eyebrow,.fh-summary>div>span,.fh-personal>div>span {
@@ -201,3 +201,36 @@ button[data-team-home] .ic {position:absolute;right:16px;top:calc(50% - 10px)}
   .fh-match-label {font-size:9px}
 }
 @media(prefers-reduced-motion:reduce) {.league-first .fh-tile {transition:none}}
+
+/* First visit and the smaller views share the same visual language. */
+.league-first .welcome {
+  background:radial-gradient(ellipse at 50% 0,#0089ad25,transparent 65%),var(--bg);
+}
+.welcome .wl-head {text-align:left;margin-bottom:22px}
+.welcome .wl-title {font:800 39px/.99 "Barlow Condensed",sans-serif;text-transform:uppercase;margin:8px 0 12px}
+.welcome .wl-intro {font-size:14px;line-height:1.45;color:var(--ink-2);max-width:350px}
+.welcome .wl-card {background:linear-gradient(150deg,#14293c,#0b1526);border:1px solid var(--separator)}
+.welcome .wl-card[aria-pressed=true] {border-color:var(--beam);box-shadow:0 0 18px #32eaff29}
+.welcome .wl-go {border-radius:12px;font-size:16px;font-weight:750}
+.league-first .screen:is(.v-pickem,.v-draft,.v-matchup,.v-weekly-trivia,.v-media,.v-board,.v-season,.v-profile) {
+  background-image:radial-gradient(ellipse at top right,#258ba625,transparent 65%);
+}
+.league-first .fh-trivia,.league-first .fh-trivia-body+.fh-panel {margin-top:16px}
+.league-first .fh-trivia {--beam:#d3afff;background:linear-gradient(135deg,#302142,#0d1324 76%)}
+.league-first .fh-trivia h2 {font-size:24px;line-height:1.15}
+.league-first .fh-trivia .btn-primary {background:var(--beam)}
+.league-first .fh-trivia-steps span {color:var(--beam)}
+@media(min-width:900px) {
+ .league-first .screen:has(.fh-trivia-body)>.screen-body {display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:start}
+}
+
+@media(min-width:760px) {
+  .league-first .v-league .std-alltime .sh,.league-first .v-league .std-power>.sh {height:44px;align-items:center;margin:17px 0 4px}
+  .v-league .std-seasons .std-rail {margin-inline:0;padding-inline:0}
+}
+@media(max-width:540px) {
+  .v-live .ll-gm .bug-name .bug-team {display:block;margin-left:0;max-width:100%}
+  .v-live .ll-gm .bug-name {display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+  .v-live .ll-gm .bug-name b {flex-shrink:0}
+  .league-first .v-live .sc-rest {gap:8px}
+}

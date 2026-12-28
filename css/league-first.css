@@ -84,7 +84,6 @@ html.league-first {
 .fh-trivia-steps small {margin-left:auto;color:var(--ink-3);font-size:13px;}
 .league-first .lg-sw .pk-lg-ic {display:none;}
 .league-first .lg-sw .pk-lg-t {height:44px;min-height:44px;font:600 14px/20px var(--font-text);}
-.league-first .lg-sw .pk-lg-t::after {content:attr(aria-label);}
 .league-first .lg-sw .pk-lg-sub {display:none;}
 .league-first .v-puzzles .c-board-social {font-size:14px;}
 @media(min-width:1000px) {

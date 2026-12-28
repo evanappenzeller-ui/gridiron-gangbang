@@ -40,7 +40,7 @@ export function settingsButtonHTML() {
 /** Redraws the avatar buttons under root that show someone else (app.js calls it on 'me'); a visible one pops in. */
 export function patchYouButtons(root = document) {
   const me = data.me(), key = youKey();
-  root.querySelectorAll('[data-you]').forEach(b => {
+  root.querySelectorAll('.c-you-btn[data-you]').forEach(b => {
     if (b.dataset.me === key) return;
     b.dataset.me = key;
     b.innerHTML = youInner(me);

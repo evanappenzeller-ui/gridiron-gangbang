@@ -50,6 +50,7 @@ const SHELL = [
   "css/views/welcome.css",
   "css/views/wrap.css",
   "css/views/you.css",
+  "fonts/barlow-condensed-800.woff2",
   "data/lay.json",
   "data/league.json",
   "data/media.json",

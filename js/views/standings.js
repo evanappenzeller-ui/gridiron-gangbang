@@ -123,7 +123,7 @@ function tableHtml(sort) {
 
 function seasonCard(s) {
   if (s.live) {
-    const tw = data.throughWeek(s);
+    const tw = Math.max(0, ...s.games.map(g => g.week));
     return `<a class="std-scard is-live" href="#/standings/${s.year}" aria-label="${s.year} season, in progress, ${tw ? `through week ${tw}` : `no games yet`}">`
       + `<span class="std-sy n3">${s.year}</span><span class="std-sbot std-sbot-live">${ui.badge('progress')}<span class="std-sthru">${tw ? `Through wk ${tw}` : `No games yet`}</span></span></a>`;
   }
@@ -219,7 +219,9 @@ function oddsSeason() {
   const tw = s ? data.throughWeek(s) : 0;
   if (!tw) return null;
   const raw = data.DATA && data.DATA.seasons.find(x => x.year === s.year);
-  const left = new Set(((raw && raw.schedule) || []).filter(g => g.week > tw).map(g => g.week));
+  // Yahoo continues scheduling matchups after the playoff field is set.
+  if (s.games.some(g => !g.reg) || (raw?.playoffStart && raw.currentWeek >= raw.playoffStart)) return null;
+  const left = new Set((raw?.schedule || []).filter(g => g.week > tw && (!raw.playoffStart || g.week < raw.playoffStart)).map(g => g.week));
   return left.size ? {s, tw, weeksLeft: left.size} : null;
 }
 function runOdds(s) {
@@ -565,3 +567,4 @@ export function onAction(id, ctx) {
   // app.js re-renders the trail after this and keeps keyboard focus on the swapped button.
   if (id === 'table' || id === 'list') { setView(ctx, id); revealAll(ctx); }
 }
+

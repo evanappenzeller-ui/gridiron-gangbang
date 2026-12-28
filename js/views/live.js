@@ -136,14 +136,14 @@ function owners(year) {
   return OWN.map;
 }
 // The note under the waiver wire on where owners come from: Yahoo's rosters (league.json, the latest season's rosters,
-// synced twice a day by tools/yahoo) with the day they last changed, else the draft and the moves on file, through the
+// synced throughout the week by tools/yahoo) with the day they last changed, else the draft and the moves on file, through the
 // latest pickup or drop.
 function ownersNote() {
   const D = data.DATA || {}, day = at => { const t = at ? new Date(at) : null; return t && !isNaN(t) ? t.toLocaleDateString('en-US', {month: 'short', day: 'numeric'}) : ''; };
   const cur = (D.seasons || []).reduce((a, s) => (s && (!a || s.year > a.year) ? s : a), null);
   if (cur && cur.rosters && cur.rosters.teams) {
     const d = day(cur.rosters.at);
-    return `Owners are Yahoo\u2019s rosters, synced twice a day${d ? ` (last change ${d})` : ''}, so a move since the last sync may not show yet.`;
+    return `Owners are Yahoo\u2019s rosters, synced throughout the week${d ? ` (last change ${d})` : ''}, so a move since the last sync may not show yet.`;
   }
   const d = day([...(D.pickups || []), ...(D.drops || [])].map(x => String(x.at || '')).sort().pop());
   return `Owners are from this season\u2019s draft, then the trades and Yahoo\u2019s pickups and drops on file${d ? ` (through ${d})` : ''}. Yahoo rosters don't sync, so a move since then isn't known yet and a waiver target may already be taken.`;
@@ -300,7 +300,7 @@ function statsHTML() {
 // ---------------------------------------------------------------------------------------------- NFL · League
 // The switch, Pick'em's scoreboard buttons (views/pickem.js leagueTabsHTML; img/nfl.webp, img/league.webp).
 const MODE_KEY = 'gg-live-mode';
-const MODES = [{id:'lg', label:'League', src:'img/league.webp'}, {id:'nfl', label:'NFL', src:'img/nfl.webp'}, {id:'cfb', label:'College', src:'img/ncaa.webp'}];
+const MODES = [{id:'lg', label:'League'}, {id:'nfl', label:'NFL'}, {id:'cfb', label:'College'}];
 const modeNow = () => { const m = ui.lsGet(MODE_KEY); return ['lg','nfl','cfb'].includes(m) ? m : 'lg'; };
 const SUBS = {nfl: 'Every game as it plays, the red zone first', cfb: 'Every FBS game, the Top 25 first', lg: 'The league\u2019s matchups as they play'};
 function switchHTML(on) {
