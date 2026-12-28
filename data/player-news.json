@@ -1,25 +1,18 @@
 {
   "items": [
     {
-      "id": "26b9c12110eb3fd61bea",
-      "title": "No QB controversy, but Spencer Rattler is proving himself for 2027",
-      "url": "https://www.espn.com/nfl/story/_/id/50895609/no-controversy-qb-spencer-rattler-proving-2027",
-      "at": "2026-12-28T00:57:50Z",
-      "source": "ESPN",
-      "players": [
-        "Tyler Shough"
-      ]
-    },
-    {
       "id": "b9209a34013c24c746fb",
-      "title": "Fantasy winners and losers: Perine, JSN lead the way; Henry, McBride, Warren flop",
+      "title": "Fantasy winners and losers: Perine, JSN lead the way; CMC, Purdy, McBride flop",
       "url": "https://www.espn.com/fantasy/football/story/_/page/FFSundayHighLows-50893066/nfl-week-16-fantasy-football-winners-losers-injuries-rankings-more",
-      "at": "2026-12-28T00:48:33Z",
+      "at": "2026-12-28T01:20:12Z",
       "source": "ESPN",
       "players": [
         "Audric Estime",
+        "Brock Purdy",
         "Caleb Douglas",
         "Caleb Williams",
+        "Cam Ward",
+        "Christian McCaffrey",
         "D'Andre Swift",
         "Derrick Henry",
         "Garrett Wilson",
@@ -35,6 +28,16 @@
         "Samaje Perine",
         "Sean Tucker",
         "Trey McBride"
+      ]
+    },
+    {
+      "id": "26b9c12110eb3fd61bea",
+      "title": "No QB controversy, but Spencer Rattler is proving himself for 2027",
+      "url": "https://www.espn.com/nfl/story/_/id/50895609/no-controversy-qb-spencer-rattler-proving-2027",
+      "at": "2026-12-28T00:57:50Z",
+      "source": "ESPN",
+      "players": [
+        "Tyler Shough"
       ]
     },
     {
@@ -243,5 +246,5 @@
       ]
     }
   ],
-  "checkedAt": "2026-12-28T01:02:21Z"
+  "checkedAt": "2026-12-28T01:33:02Z"
 }
