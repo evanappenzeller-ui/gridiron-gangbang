@@ -127,3 +127,16 @@ html.league-first {
 
 /* Old daily streaks remain stored, but are not presented as weekly streaks. */
 .league-first .c-rstreak {display:none;}
+
+/* Replace the arcade shell with labeled navigation and a quiet background. */
+.league-first .screen {background-image:none;}
+.league-first .lt-title,.league-first .nav-title,.league-first .sh>h2,.league-first .sh>h3 {text-transform:none;}
+.league-first .lt-eyebrow {color:var(--ink-2);}
+.league-first #tabbar {border-radius:0;box-shadow:none;}
+.league-first #tabbar .tab-lb {display:block;}
+.league-first #tabbar .tab {display:flex;flex-direction:column;justify-content:center;gap:1px;}
+.league-first #tabbar .tab-ic {height:28px;width:32px;}
+@media(max-width:999px) {
+ .league-first #tabbar {left:0;right:0;bottom:0;height:calc(64px + var(--sa-b));padding-bottom:var(--sa-b);}
+}
+@media(min-width:1000px) {.league-first #tabbar .tab {flex-direction:row;justify-content:flex-start;gap:14px;}}

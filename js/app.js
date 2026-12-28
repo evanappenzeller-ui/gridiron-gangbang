@@ -2186,7 +2186,7 @@ document.addEventListener('keydown', e => {
 // Who this phone is decides the owner-only screens (The Keep, in Daily Games): off one that's gone, onto Daily Games.
 let ownerEffects = null, ownerEffectsLoad = null;
 function syncOwnerEffects() {
-  const enabled = available();
+  const enabled = false;
   document.documentElement.classList.toggle('owner-motion', enabled);
   if (!enabled) { ownerEffects?.stop(); return Promise.resolve(); }
   const activate = () => {

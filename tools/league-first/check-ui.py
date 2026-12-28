@@ -33,6 +33,8 @@ with sync_playwright() as p:
   page.screenshot(path=str(OUT/f'archive-{profile}.png'))
   page.locator('#tabbar [data-tab="lay"]').click();page.wait_for_selector('[data-lay-year]')
   page.select_option('[data-lay-year]','2025');page.wait_for_timeout(1800)
+  page.screenshot(path=str(OUT/f'parlay-debug-{profile}.png'))
+  print('PARLAY:',page.locator('body').inner_text()[:3500], 'ERRORS:',errors, 'HASH:',page.evaluate('location.hash'),flush=True)
   assert 'Archive-only leg: Eagles win' in page.locator('body').inner_text(),'Archived Firebase-only/stand-in leg missing'
   assert not page.locator('.ly-in').is_visible(),'Archive must not show entry form'
   page.screenshot(path=str(OUT/f'parlay-{profile}.png'))
