@@ -2,88 +2,222 @@ import * as data from '../core/data.js';
 import * as ui from '../core/ui.js';
 import * as week from '../core/week.js';
 import * as lay from '../core/lay.js';
+import * as live from '../core/fantasy-live.js';
+import {loadNews, newsFor} from '../core/team-updates.js';
 import {youButtonHTML} from './you.js';
 
-import {loadNews, newsFor} from '../core/team-updates.js';
-
-const esc = data.esc;
 const ST = new WeakMap();
-const link = (path, label, cls = '') => `<a class="fh-link ${cls}" href="#${path}">${esc(label)} ${ui.icon('chevron-right', {size: 16})}</a>`;
-const panel = (title, action, body, cls = '') => `<section class="fh-panel ${cls}"><header class="fh-panel-head"><h2>${esc(title)}</h2>${action}</header>${body}</section>`;
-const current = () => data.SEASONS.find(s => s.live) || data.SEASONS[0];
+const {esc, fmt} = data;
+const enc = encodeURIComponent;
+const name = id => esc(data.name(id));
+const arrow = ui.icon('chevron-right', {size: 16});
+const points = n => Number.isFinite(n) ? fmt(n) : '—';
+const versus = (a,b) => '/league/standings?explore=rivalries&a='+enc(a)+'&b='+enc(b);
+const link = (path, text) => `<a class="sb-link" href="#${esc(path)}">${esc(text)} ${arrow}</a>`;
+const title = (text, action = '') => `<div class="sb-head"><h2>${text}</h2>${action}</div>`;
+const byPair = (g,key) => week.samePair(week.gameKey(g.a,g.b), key);
+const option = (v,str,selected) => `<option value="${v}"${v===selected?' selected':''}>${str}</option>`;
 
-function content(legs = null, error = null) {
-  const s = current();
-  if (!s) return ui.empty({title: 'Your league is getting ready', body: 'Season data will appear after the next Yahoo sync.'});
-  const raw = data.DATA.seasons.find(x => x.year === s.year);
+// A deep link restores the season, week and selected game together. Only the
+// current Yahoo week may use the live box scores, lineup or parlay submission.
+function board(query,feed) {
+  const current = data.SEASONS.find(s=>s.live) || data.SEASONS[0];
+  if (!current) return null;
+  const s = data.SEASONS.find(x=>x.year===Number(query.year)) || current;
+  const raw = data.DATA.seasons.find(x=>x.year===s.year);
   const c = week.current();
-  const me = data.me(), mine = s.table.find(r => r.id === me);
-  const latest = Math.max(0, ...s.games.map(g => g.week));
-  const wk = s.live ? (raw.currentWeek || c?.week) : latest;
-  const results = s.games.filter(g => g.week === wk);
-  const owns = g => me && (g.a === me || g.b === me);
-  const games = (c?.week === wk && c?.games?.length ? c.games : results).slice().sort((a,b) => Number(owns(b)) - Number(owns(a)));
-  const synced = raw.syncedAt || raw.rosters?.at;
-  const syncText = synced ? new Date(synced.includes('Z') || /[+-]\d\d:\d\d$/.test(synced) ? synced : synced + '-05:00').toLocaleString('en-US', {month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'}) : null;
-  const standingRows = s.table.map((r, i) => `<tr${r.id === me ? ' class="is-you"' : ''}><td>${i + 1}</td><th scope="row"><a href="#/managers/${esc(r.id)}"><b>${esc(data.teamIn(s, r.id))}</b><span>${esc(data.name(r.id))}${r.id === me ? ' · You' : ''}</span></a></th><td>${esc(data.recStr(r.w, r.l, r.t))}</td><td>${data.fmt(r.pf)}</td></tr>`).join('');
-  const matchups = games.map(g => {
-    const fin = s.games.find(x => x.week === wk && ((x.a === g.a && x.b === g.b) || (x.a === g.b && x.b === g.a)));
-    const up = raw.schedule?.find(x => x.week === wk && [x.a,x.b].includes(g.a) && [x.a,x.b].includes(g.b));
-    const score = id => {
-      const pts = fin ? (fin.a === id ? fin.sa : fin.sb) : (up?.a === id ? up.pa : up?.pb);
-      return Number.isFinite(pts) ? data.fmt(pts) : '—';
-    };
-    const label = fin ? 'Final' : Number.isFinite(up?.pa) ? 'Projected' : 'Scheduled';
-    const ids = g.b === me ? [g.b, g.a] : [g.a, g.b];
-    return `<a href="#/live" class="fh-match${owns(g) ? ' is-you' : ''}">
-      <span class="fh-match-label">${owns(g) ? '<b>Yours</b> · ' : ''}${label}</span>
-      ${ids.map(id => `<span class="fh-match-side">${ui.avatar(id,{size:28})}<span>${esc(data.name(id))}</span><b>${score(id)}</b></span>`).join('')}</a>`;
-  }).join('');
-  const facts = data.FACTS.slice(0, 3).map(f => `<div class="fh-fact"><span>${esc(f.label)}</span><strong>${esc(f.val)}${f.unit ? ` <small>${esc(f.unit)}</small>` : ''}</strong><p>${esc(f.detail)}</p></div>`).join('');
-  const myLeg = legs?.find(l => l.by === me);
-  const parlay = c ? `<p class="fh-eyebrow">Week ${c.week} · ${lay.isClosed(c.year, c.week) ? 'Entries closed' : 'Accepting legs'}</p><p class="fh-parlay-count">${legs === null || error ? '—' : legs.length}<span> / ${data.ids.length} legs submitted</span></p><p class="fh-muted">${error ? 'Live submissions are unavailable. Open the parlay to retry.' : myLeg ? `Your leg: ${esc(myLeg.bet)}` : me ? 'Your leg is not submitted yet.' : 'Choose your profile to submit your leg.'}</p>${link('/lay', myLeg ? 'View the slip' : 'Open weekly parlay', 'fh-button')}` : `<p class="fh-muted">${s.live ? 'Waiting for the next schedule from Yahoo. Saved slips remain available below.' : 'The season is complete. Every saved slip and manager record is available in the parlay archive.'}</p>${link('/lay', 'View parlay history', 'fh-button')}`;
-  const completed = data.DONE.slice(0, 4).map(x => `<a class="fh-archive" href="#/league/seasons?y=${x.year}"><b>${x.year}</b><span>${x.champion ? esc(data.name(x.champion)) + ' · Champion' : 'Season archive'}</span>${ui.icon('chevron-right', {size: 16})}</a>`).join('');
-  const unread = newsFor(me).items.filter(x => !x.read);
-  const team = me ? `<a href="#/my-team" data-team-home>
-    <div class="fh-personal"><div><span>My team</span><strong>${esc(data.teamIn(s, me))}</strong></div>
-    <div class="fh-record">${mine ? `<strong>${esc(data.recStr(mine.w,mine.l,mine.t))}</strong><small>${ui.ordinal(mine.seed)} place</small>` : ''}</div></div>
-    <div class="fh-lineup">${ui.icon('football',{size:18})} Lineup &amp; player news ${unread.length ? `<span class="mt-unread" aria-label="${unread.length} unread">${unread.length}</span>` : ''}${ui.icon('chevron-right',{size:18})}</div>
-    ${unread.length ? `<p>${esc(unread[0].title)}</p>` : ''}</a>` :
-    `<button type="button" data-team-home data-you><strong>Choose your team</strong><small>See your lineup, matchup and player news.</small>${ui.icon('chevron-right',{size:20})}</button>`;
-  return `<div class="fh-season-bar"><span>${s.year} season <b>${s.live ? (wk ? `Week ${wk}` : 'Awaiting schedule') : 'Complete'}</b></span>${link('/league/seasons', 'Season archive')}</div>
-    <div class="fh-summary">${team}<div><span>League leader</span><strong>${s.table[0] ? esc(data.name(s.table[0].id)) : '—'}</strong><small>${s.table[0] ? data.recStr(s.table[0].w,s.table[0].l,s.table[0].t) : 'No results yet'}</small></div><div><span>League history</span><strong>${data.span.seasons} seasons</strong><small>${data.GAMES.length.toLocaleString()} matchups</small></div></div>
-    <div class="fh-columns"><div class="fh-main">${panel(wk ? `Week ${wk} matchups` : 'Matchups',link('/live','All scores'),`<div class="fh-match-grid">${matchups || '<p class="fh-muted">Waiting for the next schedule from Yahoo.</p>'}</div><p class="fh-source">Yahoo projections and finals. See Scores for live estimates and lineups.</p>`)}${panel('Season standings',link('/league/standings','Full standings'),`<div class="fh-table-scroll"><table class="fh-table"><thead><tr><th scope="col">#</th><th scope="col">Team</th><th scope="col">W–L–T</th><th scope="col">Points for</th></tr></thead><tbody>${standingRows}</tbody></table></div>`)}${panel('League records',link('/league/records','All records'),`<div class="fh-facts">${facts}</div>`)}</div><aside class="fh-aside">${panel('The weekly parlay','',parlay,'fh-parlay')}${panel('Around the league','',`<div class="fh-shortcuts">${link('/matchup','Matchup of the Week')}${link('/draft','Draft & transactions')}${link('/puzzles/daily','Weekly trivia')}${link('/puzzles/media','Media Room')}</div>`)}${panel('Past seasons',link('/league/seasons','All seasons'),completed || '<p class="fh-muted">Completed seasons will appear here automatically.</p>')}<p class="fh-source">${syncText ? `Roster data updated ${esc(syncText)}.` : 'League data provided by Yahoo.'} ${navigator.onLine === false ? 'Offline · showing saved data.' : 'Yahoo finals are authoritative.'}</p></aside></div>`;
+  const now = s.live && (raw.currentWeek || (s.year===c?.year && c.week));
+  const weeks = [...new Set([...s.games.map(g=>g.week), ...(now?[now]:[])])].filter(w=>w>0).sort((a,b)=>a-b);
+  const wk = weeks.includes(+query.week) ? +query.week : s.live ? now || null : weeks.at(-1);
+  const active = !!wk && s.live && wk===now && wk===c?.week && c.year===s.year;
+  const me = data.me();
+  const games = wk ? week.gamesOf(s.year,wk) : [];
+  const ups = active && feed?.week===wk && live.lineups(data.DATA,s.year,wk);
+  const pps = ups && live.playerProj(data.DATA,s.year,wk);
+  const rows = games.map(g=>{
+    const {a,b,key} = g;
+    const fin = week.resultOf(s.year,wk,key);
+    const plan = raw.schedule?.find(x=>x.week===wk && byPair(x,key));
+    const pred = plan?.a===a ? {a:plan.pa,b:plan.pb} : {a:plan?.pb,b:plan?.pa};
+    const hasPred = [pred.a,pred.b].every(Number.isFinite);
+    const m = ups && !fin && live.matchup(feed,ups,a,b,hasPred?pred:null,pps);
+    const liveNow = !!m?.started;
+    const status = fin ? 'Final' : liveNow ? m.over?'Unofficial':feed.stale?'Last update':'Live' : hasPred?'Projected':'Scheduled';
+    const side = (id,team,score) => ({id,pts: fin ? score : liveNow ? m[team].pts : pred[team],left:liveNow?m[team].left:null,proj:liveNow?m[team].proj:null});
+    const sides = [side(a,'a',fin?.sa),side(b,'b',fin?.sb)];
+    if (b===me) sides.reverse();
+    return {key,sides,fin,liveNow,status,mine:!!me && [a,b].includes(me)};
+  }).sort((a,b)=>Number(b.mine)-Number(a.mine));
+  const focused = rows.find(g=>week.samePair(query.match,g.key)) || rows[0];
+  return {s,raw,current,wk,weeks,active,rows,focused,me,c,now};
+}
+
+function filters({s,wk,weeks,current,now}) {
+  const year = data.SEASONS.map(x=>option(x.year,x.year,s.year)).join('');
+  const choices = weeks.map(w=>option(w,'Week '+w,wk)).join('');
+  const reset = s!==current|| (s.live && now!==wk) ? link('/puzzles','Today') : '';
+  return `<div class="sb-tools"><div><select aria-label="Season" data-season>${year}</select>
+    <select aria-label="Week" data-week>${wk?'':'<option value="">Upcoming</option>'}${choices}</select></div>
+    ${reset||link('/league/seasons','Season archive')}</div>`;
+}
+
+function feature(b) {
+  const g = b.focused;
+  if (!g) return '<p class="sb-note">Waiting for Yahoo to publish the next matchup.</p>';
+  const [a,z] = g.sides;
+  const gap = a.pts-z.pts;
+  const detail = t => {
+    const r = b.s.table.find(row=>row.id===t.id);
+    if(g.liveNow && !g.fin) return t.left+' left'+(t.proj!=null?' · Proj '+fmt(t.proj):'');
+    return r && b.s===b.current && b.now===b.wk ? '#'+r.seed+' · '+data.recStr(r.w,r.l,r.t) : name(t.id);
+  };
+  const side = t => `<a class="sb-side" href="#/managers/${enc(t.id)}">${ui.avatar(t.id,{size:44})}
+    <span class="sb-name">${esc(data.teamIn(b.s,t.id))}</span><small>${detail(t)}</small>
+    <strong>${points(t.pts)}</strong></a>`;
+  const regular = data.GAMES.filter(h=>h.reg && byPair(h,g.key) && (h.year<b.s.year || (h.year===b.s.year && h.week<=b.wk)));
+  const record = id => regular.filter(h=>!h.tie&&h.win===id).length;
+  const ties = regular.filter(h=>h.tie).length;
+  const series = regular.length ? data.recStr(record(a.id),record(z.id),ties) : 'First meeting';
+  const outcome = !Number.isFinite(gap)?'Awaiting projections':gap===0?'Even':name(gap>0?a.id:z.id)+(g.fin?' won by ':g.liveNow?' leads by ':' favored by ')+fmt(Math.abs(gap));
+  const key = enc(g.key);
+  const dest = b.active && !g.fin ? '/live?match='+key : '/matchup/'+enc(a.id)+'-vs-'+enc(z.id);
+  return `<section class="sb-feature" aria-label="Selected game">
+    <div class="sb-caption"><span>${g.mine?'Your matchup':'Featured matchup'}</span><span>${esc(g.status)}</span></div>
+    <div class="sb-versus">${side(a)}<span class="sb-vs">VS</span>${side(z)}</div>
+    <div class="sb-outcome">${outcome}</div>
+    <div class="sb-actions">${link(versus(a.id,z.id),'Rivalry · '+series)}${link(dest,b.active&&!g.fin?'View lineups':'Compare teams')}</div>
+  </section>`;
+}
+
+function matchRows(b) {
+  if (!b.rows.length) return link('/live','All scores');
+  return title('Scoreboard',link('/live','All scores')) + '<div class="sb-games">' + b.rows.map(g=>{
+    const [a,z] = g.sides;
+    const cell = t => `<span>${ui.avatar(t.id,{size:25})}<span>${name(t.id)}</span></span>`;
+    return `<button type="button" class="sb-game" aria-pressed="${g===b.focused}" data-match="${esc(g.key)}">
+      ${cell(a)}<b>${points(a.pts)}</b><small>${g.status==='Projected'?'Proj':g.status==='Scheduled'?'Next':g.status==='Unofficial'?'Est':g.status==='Last update'?'Saved':g.status}</small><b>${points(z.pts)}</b>${cell(z)}
+    </button>`;
+  }).join('')+'</div>';
+}
+
+function insight(path, icon, label, text, cls = '') {
+  return `<a class="sb-story ${cls}" href="#${esc(path)}">${ui.icon(icon,{size:20})}<span><b>${esc(label)}</b><small>${esc(text)}</small></span>${arrow}</a>`;
+}
+
+function context(b,st) {
+  const {s,me,c,wk,focused,now,current}=b;
+  const items=[];
+  const today = s===current && s.live && now===wk;
+  const updates = me ? newsFor(me).items.filter(x=>!x.read) : [];
+  const slot = me ? `<a class="sb-story" href="#/my-team" data-team-home>${ui.icon('jersey',{size:20})}<span><b>My team ${updates.length?`<span class="mt-unread">${updates.length}</span>`:''}</b><small>${esc(updates[0]?.title || 'Review starters, bench options and news')}</small></span>${arrow}</a>` :
+    `<button type="button" class="sb-story" data-team-home data-you>${ui.icon('person',{size:20})}<span><b>Choose your team</b><small>See your matchup, lineup and news</small></span>${arrow}</button>`;
+  if (today) {
+    const closed = c && lay.isClosed(c.year,c.week);
+    const pick = st.legs?.find(x=>x.by===me);
+    const status = !c ? 'Open saved slips' : st.error ? 'Open the slip to retry' : !st.legs ? 'Checking submissions…' :
+      [st.legs.length+'/'+data.ids.length+' in',pick?.bet || (closed?'Entries closed':'Closes '+lay.closeText(c.year,c.week))].join(' · ');
+    const ticket=insight('/lay','ticket',c&&!st.error&&st.legs&&!pick&&me&&!closed?'Add your parlay leg':'Weekly parlay',status,'sb-slip');
+    items.push(...(c&&!closed&&me&&!pick ? [ticket,slot] : [slot,ticket]));
+  }
+  if (focused) {
+    const [a,b]=focused.sides.map(t=>t.id);
+    const games=data.GAMES.filter(g=>g.reg && byPair(g,focused.key) && (g.year<s.year || g.year===s.year&&g.week<=wk));
+    if (games.length) {
+      const delta=games.reduce((sum,g)=>sum+Math.round((g.sa-g.sb)*100)*(g.a===a?1:-1),0);
+      const last=games.at(-1);
+      const title = delta===0?'Level on total points':data.name(delta>0?a:b)+' leads by '+fmt(Math.abs(delta)/100)+' total points';
+      items.push(insight(versus(a,b),'versus',title,
+        games.length+' regular-season '+(games.length===1?'meeting':'meetings')+' · Last: '+(last.tie?'tie':data.name(last.win)+' by '+fmt(last.margin))));
+    }
+  }
+  const group = s.games.filter(g=>g.week===wk);
+  if(group.length){
+    const best=group.reduce((a,b)=>a.margin<b.margin?a:b);
+    items.push(insight('/puzzles?year='+s.year+'&week='+wk+'&match='+enc(week.gameKey(best.a,best.b)),'bolt',
+      'Closest finish · '+fmt(best.margin)+' pts',data.name(best.a)+' '+fmt(best.sa)+' vs '+data.name(best.b)+' '+fmt(best.sb)));
+  }
+  if(today&&c)items.push(insight('/matchup','star','Matchup of the Week',c.locked?'See the vote and matchup preview':'Vote for this week’s biggest matchup'));
+  if(s.games.some(g=>g.reg)){
+    const regular=s.games.filter(g=>g.reg && (!wk||g.week<=wk));
+    const end=Math.max(0,...regular.map(g=>g.week));
+    if(end)items.push(insight('/league/standings?explore=rewind&y='+s.year+'&w='+end,'chart','Standings through Week '+end,'Trace movement and compare schedule luck'));
+  }
+  if(!today)items.push(slot);
+  items.push(insight('/league/standings?explore=finder','search','Find a league record','Close calls, high scores and tough losses'));
+  return title(today?'This week':'League history')+items.join('');
+}
+
+function content(ctx,st){
+  const b=board(ctx.query,st.feed);
+  if(!b)return ui.empty({title:'League data is syncing',body:'Your matchups will appear after the next Yahoo update.'});
+  const sync=b.raw.proj?.at;
+  const stamp=sync && !isNaN(Date.parse(sync)) ? ' · '+new Date(sync).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}) : '';
+  const liveLabel=b.rows.some(g=>g.liveNow) ? 'ESPN estimates · Yahoo finals' : 'Yahoo projections'+stamp;
+  return `<div class="sb-main">${filters(b)}${feature(b)}${matchRows(b)}
+    <p class="sb-note">${!navigator.onLine?'Offline · ':''}${b.active?esc(liveLabel):'Yahoo · '+b.s.year+' season'}</p></div>
+    <aside class="sb-sidefeed">${context(b,st)}</aside>`;
+}
+
+function stop(st){
+  st.stop?.(); st.unwatch?.();
+  st.stop=st.unwatch=null;
+  st.key=null;
 }
 
 export default {
-  id: 'overview', title: 'Home',
-  render() { return ui.largeTitle({eyebrow: data.DATA?.league?.name || 'Fantasy football', title: 'League overview', trailing: youButtonHTML()}) + '<div class="fh-overview">' + content() + '</div>'; },
-  mount(el, ctx) {
-    const st = {el, legs: null, error: null, stop: null, key: null}; ST.set(ctx, st);
-    const paint = () => {
-      if (ST.get(ctx) !== st) return;
-      const html = content(st.legs, st.error);
-      if (st.html === html) return;
-      const root = el.querySelector('.fh-overview');
-      const focus = root.contains(document.activeElement) ? [...root.querySelectorAll('a,button')].indexOf(document.activeElement) : -1;
-      root.innerHTML = st.html = html;
-      if (focus >= 0) root.querySelectorAll('a,button')[focus]?.focus({preventScroll:true});
+  id:'overview',title:'Home',
+  render() {
+    return ui.largeTitle({eyebrow:data.DATA?.league?.name || 'Fantasy Hub',title:'Game center',trailing:youButtonHTML()})+
+      '<div class="fh-overview"></div>';
+  },
+  mount(el,ctx){
+    const root=el.querySelector('.fh-overview');
+    const st={key:null,feed:null,legs:null,error:null,html:null};
+    ST.set(ctx,st);
+    const paint=()=>{
+      if(ST.get(ctx)!==st)return;
+      const html=content(ctx,st);
+      if(st.html===html)return;
+      const active=document.activeElement;
+      const i=root.contains(active)?[...root.querySelectorAll('a,button,select')].indexOf(active):-1;
+      root.innerHTML=st.html=html;
+      if(i>=0)root.querySelectorAll('a,button,select')[i]?.focus({preventScroll:true});
     };
-    st.refresh = () => {
-      const c = week.current(), key = c?.key || null;
-      if (key !== st.key) {
-        st.stop?.(); st.key = key; st.legs = st.error = null;
-        if (c) st.stop = lay.subscribe(c.year,c.week,(legs,error) => {
-          if (st.key === key) { st.legs=legs; st.error=error; paint(); }
-        });
+    st.refresh=()=>{
+      const c=week.current();
+      if(st.key!==(c?.key||null) || st.source!==data.DATA){
+        stop(st); st.source=data.DATA;
+        st.legs=st.error=st.feed=null;
+        if(c){
+          st.key=c.key;
+          st.stop=lay.subscribe(c.year,c.week,(legs,error)=>{
+            if(st.key===c.key){st.legs=legs;st.error=error;paint();}
+          });
+          if(live.lineups(data.DATA,c.year,c.week))st.unwatch=live.watch(c.year,c.week,feed=>{
+            if(st.key===c.key){st.feed=feed;paint();}
+          });
+        }
       }
       paint();
-      if (data.me()) loadNews().then(paint);
+      if(data.me())loadNews().then(paint);
     };
-    st.refresh();
-    ctx.timer(() => { data.reload().catch(() => {}); st.refresh(); }, 180000);
+    const select=(fields)=>{
+      ctx.replace('/puzzles?'+new URLSearchParams(fields));
+      ctx.screen.scrollTo({top:0,behavior:ui.RM?'auto':'smooth'});
+    };
+    root.addEventListener('change',e=>{
+      if(e.target.matches('[data-season]'))select({year:e.target.value});
+      if(e.target.matches('[data-week]'))select({year:root.querySelector('[data-season]').value,week:e.target.value});
+    });
+    root.addEventListener('click',e=>{
+      const game=e.target.closest('[data-match]');
+      if(game)select({year:root.querySelector('[data-season]').value,week:root.querySelector('[data-week]').value,match:game.dataset.match});
+    });
+    paint();
+    ctx.timer(()=>{data.reload().catch(()=>{});st.refresh();},180000);
   },
-  update(ctx) { ST.get(ctx)?.refresh(); },
-  onShow(ctx) { ST.get(ctx)?.refresh(); },
-  unmount(el,ctx) { ST.get(ctx)?.stop?.(); ST.delete(ctx); }
+  update(ctx){if(ctx.reason==='params')ctx.screen.scrollTop=0; ST.get(ctx)?.refresh();},
+  onShow(ctx){ST.get(ctx)?.refresh();},
+  onHide(ctx){const st=ST.get(ctx);if(st)stop(st);},
+  unmount(el,ctx){const st=ST.get(ctx);if(st)stop(st);ST.delete(ctx);}
 };

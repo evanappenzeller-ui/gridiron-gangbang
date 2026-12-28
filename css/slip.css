@@ -1,0 +1,116 @@
+/* Weekly parlay: a single ledger with a shared edge, not a set of stacked panels. */
+.v-lay .ly-body {
+  --sl-line: 1px solid var(--separator);
+  --sl-inset: clamp(12px, 2vw, 24px);
+  background: #08141ddd;
+  padding: 0 var(--sl-inset);
+  border-radius: 14px;
+  min-width: 0;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.v-lay .fh-year {margin: 0 0 10px; gap: 8px; color: var(--ink-2); font-size: 13px;}
+.v-lay .fh-year select {color: var(--ink); font-weight: 650; padding: 6px 10px; min-height: 40px;}
+.v-lay .sl-panels, .v-lay .sl-filters {display: flex; border-bottom: var(--sl-line);}
+.v-lay .sl-panels button, .v-lay .sl-filters button {
+  min-height: 46px; flex: 1; color: var(--ink-2); font-size: 14px; font-weight: 650;
+  text-align: center; white-space: nowrap; border-bottom: 2px solid transparent;
+}
+.v-lay .sl-panels button[aria-pressed=true], .v-lay .sl-filters button[aria-pressed=true] {
+  border-color: var(--beam); color: var(--beam);
+}
+.v-lay .sl-filters button {font-size: 13px;}
+.v-lay .sl-filters b {margin-left: 3px; font-weight: 500; opacity: .85;}
+.v-lay .sl-week, .v-lay .sl-stats > *, .v-lay .sl-track {min-width: 0;}
+.v-lay .sl-summary {padding: 18px 0 14px; color: var(--ink-2); font-size: 13px;}
+.v-lay .sl-count {display: flex; align-items: baseline; flex-wrap: wrap; justify-content: space-between; gap: 4px;}
+.v-lay .sl-count h2 {font: 750 25px/1.2 var(--font-text); color: var(--ink);}
+.v-lay .sl-count h2 span {font-size: 14px; font-weight: 600;}
+.v-lay .sl-count > span {font-size: 12px; color: var(--beam); font-weight: 650;}
+.v-lay .sl-meter {display: flex; gap: 4px; margin: 10px 0;}
+.v-lay .sl-meter i {flex: 1; min-width: 0; background: #bbd2e531; height: 5px; border-radius: 2px;}
+.v-lay .sl-meter .is-in {background: #9aafbf;}
+.v-lay .sl-meter .is-hit {background: var(--beam);}
+.v-lay .sl-meter .is-miss {background: var(--wrong);}
+.v-lay .sl-summary b {color: var(--ink);}
+
+/* Keep the text field in place while the suggestions list or live scores change. */
+.v-lay .ly-entry {position: relative; border-block: var(--sl-line); padding: 14px 0; scroll-margin-top: 60px;}
+.v-lay .ly-form {display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 9px 8px; margin: 0; align-items: start;}
+.v-lay .ly-who {grid-column: 1/-1; min-height: 26px; padding-right: 118px; flex-wrap: wrap; gap: 4px; font-size: 12px;}
+.v-lay .ly-who span {font-weight: 700; color: var(--ink); margin-left: 3px;}
+.v-lay .ly-field {margin: 0; border-radius: 8px; background: #182b37; box-shadow: inset 0 0 0 1px #adc8de33;}
+.v-lay .ly-in {font-size: 16px; height: 44px; padding-inline: 10px;}
+.v-lay .ly-read {grid-column: 1/-1; margin: 0; font-size: 13px; line-height: 1.45;}
+.v-lay .ly-form [data-ly-submit] {
+  grid-column: 2; grid-row: 2; display: inline-flex; align-items: center; justify-content: center;
+  background: var(--beam); color: #061913; font-size: 14px; font-weight: 750;
+  border-radius: 8px; padding: 0 15px; min-height: 44px; min-width: 0;
+}
+.v-lay .ly-entry .ly-for, .v-lay .sl-actions button, .v-lay .sl-info button,
+.v-lay .sl-wait button, .v-lay [data-ly-cancel] {
+  margin: 0; padding: 0; min-height: 44px; color: var(--beam); font: 600 13px/1.3 var(--font-text);
+}
+.v-lay .ly-entry .ly-form ~ .ly-for {position: absolute; top: 5px; right: 0; max-width: 114px;}
+.v-lay .sl-actions {display: inline-flex; gap: 16px; margin-right: 18px;}
+.v-lay .sl-actions [data-ly-remove] {color: var(--wrong);}
+.v-lay .sl-saved {display: flex; align-items: center; gap: 10px;}
+.v-lay .sl-saved strong, .v-lay .sl-saved small {display: block; overflow-wrap: anywhere;}
+.v-lay .sl-saved small {color: var(--ink-2);}
+.v-lay .sl-saved .ly-mark {flex: none;}
+
+.v-lay .sl-game {
+  display: flex; justify-content: space-between; align-items: baseline; padding: 15px 0 9px;
+  border-bottom: var(--sl-line); font: 700 14px/1.35 var(--font-text);
+}
+.v-lay .sl-game span {font-size: 12px; font-weight: 550; color: var(--ink-2);}
+.v-lay .sl-wait li, .v-lay .sl-list li {border-bottom: var(--sl-line);}
+.v-lay .sl-wait li:last-child {border-bottom: 0;}
+.v-lay .sl-wait li {display: flex; align-items: center; min-height: 50px; gap: 10px; font-weight: 550;}
+.v-lay .sl-wait button {margin-left: auto;}
+.v-lay .sl-pick summary {display: flex; gap: 9px; align-items: center; cursor: pointer; padding: 12px 0; list-style: none;}
+.v-lay .sl-pick summary::-webkit-details-marker {display: none;}
+.v-lay .sl-arrow {color: var(--ink-3);}
+.v-lay .sl-pick[open] .sl-arrow {transform: rotate(180deg);}
+.v-lay .sl-pick-text {min-width: 0; flex: 1; overflow-wrap: anywhere;}
+.v-lay .sl-pick-text strong {display: block; font-size: 15px; font-weight: 650;}
+.v-lay .sl-by, .v-lay .sl-progress {font-size: 12px; color: var(--ink-2);}
+.v-lay .sl-pick .lv-bar {display: block; background: #cadbec2b;}
+.v-lay .sl-result {font-size: 12px; font-weight: 700; color: var(--ink-2);}
+.v-lay .sl-result.is-hit {color: var(--beam);}
+.v-lay .sl-result.is-miss {color: var(--wrong);}
+.v-lay .sl-result.is-live {color: var(--gold);}
+.v-lay .sl-info {padding: 0 12px 13px 41px; color: var(--ink-2); font-size: 13px; overflow-wrap: anywhere;}
+.v-lay .sl-empty {padding: 26px 0; color: var(--ink-2); text-align: center;}
+
+/* Historic slips and season breakdowns use the same full-width rows. */
+.v-lay #sl-content > .sh {margin: 0; padding: 14px 0;}
+.v-lay .ly-slips {gap: 0;}
+.v-lay .ly-slip {border-top: var(--sl-line); overflow: visible;}
+.v-lay .ly-slip-h {padding: 16px 0; gap: 8px;}
+.v-lay .ly-cls {padding-inline: 0;}
+.v-lay .ly-cl-bet, .v-lay .ly-cl-stat, .v-lay .ly-cl-who {white-space: normal; overflow-wrap: anywhere;}
+.v-lay .ly-cl-who {max-width: 28%; font-size: 12px;}
+.v-lay .ly-cl {padding-block: 10px;}
+.v-lay .ly-board {background: none;}
+.v-lay .ly-bh, .v-lay .ly-br {padding-inline: 3px; column-gap: 5px;}
+.v-lay .ly-br {min-height: 46px;}
+.v-lay .ly-br-nm {font-size: 14px;}
+.v-lay .ly-types {padding-inline: 0;}
+.league-first .v-lay .ly-body .ly-tiles {margin-top: 0; padding: 16px 0; border-bottom: var(--sl-line);}
+.league-first .v-lay .ly-body .ly-tiles > * {background: none; border: 0; padding: 0; box-shadow: none;}
+@media (max-width: 365px) {
+  .v-lay .sl-filters button, .v-lay .sl-panels button {font-size: 12px;}
+  .v-lay .sl-filters b {margin: 0;}
+  .v-lay .ly-form [data-ly-submit] {padding-inline: 10px;}
+  .v-lay .ly-entry .ly-form ~ .ly-for {font-size: 12px;}
+}
+@media (min-width: 820px) {
+  .v-lay .sl-week, .v-lay .sl-stats {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+    grid-template-rows: auto 1fr; gap: 0 26px;
+  }
+  .v-lay .sl-track {grid-column: 2; grid-row: 1/3; border-left: var(--sl-line); padding-left: 24px;}
+  .v-lay .ly-entry {align-self: start; border-bottom: 0;}
+  .v-lay .sl-stats {padding-bottom: 18px; grid-template-columns: repeat(2, minmax(0,1fr));}
+}

@@ -407,8 +407,8 @@ export default {
   id: 'live',
   title: 'Scores',
 
-  render() {
-    const mode = modeNow();
+  render(ctx) {
+    const mode = ctx.query.match ? 'lg' : modeNow();
     return ui.largeTitle({eyebrow: mode === 'lg' ? LL.eyebrow() : mode === 'cfb' ? LC.eyebrow() : 'NFL · Live', title: 'Scores', subtitle: SUBS[mode], trailing: youButtonHTML()})
       + switchHTML(mode) + `<div class="lg-panes">`
       + `<div class="lg-body" data-lg-nfl${mode === 'nfl' ? '' : ' hidden'}><section class="lg-games" data-lg-games>${gamesHTML({D: null})}</section>`
@@ -466,8 +466,13 @@ export default {
     const st = ST.get(ctx);
     if (!st) return;
     // Another tab of the app may have switched it meanwhile.
-    if (modeNow() !== st.mode) setMode(ctx, st, modeNow(), false);
+    const match = !st.opened && ctx.query.match;
+    if (!match && modeNow() !== st.mode) setMode(ctx, st, modeNow(), false);
     if (st.mode === 'lg') st.lg.show();
+    if (match) {
+      st.opened = true;
+      requestAnimationFrame(() => { if (ctx.visible && ST.has(ctx)) st.lg.open(match); });
+    }
     if (st.mode === 'cfb') st.cfb.show();
     else start(ctx, st);
     if (st.stale) draw(ctx);

@@ -1,19 +1,7 @@
-// League tab root (#/league/standings, #/league/seasons[?y=<year>&v=standings|bracket], #/league/trophies,
-// #/league/records[/<focus>], #/league/shame[?y=<year>]; the old
-// #/league/media archive is the Media Room now, views/media.js, Nov 24 2026):
-// the large title "League" (your avatar button trailing: app.js opens the You sheet on a [data-you] tap and redraws it
-// after a 'me' change) over a segmented control Standings · Seasons · Trophies · Records · Shame. The segments live in
-// standings.js, league-seasons.js (every finished season's regular-season table and playoff bracket, Nov 28 2026),
-// hall-trophies.js, hall-records.js (Record of the day on top) and hall-shame.js: {render, mount, unmount} plus
-// optional show/params/me hooks, and actions/onAction for the compact-bar buttons (Standings' Sort and table/list).
-// This module owns the title, the control, segment swaps (a quick cross-fade that keeps the control in view; a segment
-// opened again from the control gets back its own scroll position), quiet
-// rebuilds on a data reload (page and rail positions kept) and the idle prefetch of Shame's stats.
-// Route params (app.js): {seg: 'standings' | 'trophies' | 'records' | 'shame', focus?: '<section>.<item>'} with the
-// query {y?: '<year>'} for Shame; a missing seg is read from the path, then defaults to Standings. hall.js re-exports
-// this view, so a registry entry under either id works. Owner: LEAGUE (was the Standings and Hall tab roots).
+// League keeps existing public routes. Analytical views share /league/standings
+// with an explore= query so a link restores both the section and its filters.
 import * as ui from '../core/ui.js';
-import * as data from '../core/data.js';
+import * as explore from './explore.js';
 import {youButtonHTML} from './you.js';
 import * as standings from './standings.js';
 import * as seasons from './league-seasons.js';
@@ -21,41 +9,30 @@ import * as trophies from './hall-trophies.js';
 import * as records from './hall-records.js';
 import * as shame from './hall-shame.js';
 
-const SEGS = {standings, seasons, trophies, records, shame};
-const SEG_IDS = ['standings', 'seasons', 'trophies', 'records', 'shame'];
-const SEG_ITEMS = [{id: 'standings', label: 'Standings'}, {id: 'seasons', label: 'Seasons'}, {id: 'trophies', label: 'Trophies'}, {id: 'records', label: 'Records'}, {id: 'shame', label: 'Shame'}];
-/** Canonical path of a segment's plain route. */
-export const segPath = seg => '/league/' + (SEG_IDS.includes(seg) ? seg : 'standings');
+const ANALYTICS = ['rivalries', 'finder', 'rewind'];
+const SEGS = {standings, rivalries: explore, finder: explore, rewind: explore, seasons, trophies, records, shame};
+const SEG_IDS = Object.keys(SEGS);
+const SEG_ITEMS = SEG_IDS.map(id => ({id, label: id[0].toUpperCase() + id.slice(1)}));
+export const segPath = seg => ANALYTICS.includes(seg) ? '/league/standings?explore=' + seg
+  : '/league/' + (SEG_IDS.includes(seg) ? seg : 'standings');
 
 function segOf(ctx) {
-  const s = ctx && ctx.params && ctx.params.seg;
-  if (SEG_IDS.includes(s)) return s;
-  const m = /^\/(?:league|hall)\/([a-z]+)/.exec(String((ctx && (ctx.path || ctx.route)) || ''));
-  return m && SEG_IDS.includes(m[1]) ? m[1] : 'standings';
+  const s = ctx?.params?.seg || /^\/(?:league|hall)\/([a-z]+)/.exec(ctx?.path || ctx?.route || '')?.[1] || 'standings';
+  if (s === 'standings' && ANALYTICS.includes(ctx?.query?.explore)) return ctx.query.explore;
+  return SEG_IDS.includes(s) ? s : 'standings';
 }
-const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
-// Per-screen state, keyed by the screen's ctx (one League root exists, but a retry builds a new one).
 const ST = new WeakMap();
-
-// Eyebrow "2021–2026" (the league's span, was Standings'; every tab root has an eyebrow, so the title and the avatar
-// button sit at the same height on all five) over the subtitle "12 managers · 4 champions" (the Hall's title count).
-function eyebrow() {
-  const sp = data.span;
-  if (sp.first == null) return '';
-  return sp.first === sp.last ? String(sp.first) : `${sp.first}–${sp.last}`;
-}
-function subtitle() {
-  const sp = data.span;
-  if (sp.first == null) return '';
-  const parts = [plural(sp.managers, 'manager')];
-  const c = new Set(data.DONE.map(x => x.champion).filter(Boolean)).size;
-  if (c) parts.push(plural(c, 'champion'));
-  return parts.join(' · ');
+function revealTab(st) {
+  const rail = st.el.querySelector('.hl-seg');
+  const active = rail.querySelector('[aria-selected="true"]');
+  if (!active || !rail.clientWidth) return;
+  const r = rail.getBoundingClientRect(), b = active.getBoundingClientRect();
+  if (b.left < r.left || b.right > r.right) rail.scrollLeft += b.left - r.left + (b.width - r.width) / 2;
 }
 
 function segHTML(value) {
-  return `<div class="hl-seg">${ui.seg({name: 'league-seg', items: SEG_ITEMS, value, label: 'League section'})}</div>`;
+  return `<div class="hl-seg ex-tabs" data-hscroll>${ui.seg({name: 'league-seg', items: SEG_ITEMS, value, label: 'League section'})}</div>`;
 }
 
 // Keep the segmented control on screen after a segment change that came from outside the control
@@ -114,15 +91,15 @@ export default {
   id: 'league',
   title: 'League',
 
-  // Standings' Sort and table/list while it shows; the Hall segments have none.
+  // Sorting is already available beside the standings heading.
   actions(ctx) {
     const seg = segOf(ctx);
-    return SEGS[seg].actions ? SEGS[seg].actions(ctx) : [];
+    return (SEGS[seg].actions?.(ctx) || []).filter(action => action.id !== 'sort');
   },
 
   render(ctx) {
     const seg = segOf(ctx);
-    return ui.largeTitle({eyebrow: eyebrow(), title: 'League', subtitle: subtitle(), trailing: youButtonHTML()})
+    return ui.largeTitle({title: 'League', trailing: youButtonHTML()})
       + segHTML(seg)
       + `<div class="hl-body" data-seg="${seg}">${SEGS[seg].render(ctx)}</div>`;
   },
@@ -133,6 +110,7 @@ export default {
     const seg = segOf(ctx);
     const st = {el, body: el.querySelector('.hl-body'), seg, path: ctx.path, tops: {}, fromCtl: null};
     ST.set(ctx, st);
+    revealTab(st);
     el.addEventListener('ui:change', e => {
       if (!e.detail || e.detail.name !== 'league-seg') return;
       st.fromCtl = e.detail.value; // update() restores that segment's own place
@@ -147,12 +125,9 @@ export default {
     const st = ST.get(ctx);
     if (!st) return;
     const seg = segOf(ctx);
-    const sub = st.el.querySelector('.lt-sub');
-    if (sub) { const t = subtitle(); if (sub.textContent !== t) sub.textContent = t; }
-    const eb = st.el.querySelector('.lt-eyebrow');
-    if (eb) { const t = eyebrow(); if (eb.textContent !== t) eb.textContent = t; }
     const segEl = st.el.querySelector('.hl-seg > .seg');
-    if (segEl) ui.setSeg(segEl, seg, {animate: ctx.visible});
+    if (segEl) ui.setSeg(segEl, seg, {animate: false});
+    revealTab(st);
     // 'params' also arrives for a link to the route already shown (same path): re-run the focus then.
     const routed = ctx.reason === 'params' || ctx.path !== st.path;
     st.path = ctx.path;
@@ -192,6 +167,7 @@ export default {
 
   onShow(ctx) {
     const st = ST.get(ctx);
+    if (st) revealTab(st);
     if (st && SEGS[st.seg].show) SEGS[st.seg].show(ctx);
   },
 
@@ -213,3 +189,4 @@ export default {
     ST.delete(ctx);
   }
 };
+

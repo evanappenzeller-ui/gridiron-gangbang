@@ -1,0 +1,67 @@
+/* The stadium is one continuous backdrop; matchups share a score column. */
+.league-first .v-overview .screen-body {max-width:1120px}
+.v-overview .fh-overview {font-variant-numeric:tabular-nums;display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.sb-main,.sb-sidefeed {min-width:0}
+.sb-head,.sb-tools,.sb-caption,.sb-actions,.sb-tools>div,.sb-link {display:flex;align-items:center;justify-content:space-between;gap:10px}
+.sb-tools {min-height:54px;border-bottom:1px solid var(--separator)}
+.sb-tools select {font:650 16px var(--font-text);letter-spacing:-.03em;min-height:44px;color:var(--ink);appearance:auto;border:none;padding:0;background:transparent}
+.sb-tools select option {color:#fff;background:#0a1726}
+.sb-link {font-size:14px;line-height:1.3;font-weight:650;min-height:44px;gap:2px;color:var(--beam)}
+.sb-link .ic {flex:none}
+.sb-link:hover {text-decoration:underline}
+.sb-feature {padding-top:16px}
+.sb-caption {font-weight:700;letter-spacing:.115em;font-size:11px;line-height:16px;color:var(--ink-2);text-transform:uppercase}
+.sb-caption span:last-child {color:var(--beam)}
+.sb-versus {display:grid;grid-template-columns:minmax(0,1fr) 32px minmax(0,1fr);align-items:center;margin:14px 0 8px}
+.sb-vs {text-align:center;color:var(--ink-3);font:700 15px var(--font-text);font-style:italic}
+.sb-side {display:flex;align-items:center;text-align:center;flex-direction:column;gap:3px;min-width:0}
+.sb-side .av {margin-bottom:6px;box-shadow:0 0 28px #60eaff33}
+.sb-name {width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:17px;letter-spacing:-.03em;font-weight:700;line-height:1.35}
+.sb-side:hover .sb-name {color:var(--beam)}
+.sb-side small,.sb-note,.sb-story small {color:var(--ink-2);font-size:13px;line-height:1.45}
+.sb-side strong {font-size:clamp(36px,5vw,54px);line-height:1.12;letter-spacing:-.055em;font-weight:760;text-shadow:0 3px 20px #03080fa1}
+.sb-outcome {text-align:center;font-weight:650;font-size:14px;color:var(--ink)}
+.sb-actions {border-bottom:1px solid var(--separator);padding:4px 0}
+.sb-head {margin:14px 0 2px;min-height:42px}
+.league-first .sb-head h2 {font-size:21px;letter-spacing:-.038em;line-height:1.25}
+.sb-game,.sb-story {display:grid;align-items:center;min-height:53px;width:100%;text-align:left;border-bottom:1px solid var(--separator);font-size:15px;line-height:1.35}
+.sb-game {grid-template-columns:minmax(0,1fr) 59px 54px 59px minmax(0,1fr);gap:6px}
+.sb-game>span {display:flex;align-items:center;gap:9px;min-width:0;font-weight:570}
+.sb-game>span>span:last-child {white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.sb-game>span:last-child {flex-direction:row-reverse}
+.sb-game b {letter-spacing:-.035em;text-align:right;font-size:17px}
+.sb-game b:last-of-type {text-align:left}
+.sb-game small {color:var(--ink-3);font-size:11px;text-align:center}
+.sb-game[aria-pressed=true] {color:var(--beam);background:linear-gradient(90deg,transparent,#2dacc33b,transparent);border-color:#6deaff70}
+.sb-story {grid-template-columns:24px minmax(0,1fr) 16px;gap:10px;padding:15px 0}
+.sb-story .ic {color:var(--beam)}
+.sb-story.sb-slip {--beam:#5affbf}
+.sb-story b {font-size:16px;letter-spacing:-.02em;line-height:1.4}
+.sb-story small {display:block;margin-top:4px;overflow-wrap:anywhere}
+.sb-story .mt-unread {margin-left:5px}
+.sb-note {margin:14px 0 6px;font-size:12px}
+@media(hover:hover){.sb-game:hover,.sb-story:hover {background-color:#70dffe12}}
+@media(min-width:900px) {
+  .v-overview .fh-overview {grid-template-columns:minmax(0,1.67fr) minmax(274px,1fr);gap:clamp(24px,3vw,48px)}
+  .sb-sidefeed {border-left:1px solid var(--separator);padding-left:clamp(18px,2.7vw,40px);margin-top:13px}
+  .sb-sidefeed .sb-head {margin-top:0}
+  .sb-tools {margin-top:6px}
+}
+@media(max-width:540px),(min-width:1000px) and (max-width:1199px) {
+  .sb-game {grid-template-columns:minmax(0,1fr) 49px 33px 49px minmax(0,1fr);gap:5px;min-height:49px}
+  .sb-game b {font-size:15px}
+  .sb-game>span {font-size:14px;gap:5px}
+  .sb-game small {font-size:10px}
+  .sb-tools select {font-size:15px}
+  .sb-link {font-size:13px}
+  .sb-name {font-size:16px}
+  .sb-side small {font-size:12px}
+}
+@media(max-width:370px){
+  .sb-game .av {display:none}
+  .sb-game {gap:2px}
+  .sb-game>span,.sb-story small {font-size:13px}
+  .sb-tools>div {gap:3px}
+  .sb-link {font-size:12px}
+  .sb-side strong {font-size:32px}
+}

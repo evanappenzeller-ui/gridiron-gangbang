@@ -1,7 +1,7 @@
 name: League-first checks
 on:
   push:
-    branches: ['codex/personal-team-games', 'codex/league-first-ui', 'claude/17-0-game-mode']
+    branches: ['codex/fantasy-hub-gamecenter', 'codex/league-first-ui', 'claude/17-0-game-mode']
   workflow_dispatch:
 permissions:
   contents: read

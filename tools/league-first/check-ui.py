@@ -69,15 +69,16 @@ with sync_playwright() as p:
   page.goto(URL,wait_until='networkidle');page.wait_for_selector('.fh-overview')
   assert page.locator('#tabbar button.tab').count()==5
   assert all(page.locator('#tabbar .tab-lb').nth(i).is_visible() for i in range(5))
-  assert 'league overview' in page.locator('body').inner_text().lower()
-  assert page.locator('.fh-table tbody tr').count()==12
+  page.wait_for_selector('.sb-feature')
+  assert page.locator('[data-match]').count()>=1
+  assert page.locator('[data-match][aria-pressed=true]').count()==1
   if profile!='none':
    page.wait_for_selector('[data-team-home] .mt-unread')
-   page.locator('#tabbar [data-tab="puzzles"] .tab-dot').wait_for(state='visible',timeout=5000)
+   page.locator('#tabbar [data-tab="team"] .tab-dot').wait_for(state='visible',timeout=5000)
   capture_layout(page,OUT,f'home-{profile}','overview',(1440,320,390))
   check_team(page,profile,OUT)
-  if profile=='evan': page.locator('#tabbar [data-tab="puzzles"] .tab-dot').wait_for(state='hidden',timeout=5000)
-  page.locator('#tabbar [data-tab="live"]').click();page.wait_for_url('**/#/live')
+  if profile=='evan': page.locator('#tabbar [data-tab="team"] .tab-dot').wait_for(state='hidden',timeout=5000)
+  page.locator('.sb-head [href="#/live"]').click();page.wait_for_url('**/#/live')
   page.wait_for_selector('.v-live [data-ll-g]')
   if profile!='none':
    assert page.locator('.v-live .sc-mine [data-ll-g]').count()==1
@@ -87,7 +88,34 @@ with sync_playwright() as p:
    capture_layout(page,OUT,'scores','live',(1440,320,390))
    assert page.locator('[data-lg-mode]').evaluate_all("""tabs => tabs.every(t=>t.innerText.trim()===t.getAttribute('aria-label')&&getComputedStyle(t,'::after').content==='none')""")
   page.locator('#tabbar [data-tab="league"]').click();page.wait_for_url('**/#/league/standings');page.wait_for_selector('.v-league .hl-body')
-  if profile=='evan': capture_layout(page,OUT,'league','league',(1440,320,390))
+  if profile=='evan':
+   capture_layout(page,OUT,'league','league',(1440,320,390))
+   for tab in ('rivalries','finder','rewind'):
+    page.locator(f'.ex-tabs [data-value="{tab}"]').click()
+    page.wait_for_selector('.ex-view')
+    if tab=='rivalries':
+     page.select_option('.ex-a select','evan')
+     page.select_option('.ex-b select','corbin')
+     page.wait_for_selector('.ex-series')
+    elif tab=='finder':
+     page.wait_for_selector('.ex-q select')
+     assert page.locator('a.ex-game').count()>=7
+     page.select_option('.ex-q select','close')
+     page.locator('.ex-margin').filter(has_text='0.04').first.wait_for()
+    else:
+     page.select_option('.ex-y select','2024')
+     page.wait_for_url('**/*y=2024*')
+     page.select_option('.ex-w select','9')
+     page.get_by_text('Week 9 results',exact=True).wait_for()
+     assert page.locator('.ex-table tbody tr').count()==12
+    capture_layout(page,OUT,tab,'league',(1440,320,390))
+   game=page.locator('.ex-view a.ex-game').first
+   game.click()
+   page.wait_for_selector('.v-overview .sb-feature')
+   assert page.locator('.sb-tools [data-week]').input_value()=='9'
+   assert page.locator('.sb-tools [data-season]').input_value()=='2024'
+   page.locator('.sb-tools a').click()
+   page.wait_for_selector('.sb-tools [data-week] option:checked[value="16"]',state='attached')
   page.evaluate("location.hash='/league/seasons?y=2025'")
   page.wait_for_selector('.v-league .ls-full[href="#/standings/2025"]')
   assert "didn't load" not in page.locator('body').inner_text()
@@ -96,6 +124,10 @@ with sync_playwright() as p:
   page.wait_for_selector('.v-lay .ly-entry')
   if profile=='evan':
    capture_layout(page,OUT,'parlay','lay',(1440,320,390))
+   page.locator('[data-ly-panel="stats"]').click()
+   page.wait_for_selector('.ly-board')
+   capture_layout(page,OUT,'stats','lay',(1440,390))
+   page.locator('[data-ly-panel="week"]').click()
    page.locator('.ly-in').fill('Draft for Evan')
    for manager in ('mason', 'none', 'evan'):
     page.evaluate("async id => (await import('/js/core/data.js')).setMe(id)", manager)

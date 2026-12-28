@@ -373,6 +373,10 @@ export function create(ctx, el) {
   };
   el.addEventListener('click', onClick);
   return {
+    open(key) {
+      const game = curWeek()?.games.find(g => week.samePair(key, g.key));
+      if (game && L.on) openGame(L, game.key);
+    },
     show() { L.on = true; draw(); startFeed(); startVotes(); startReload(); },
     hide() { L.on = false; stopFeed(); stopVotes(); stopReload(); },
     // A new league file or a new "me": the week, the lineups and the you-rings.
