@@ -17,11 +17,11 @@ with sync_playwright() as p:
   context.route('**/*',lambda r:r.continue_() if r.request.url.startswith(URL) else r.abort())
   context.add_init_script("localStorage.setItem('gg-welcome','1');localStorage.setItem('gg-me',"+json.dumps(profile)+");localStorage.setItem('gg-dev-lay',JSON.stringify({'2025-w17':{evan:{by:'evan',bet:'Archive-only leg: Eagles win',nick:'Evan',me:'evan',at:1}}}));")
   page=context.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
-  page.clock.set_fixed_time(datetime(2026,12,26,12,tzinfo=timezone.utc))
+  page.clock.set_fixed_time(datetime(2026,12,27,12,tzinfo=timezone.utc))
   page.goto(URL,wait_until='networkidle');page.wait_for_selector('.fh-overview')
   assert page.locator('#tabbar button.tab').count()==5
+  assert all(page.locator('#tabbar .tab-lb').nth(i).is_visible() for i in range(5))
   page.screenshot(path=str(OUT/f'initial-{profile}.png'))
-  print('INITIAL:',page.locator('body').inner_text()[:2500], 'ERRORS:', errors,flush=True)
   assert 'league overview' in page.locator('body').inner_text().lower()
   assert page.locator('.fh-table tbody tr').count()==12
   for width in [1440,390,320]:
@@ -36,7 +36,6 @@ with sync_playwright() as p:
   page.locator('#tabbar [data-tab="lay"]').click();page.wait_for_url('**/#/lay');page.wait_for_selector('[data-lay-year]')
   page.select_option('[data-lay-year]','2025');page.wait_for_timeout(1800)
   page.screenshot(path=str(OUT/f'parlay-debug-{profile}.png'))
-  print('PARLAY:',page.locator('body').inner_text()[:3500], 'ERRORS:',errors, 'HASH:',page.evaluate('location.hash'),flush=True)
   assert 'Archive-only leg: Eagles win' in page.locator('body').inner_text(),'Archived Firebase-only/stand-in leg missing'
   assert not page.locator('.ly-in').is_visible(),'Archive must not show entry form'
   page.screenshot(path=str(OUT/f'parlay-{profile}.png'))

@@ -1635,9 +1635,9 @@ function setupTabBar() {
     if (performance.now() - scrubEnd < 450) return; // the click a scrub's release makes
     const T = b.dataset.tab;
     if (T === S.tab && !sliding && !pager.on && !(swNew && !typing())) { finishTransitions(); retap(T); return; }
-    slideTo(T);
+    goTab(T, {motion: false});
   });
-  setupScrub(bar);
+  // Direct navigation works consistently in both the desktop sidebar and mobile bar.
   updateTabBar(S.tab, {animate: false});
   tabFades();
   tabHint();
