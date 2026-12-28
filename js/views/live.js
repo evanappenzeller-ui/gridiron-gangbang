@@ -306,8 +306,7 @@ const SUBS = {nfl: 'Every game as it plays, the red zone first', cfb: 'Every FBS
 function switchHTML(on) {
   return `<div class="pk-lg lg-sw" role="tablist" aria-label="Scores">${MODES.map(m => `<button type="button" role="tab" class="pk-lg-t" data-lg-mode="${m.id}"`
     + ` aria-selected="${m.id === on}"${m.id === on ? '' : ' tabindex="-1"'} aria-label="${m.label}">`
-    + `<span class="pk-lg-ic" aria-hidden="true"><img class="pk-badge" src="${m.src}" alt="" width="44" height="44" decoding="async" draggable="false"></span>`
-    + (m.sub ? `<span class="pk-lg-tx" aria-hidden="true"><span class="pk-lg-s">${m.sub}</span></span>` : '')
+    + `<span class="sc-mode">${m.label}</span>`
     + `</button>`).join('')}</div>`;
 }
 function eyebrowOf(st) {

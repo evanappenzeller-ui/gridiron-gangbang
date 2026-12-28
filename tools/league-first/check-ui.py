@@ -76,16 +76,20 @@ with sync_playwright() as p:
   check_team(page,profile,OUT)
   page.locator('#tabbar [data-tab="live"]').click();page.wait_for_url('**/#/live')
   page.wait_for_selector('.v-live [data-ll-g]')
-  if profile=='evan': capture_layout(page,OUT,'scores','live')
+  if profile!='none':
+   assert page.locator('.v-live .sc-mine [data-ll-g]').count()==1
+   assert page.locator('.v-live .sc-mine [data-ll-g]').first.get_attribute('aria-label').lower().find(profile)>=0
+  else: assert page.locator('.v-live .sc-mine').count()==0
+  if profile=='evan': capture_layout(page,OUT,'scores','live',(1440,320,390))
   page.locator('#tabbar [data-tab="league"]').click();page.wait_for_url('**/#/league/standings');page.wait_for_selector('.v-league .hl-body')
-  if profile=='evan': capture_layout(page,OUT,'league','league')
+  if profile=='evan': capture_layout(page,OUT,'league','league',(1440,320,390))
   page.evaluate("location.hash='/league/seasons?y=2025'")
   page.wait_for_selector('.v-league .ls-full[href="#/standings/2025"]')
   assert "didn't load" not in page.locator('body').inner_text()
   page.screenshot(path=str(OUT/f'archive-{profile}.png'))
   page.locator('#tabbar [data-tab="lay"]').click();page.wait_for_url('**/#/lay');page.wait_for_selector('[data-lay-year]')
   page.wait_for_selector('.v-lay .ly-entry')
-  if profile=='evan': capture_layout(page,OUT,'parlay','lay')
+  if profile=='evan': capture_layout(page,OUT,'parlay','lay',(1440,320,390))
   page.select_option('[data-lay-year]','2025')
   archived=page.locator('.v-lay [data-ly-slip="2025-17"]')
   archived.locator('summary').click()
@@ -105,6 +109,7 @@ with sync_playwright() as p:
   else:
    assert not page.locator('.ly-in').is_visible(),'Guest must select a profile'
   page.locator('#tabbar [data-tab="more"]').click();page.wait_for_url('**/#/more');page.wait_for_selector('.v-more')
+  if profile=='evan': page.locator('#toasts').get_by_text('Your leg is in.',exact=True).wait_for(state='hidden',timeout=6500)
   check_games(page,profile)
   page.locator('.v-more a[href="#/puzzles/daily"]').click()
   page.wait_for_selector('.screen:not(.is-animating) [data-trivia-play]')

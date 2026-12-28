@@ -163,6 +163,8 @@ function statusPill(w) {
   const st = statusOf(w), t = tally(w);
   if (st === 'hit') return ui.pill('Cashed', {tone: 'gold', icon: 'crown'});
   if (st === 'bust') return ui.pill(`Busted · ${t.hit}/${t.n}`, {tone: 'wrong'});
+  if (!activeWeek()) return ui.pill('Archived', {tone:'neutral'});
+  if (live.isClosed(w.year,w.week) && st === 'open') return ui.pill('Closed', {tone:'neutral', icon:'lock'});
   if (st === 'live') return ui.pill(`Live · ${t.hit}/${t.n}`, {tone: 'tint'});
   return ui.pill('Legs due', {tone: 'neutral', icon: 'clock'});
 }
@@ -195,7 +197,7 @@ function heroHTML(me, {noLegs} = {}) {
   }
   if (t.n && !noLegs) body += ui.group(legsOf(w).map(l => legRow(l, me)).join(''), {cls: 'ly-legs'});
 
-  return `<section class="card card-hero ly-hero ly-${st}" aria-label="This week">`
+  return `<section class="card card-hero ly-hero ly-${st}" aria-label="Week ${w.week}">`
     + `<div class="ly-hero-top"><p class="card-ovl">${activeWeek() ? 'This week' : w.year + ' archive'} · Week ${w.week}</p>${statusPill(w)}</div>`
     + `<h2 class="card-title">${!activeWeek() ? 'Saved slip' : st === 'open' ? 'Get your legs in' : st === 'hit' ? 'It hit.' : st === 'bust' ? 'Busted.' : 'Sweating it'}</h2>`
     + placerLine(w) + body + `</section>`;
@@ -555,15 +557,17 @@ function bodyHTML(st) {
   // Before legs close the entry box leads; once they close (games under way) the live tracker does.
   const lw = activeWeek(), w = currentWeek();
   const tracking = lw && w && w.year === lw.year && w.week === lw.week && live.isClosed(lw.year, lw.week) && legsOf(w).length;
-  if (tracking) return (live.isAdmin(me) && (st || {}).editing ? entryHTML(st, me) : '') + trackerHTML(w, me) + tilesHTML() + recordsHTML(me) + betTypesHTML() + weeksHTML(me);
+  const columns = content => `<div class="ly-layout"><div class="ly-main">${content}${tilesHTML()}${weeksHTML(me)}</div><aside class="ly-ledger">${recordsHTML(me)}${betTypesHTML()}</aside></div>`;
+  if (tracking) return columns((live.isAdmin(me) && (st || {}).editing ? entryHTML(st, me) : '') + trackerHTML(w, me));
   // Before: the entry box, "Get your legs in", then a preview of the tracker (the live week's legs, scored as they play).
   const thisWeek = lw && w && w.year === lw.year && w.week === lw.week;
-  if (thisWeek) return weekCardHTML(st || {}, me) + (legsOf(w).length ? trackerHTML(w, me, {preview: true}) : '') + tilesHTML() + recordsHTML(me) + betTypesHTML() + weeksHTML(me);
-  return (lw ? entryHTML(st || {}, me) : '') + heroHTML(me) + tilesHTML() + recordsHTML(me) + betTypesHTML() + weeksHTML(me);
+  if (thisWeek) return columns(weekCardHTML(st || {}, me) + (legsOf(w).length ? trackerHTML(w, me, {preview: true}) : ''));
+  if (!lw && !w) return ui.empty({title:'No saved slips',body:'No weekly parlays are available for this season.'});
+  return columns((lw ? entryHTML(st || {}, me) : '') + heroHTML(me));
 }
 
 function subtitle() {
-  return LAY ? `${SIZE()} legs · one each · lowest score places it for ${money(STAKE())}` : 'The weekly 12-leg parlay';
+  return LAY ? `${SIZE()} legs · ${money(STAKE())} stake · Lowest scorer places the bet` : 'The weekly 12-leg parlay';
 }
 
 function eyebrow() {
