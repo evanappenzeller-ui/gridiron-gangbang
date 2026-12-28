@@ -72,7 +72,7 @@ function guestRow() {
 function guestSec() {
   if (data.user()) return '<div data-guest-sec hidden></div>'; // an app user has a player of their own
   return sec('Guest player', ui.group(guestRow(), {cls: 'c-ys-guestg'}), data.guest()
-    ? 'Your Daily Puzzles, 17–0 and Two-Minute Drill scores show under this name on the league’s boards, tagged Guest.'
+    ? 'Your weekly trivia scores show under this name on the league’s boards, tagged Guest.'
     : 'Not in the league? Make your own player to put your scores on the league’s boards.', 'data-guest-sec');
 }
 // Your picture, in place of your initials (views/photo.js crops it, core/avatars.js shares it): once you're someone.
@@ -135,8 +135,6 @@ function youBody() {
     + sec('Which one are you?', gridHTML())
     + guestSec()
     + sec('Leaderboard', ui.group(nickRow(), {cls: 'c-ys-nickg'}))
-    + sec('Look', ui.group(ui.row({lead: `<span class="c-ys-ic">${ui.icon('sparkle', {size: 20})}</span>`, title: 'Theme', sub: themeName(),
-      attrs: {'data-theme-pick': ''}, cls: 'c-ys-act', chevron: true})))
     + feel
     + sec('Data', ui.group(
       ui.row({lead: `<span class="c-ys-ic">${ui.icon('calendar', {size: 20})}</span>`, title: dataLine(), cls: 'c-ys-dataline'})
@@ -173,9 +171,7 @@ addEventListener('appinstalled', () => setTimeout(refreshInstall, 0));
 // Settings (the gear on Puzzles): the theme first, then feel, data and about. The same rows as the You sheet's.
 function settingsBody() {
   const feel = feelHTML();
-  return sec('Look', ui.group(ui.row({lead: `<span class="c-ys-ic">${ui.icon('sparkle', {size: 20})}</span>`, title: 'Theme', sub: themeName(),
-      attrs: {'data-theme-pick': ''}, cls: 'c-ys-act', chevron: true})))
-    + sec('You', ui.group(ui.row({lead: `<span class="c-ys-ic">${ui.icon('person', {size: 20})}</span>`, title: 'Which one are you?', sub: data.me() ? data.name(data.me()) : data.user() ? data.user().name : data.guest() ? `${data.guest()} · Guest` : 'Not picked yet',
+  return sec('You', ui.group(ui.row({lead: `<span class="c-ys-ic">${ui.icon('person', {size: 20})}</span>`, title: 'Which one are you?', sub: data.me() ? data.name(data.me()) : data.user() ? data.user().name : data.guest() ? `${data.guest()} · Guest` : 'Not picked yet',
       attrs: {'data-open-you': ''}, cls: 'c-ys-act', chevron: true})))
     + feel
     + sec('Data', ui.group(
@@ -413,3 +409,4 @@ ${tiles}
   }
   return sh;
 }
+

@@ -22,6 +22,9 @@ import {youButtonHTML} from './you.js';
 const esc = data.esc;
 const LAY_URL = new URL('../../data/lay.json', import.meta.url).href;
 
+let selectedYear = null;
+const viewYear = () => selectedYear || data.SEASONS[0]?.year;
+const activeWeek = () => { const w = live.liveWeek(); return w && w.year === viewYear() ? w : null; };
 let LAY = null, layP = null, layErr = false, layAt = Date.now();
 function loadLay({fresh} = {}) {
   if (layP && !fresh) return layP;
@@ -49,13 +52,13 @@ const wkey = (y, w) => `${y}-w${w}`;
 // when the file doesn't have it yet. Rebuilt on every fill.
 let WEEKS = [];
 function buildWeeks() {
-  const ws = LAY.weeks.map(w => Object.assign({}, w, {legs: legsOf(w).map(l => Object.assign({}, l))}));
-  const lw = live.liveWeek();
+  const ws = LAY.weeks.filter(w => w.year === viewYear()).map(w => Object.assign({}, w, {legs: legsOf(w).map(l => Object.assign({}, l))}));
+  const lw = activeWeek();
   if (lw && !ws.some(w => w.year === lw.year && w.week === lw.week)) ws.push({year: lw.year, week: lw.week, legs: []});
   // An earlier week with legs only in the app (not in data/lay.json yet) gets its own slip.
   LIVE.forEach((L, k) => {
     const m = /^(\d{4})-w(\d{1,2})$/.exec(k);
-    if (!m || !L || !L.length || ws.some(w => w.year === +m[1] && w.week === +m[2])) return;
+    if (!m || +m[1] !== viewYear() || !L || !L.length || ws.some(w => w.year === +m[1] && w.week === +m[2])) return;
     ws.push({year: +m[1], week: +m[2], legs: []});
   });
   ws.sort((a, b) => a.year - b.year || a.week - b.week);
@@ -172,7 +175,7 @@ function placerLine(w) {
 
 // The slip the top card is about: the live week (legs being entered), else the file's last week.
 function currentWeek() {
-  const lw = live.liveWeek();
+  const lw = activeWeek();
   const w = lw && WEEKS.find(x => x.year === lw.year && x.week === lw.week);
   return w || (WEEKS.length ? WEEKS[WEEKS.length - 1] : null);
 }
@@ -188,13 +191,13 @@ function heroHTML(me, {noLegs} = {}) {
     const miss = missingOf(w);
     body += `<div class="ly-meter" role="img" aria-label="${t.n} of ${size} legs in"><i style="--f:${Math.min(1, t.n / size)}"></i></div>`
       + `<p class="ly-meter-lb"><b>${t.n} of ${size}</b> legs in</p>`;
-    if (miss.length) body += `<p class="ly-waiting">Waiting on ${esc(miss.map(data.name).join(', '))}</p>`;
+    if (activeWeek() && miss.length) body += `<p class="ly-waiting">Waiting on ${esc(miss.map(data.name).join(', '))}</p>`;
   }
   if (t.n && !noLegs) body += ui.group(legsOf(w).map(l => legRow(l, me)).join(''), {cls: 'ly-legs'});
 
   return `<section class="card card-hero ly-hero ly-${st}" aria-label="This week">`
-    + `<div class="ly-hero-top"><p class="card-ovl">This week · Week ${w.week}</p>${statusPill(w)}</div>`
-    + `<h2 class="card-title">${st === 'open' ? 'Get your legs in' : st === 'hit' ? 'It hit.' : st === 'bust' ? 'Busted.' : 'Sweating it'}</h2>`
+    + `<div class="ly-hero-top"><p class="card-ovl">${activeWeek() ? 'This week' : w.year + ' archive'} · Week ${w.week}</p>${statusPill(w)}</div>`
+    + `<h2 class="card-title">${!activeWeek() ? 'Saved slip' : st === 'open' ? 'Get your legs in' : st === 'hit' ? 'It hit.' : st === 'bust' ? 'Busted.' : 'Sweating it'}</h2>`
     + placerLine(w) + body + `</section>`;
 }
 
@@ -263,7 +266,7 @@ function trackerHTML(w, me, {preview} = {}) {
 // "Your leg": enter, change or remove your leg for the live week (or someone else's: st.target).
 // bare: the "Your leg" part only (sub-headed), for the combined week card (weekCardHTML).
 function entryHTML(st, me, {bare} = {}) {
-  const lw = live.liveWeek();
+  const lw = activeWeek();
   if (!lw) return '';
   const w = WEEKS.find(x => x.year === lw.year && x.week === lw.week);
   const shut = live.isClosed(lw.year, lw.week), admin = live.isAdmin(me);
@@ -305,7 +308,7 @@ function entryHTML(st, me, {bare} = {}) {
 // Before legs close: one card for the week. Your leg first (the box to enter it, or your leg with Edit and Remove),
 // then the league's progress: how many legs are in, who is missing, and who places it.
 function weekCardHTML(st, me) {
-  const lw = live.liveWeek(), w = currentWeek();
+  const lw = activeWeek(), w = currentWeek();
   const t = tally(w), size = SIZE(), miss = missingOf(w);
   return `<section class="card card-hero ly-hero ly-week-card ly-${statusOf(w)}" aria-label="Week ${w.week}">`
     + `<div class="ly-hero-top"><p class="card-ovl">Week ${w.week} · Closes ${esc(live.closeText(lw.year, lw.week))}</p>${ui.pill(`${t.n}/${size} in`, {tone: t.n >= size ? 'tint' : 'neutral', icon: 'clock'})}</div>`
@@ -318,7 +321,7 @@ function weekCardHTML(st, me) {
 }
 
 // The entry's preview: the leg in standard wording (what gets saved and tracked), or how to word it.
-const weekGames = () => { const lw = live.liveWeek(), T = lw && TRK.get(wkey(lw.year, lw.week)); return T ? T.games : null; };
+const weekGames = () => { const lw = activeWeek(), T = lw && TRK.get(wkey(lw.year, lw.week)); return T ? T.games : null; };
 // Not readable (yet): the hint hides while the autofill list is open.
 const unread = text => !!String(text || '').trim() && !track.describe(text, weekGames());
 function setRead(st, text) {
@@ -520,7 +523,7 @@ function betTypesHTML() {
 // Past slips, compact and in week order: one card per week (week, placer, a square per leg, the result); tap to open
 // its legs as one-line rows (with what a settled leg came to, its stat, in small type under it).
 function weeksHTML(me) {
-  const past = WEEKS.filter(w => legsOf(w).length).filter(w => w !== currentWeek() || statusOf(w) === 'hit' || statusOf(w) === 'bust');
+  const past = WEEKS.filter(w => legsOf(w).length).filter(w => !activeWeek() || w !== currentWeek() || statusOf(w) === 'hit' || statusOf(w) === 'bust');
   if (!past.length) return '';
   return ui.sectionHeader({title: 'Every slip'}) + `<div class="ly-slips">` + past.map(w => {
     const t = tally(w), st = statusOf(w), p = placerOf(w);
@@ -550,13 +553,13 @@ function bodyHTML(st) {
   buildWeeks();
   const me = data.me();
   // Before legs close the entry box leads; once they close (games under way) the live tracker does.
-  const lw = live.liveWeek(), w = currentWeek();
+  const lw = activeWeek(), w = currentWeek();
   const tracking = lw && w && w.year === lw.year && w.week === lw.week && live.isClosed(lw.year, lw.week) && legsOf(w).length;
   if (tracking) return (live.isAdmin(me) && (st || {}).editing ? entryHTML(st, me) : '') + trackerHTML(w, me) + tilesHTML() + recordsHTML(me) + betTypesHTML() + weeksHTML(me);
   // Before: the entry box, "Get your legs in", then a preview of the tracker (the live week's legs, scored as they play).
   const thisWeek = lw && w && w.year === lw.year && w.week === lw.week;
   if (thisWeek) return weekCardHTML(st || {}, me) + (legsOf(w).length ? trackerHTML(w, me, {preview: true}) : '') + tilesHTML() + recordsHTML(me) + betTypesHTML() + weeksHTML(me);
-  return entryHTML(st || {}, me) + heroHTML(me) + tilesHTML() + recordsHTML(me) + betTypesHTML() + weeksHTML(me);
+  return (lw ? entryHTML(st || {}, me) : '') + heroHTML(me) + tilesHTML() + recordsHTML(me) + betTypesHTML() + weeksHTML(me);
 }
 
 function subtitle() {
@@ -608,6 +611,10 @@ function fetchAndFill(ctx, opts) {
 
 // The weeks whose app-entered legs (and ESPN tracking) the tab needs: the live week, the one before, and every earlier
 // week of the season that data/lay.json doesn't have a leg in every slot of (once the file is loaded).
+function archiveWeek() {
+  const s = data.DATA?.seasons.find(s => s.year === viewYear());
+  return activeWeek() || (s ? {year:s.year, week: Math.max(s.endWeek || 0, ...s.matchups.map(g => g.week))} : null);
+}
 function wantWeeks(lw) {
   const out = [lw.week, lw.week - 1];
   if (LAY) {
@@ -624,24 +631,32 @@ function watchLive(ctx, st) {
   st.stops.forEach(f => f());
   st.stops = [];
   st.watched = new Set();
-  const lw = live.liveWeek();
+  st.tracking = new Set();
+  const lw = archiveWeek();
   if (!lw) return;
   st.liveKey = wkey(lw.year, lw.week);
   ensureWatched(ctx, st);
 }
 function ensureWatched(ctx, st) {
-  const lw = live.liveWeek();
+  const lw = archiveWeek();
   if (!lw || !st.watched || st.liveKey !== wkey(lw.year, lw.week)) return;
   wantWeeks(lw).forEach(wk => {
     const k = wkey(lw.year, wk);
     if (st.watched.has(k)) return;
     st.watched.add(k);
+    const beginTracking = legs => {
+      const saved = (LAY?.weeks || []).find(w => w.year === lw.year && w.week === wk);
+      if (st.tracking.has(k) || !(legs.length || legsOf(saved || {}).some(l => !settled(l)))) return;
+      st.tracking.add(k);
+      st.stops.push(track.track(lw.year, wk, T => { TRK.set(k, T); if (LAY) fill(ctx); }));
+    };
     st.stops.push(live.subscribe(lw.year, wk, (legs, err) => {
       LIVE.set(k, legs);
       if (wk === lw.week) liveErr = err;
+      beginTracking(legs);
       if (LAY) fill(ctx);
     }));
-    st.stops.push(track.track(lw.year, wk, T => { TRK.set(k, T); if (LAY) fill(ctx); }));
+    beginTracking([]);
   });
 }
 function focusInput(st) {
@@ -697,14 +712,16 @@ export default {
   id: 'lay',
   title: 'The Lay',
 
-  render() {
+  render(ctx) {
+    selectedYear = data.SEASONS.some(s => s.year === Number(ctx.query?.y)) ? Number(ctx.query.y) : data.SEASONS[0]?.year;
     return ui.largeTitle({eyebrow: eyebrow(), title: 'The Lay', subtitle: subtitle(), trailing: youButtonHTML()})
-      + `<div class="ly-body">${bodyHTML({})}</div>`;
+      + `<label class="fh-year">Season <select data-lay-year aria-label="Parlay season">${data.SEASONS.map(s => `<option value="${s.year}"${s.year === viewYear() ? ' selected' : ''}>${s.year}${s.live ? ' · Current' : ' · Archived'}</option>`).join('')}</select></label><div class="ly-body">${bodyHTML({})}</div>`;
   },
 
   mount(el, ctx) {
     const st = {el, body: el.querySelector('.ly-body'), target: null, editing: false, draft: null, busy: false, stops: [], sug: [], sugAt: -1};
     ST.set(ctx, st);
+    el.addEventListener('change', e => { if(e.target.matches('[data-lay-year]')) { selectedYear=Number(e.target.value); st.editing=false; st.draft=null; ctx.replace('/lay?y='+selectedYear); watchLive(ctx,st); fill(ctx); } });
     watchLive(ctx, st);
     // The player list (nicknames, short names, autofill): legs already in redraw with real names once it's here.
     track.loadPlayers().then(() => { if (ST.get(ctx) === st && LAY) fill(ctx); }, () => {});
@@ -782,8 +799,14 @@ export default {
 
   // 'data' (league.json reloaded: maybe a new week) refetches the slip too; 'me' redraws the highlights.
   update(ctx) {
+    if (ctx.reason === 'params') {
+      const y = Number(ctx.query?.y);
+      selectedYear = data.SEASONS.some(s => s.year === y) ? y : data.SEASONS[0]?.year;
+      const st=ST.get(ctx);
+      if(st) { st.el.querySelector('[data-lay-year]').value=String(selectedYear); st.editing=false; st.draft=null; watchLive(ctx,st); }
+    }
     if (ctx.reason === 'data') {
-      const st = ST.get(ctx), lw = live.liveWeek();
+      const st = ST.get(ctx), lw = activeWeek();
       if (st && (!lw || wkey(lw.year, lw.week) !== st.liveKey)) watchLive(ctx, st);
       fetchAndFill(ctx, {fresh: true});
       return;
@@ -797,3 +820,4 @@ export default {
     ST.delete(ctx);
   }
 };
+

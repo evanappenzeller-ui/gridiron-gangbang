@@ -1,3 +1,4 @@
+import {triviaDate} from './trivia-week.js';
 // The Daily: puzzles, saved progress, scoring, share text and the Firebase league board.
 // Logic moved unchanged from the old single-file app. No DOM rendering here.
 // Puzzles v2: a day entry with `v: 2` has five puzzles (College, Silhouettes, Mystery, Journey, Grid; 1,500
@@ -358,7 +359,7 @@ export function replayTestPuzzle(slug) {
 function initDay(pz) {
   PZ = pz;
   PP = PZ.P;
-  dayIndex = devDay ? devDay - 1 : indexFor(PZ.start, new Date());
+  dayIndex = devDay ? devDay - 1 : indexFor(PZ.start, triviaDate());
   PNUM = dayIndex + 1;
   FULL_DAYS.clear();
   DAY = dayFor(PNUM);
@@ -366,7 +367,7 @@ function initDay(pz) {
   SLUGS = slugsFor(DAY);
   PTS = ptsTable(DAY);
   PROMPTS = promptsFor(DAY);
-  TODAY_LABEL = devDay ? dayLabel(PNUM, {long: true}) : new Date().toLocaleDateString('en-US', {weekday:'long', month:'long', day:'numeric'});
+  TODAY_LABEL = devDay ? dayLabel(PNUM, {long: true}) : 'Week of ' + triviaDate().toLocaleDateString('en-US', {month:'long', day:'numeric'});
   SKEY = 'gg-v3-daily-' + PNUM;
   TEST = false;
   DS = readDS(SKEY, DAY, PNUM);
@@ -405,7 +406,7 @@ let seenIndex = null;
 // A dev ?day= override pins the day, so it never reports a new day.
 export function checkDay() {
   if (!PZ || devDay) return false;
-  const i = indexFor(PZ.start, new Date());
+  const i = indexFor(PZ.start, triviaDate());
   if (i === dayIndex) return false;
   if (i !== seenIndex) {
     seenIndex = i;
@@ -1707,3 +1708,4 @@ export const __dev = {
   // The saved-progress rule for a crafted day (the stamp check + freshDS) without localStorage: for the core checks.
   loadDS: (raw, day) => loadDS(raw, day)
 };
+

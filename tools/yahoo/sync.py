@@ -553,7 +553,7 @@ def sync():
     old = season.get('matchups') or []
     pairs = {(g['week'], g['a'], g['b']) for g in old + (season.get('schedule') or [])}
     by_week = {}
-    last_w = cur_w if cur_w >= po_start else max(cur_w, po_start - 1)
+    last_w = end_w if finished else (cur_w if cur_w >= po_start else max(cur_w, po_start - 1))
     for w in range(start_w, min(end_w, last_w) + 1):
         by_week[w] = read_week(tok, key, w)
 
@@ -576,7 +576,7 @@ def sync():
                 if r['type'] == 'semi':
                     semi.add((win, lose))
             done[w] = [{k: r[k] for k in ('week', 'type', 'a', 'b', 'sa', 'sb')} for r in rows]
-        elif games and w < po_start:
+        elif games:
             for g in games:
                 t1, t2 = g['teams']
                 a, b = orient(pairs, w, ids[t1['id']], ids[t2['id']])
@@ -589,6 +589,10 @@ def sync():
                         e['wa'] = round(ta['win'] * 100, 1)
                 sched.append(e)
 
+    # Do not archive an incomplete final fetch, even if metadata already says finished.
+    if finished and end_w not in done:
+        raise Stop('Yahoo marks the season finished but the final week is incomplete; keeping the previous snapshot.')
+
     keep = [g for g in old if g['week'] not in done]
     season['matchups'] = sorted(keep + [g for w in sorted(done) for g in done[w]], key=lambda g: g['week'])
     fetched = set(by_week)
@@ -597,8 +601,16 @@ def sync():
     season['schedule'] = sorted(future + sched, key=lambda g: g['week'])
     now_w = [g for g in season['schedule'] if g['week'] == cur_w]
     season['inProgress'] = not finished
+    season['endWeek'] = end_w
+    season['currentWeek'] = cur_w
+    season['source'] = 'Yahoo'
+    if finished:
+        season.setdefault('archivedAt', now_utc())
+        season['schedule'] = []
+    else:
+        season.pop('archivedAt', None)
     extras = sync_moves(tok, key, data, season, ids, year, cur_w)
-    if cur_w < po_start and not finished and sync_proj(season, year, cur_w, was != now_w):
+    if not finished and sync_proj(season, year, cur_w, was != now_w):
         extras.append('proj')
 
     after = json.dumps(data, ensure_ascii=False, separators=(',', ':'))
@@ -666,3 +678,4 @@ if __name__ == '__main__':
         print(f'::error::{str(e).splitlines()[0]}')
         print(e, file=sys.stderr)
         sys.exit(1)
+

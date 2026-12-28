@@ -1,3 +1,4 @@
+import {nextTriviaReset} from '../core/trivia-week.js';
 // League leaderboard card (the Puzzles tab and Results) plus small Daily helpers shared by the puzzle screens.
 // Owner: PUZZLES (tabs-v4; was the daily-hub package).
 //
@@ -133,7 +134,7 @@ export function whenVisible(el, fn, {threshold = .6} = {}) {
 
 // ---------------------------------------------------------------------------- Countdown (hub + results)
 export function msToMidnight(now = new Date()) {
-  return new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1) - now;
+  return nextTriviaReset(now) - now;
 }
 function isNewDay() {
   try { return daily.status === 'ready' && daily.checkDay(); } catch (_) { return false; }
@@ -171,7 +172,7 @@ export function scrollToEl(el) {
 }
 
 // ============================================================================ Board
-const MODES = [{id: 'today', label: 'Today'}, {id: 'season', label: 'Season'}, {id: 'streaks', label: 'Streaks'}];
+const MODES = [{id: 'today', label: 'This week'}, {id: 'season', label: 'Season'}];
 const boards = new Set();
 let seq = 0;
 let navCtx = null;           // the last ctx handed to mountBoard (for "See board" from another tab)
@@ -350,7 +351,7 @@ function socialHTML() {
   if (!n) return '';
   const list = s.played.map(r => ({managerId: r.managerId, nick: r.name, you: r.me}));
   const leader = s.leader ? ` ${s.leader} leads.` : '';
-  return `<div class="c-board-social">${ui.avatarStack(list, {max: 5, size: 28})}<p class="c-board-soc-t">${esc(`${n} of ${Math.max(n, s.regulars)} have played today.${leader}`)}</p></div>`;
+  return `<div class="c-board-social">${ui.avatarStack(list, {max: 5, size: 28})}<p class="c-board-soc-t">${esc(`${n} of ${Math.max(n, s.regulars)} have played this week.${leader}`)}</p></div>`;
 }
 function stillHTML() {
   const list = daily.social().stillToPlay;
@@ -371,7 +372,7 @@ function moreHTML(rows, st) {
 }
 
 const EMPTY = {
-  today: 'No scores yet today. Finish all three puzzles to take the top spot.',
+  today: 'No scores yet this week. Finish the trivia challenge to take the top spot.',
   season: 'No scores yet this season.',
   streaks: 'No streaks yet. Finish all three puzzles to start one.'
 };
@@ -605,3 +606,4 @@ export function mountBoard(container, {mode = 'today', compactTop = 10, ctx = nu
   refresh({animate: false});
   return api;
 }
+
