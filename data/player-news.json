@@ -1,13 +1,167 @@
 {
   "items": [
     {
+      "id": "d91cdb8073b5f26cfbe0",
+      "title": "Clay, Yates debate whether Jared Goff or Bo Nix will have a better Week 17",
+      "url": "https://www.espn.com/video/clip/_/id/50910457/clay-yates-debate-whether-jared-goff-bo-nix-better-week-17",
+      "at": "2026-12-29T17:05:47Z",
+      "source": "ESPN",
+      "players": [
+        "Bo Nix",
+        "Jared Goff"
+      ]
+    },
+    {
+      "id": "d914f9ab364e9b34075c",
+      "title": "Chris Olave vs. Parker Washington: Yates and Clay debate the WRs",
+      "url": "https://www.espn.com/video/clip/_/id/50910486/yates-clay-debate-wrs",
+      "at": "2026-12-29T16:57:53Z",
+      "source": "ESPN",
+      "players": [
+        "Chris Olave",
+        "Parker Washington"
+      ]
+    },
+    {
+      "id": "911b469125d0207ef31a",
+      "title": "Clay, Yates debate Travis Etienne Jr. vs. Bhayshul Tuten",
+      "url": "https://www.espn.com/video/clip/_/id/50910482/clay-yates-debate-travis-etienne-jr-vs-bhayshul-tuten",
+      "at": "2026-12-29T16:52:01Z",
+      "source": "ESPN",
+      "players": [
+        "Bhayshul Tuten",
+        "Travis Etienne Jr."
+      ]
+    },
+    {
+      "id": "4c1a5d93a4f2c1be680a",
+      "title": "Field Yates lays out concerning stats for Ja'Marr Chase and Tee Higgins",
+      "url": "https://www.espn.com/video/clip/_/id/50910128/field-yates-lays-concerning-stats-jamarr-chase-tee-higgins",
+      "at": "2026-12-29T16:51:43Z",
+      "source": "ESPN",
+      "players": [
+        "Ja'Marr Chase",
+        "Tee Higgins"
+      ]
+    },
+    {
+      "id": "b71b70a8ae90da8bc3b8",
+      "title": "Seven things Solak thinks for NFL Week 17: Takes on Bowers, Chiefs, Simmons, more",
+      "url": "https://www.espn.com/nfl/story/_/id/50902966/week-17-seven-things-solak-thinks-bowers-chiefs-bears",
+      "at": "2026-12-29T16:02:37Z",
+      "source": "ESPN",
+      "players": [
+        "Brock Bowers",
+        "Drake Maye"
+      ]
+    },
+    {
+      "id": "37a013189643c4c6c0aa",
+      "title": "Giants' Cam Skattebo downplays MNF sideline exchange with John Harbaugh",
+      "url": "https://www.espn.com/nfl/story/_/id/50909579/cam-skattebo-downplays-john-harbaugh-sideline-exchange",
+      "at": "2026-12-29T14:34:26Z",
+      "source": "ESPN",
+      "players": [
+        "Cam Skattebo",
+        "Tyrone Tracy Jr."
+      ]
+    },
+    {
+      "id": "a347a3da61ff62601e6f",
+      "title": "Lions' Jahmyr Gibbs suffers hip contusion late in MNF win",
+      "url": "https://www.espn.com/nfl/story/_/id/50909618/lions-jahmyr-gibbs-suffer-hip-contusion-late-mnf-win",
+      "at": "2026-12-29T14:15:36Z",
+      "source": "ESPN",
+      "players": [
+        "Jahmyr Gibbs"
+      ]
+    },
+    {
       "id": "a75a3943037218f09d90",
       "title": "Lions' Amon-Ra St. Brown has 104 receiving yards despite playing with broken rib",
       "url": "https://www.espn.com/nfl/story/_/id/50907528/amon-ra-st-brown-plays-broken-rib-104-receiving-yards-lions-win-vs-giants",
-      "at": "2026-12-29T08:36:16Z",
+      "at": "2026-12-29T14:10:27Z",
       "source": "ESPN",
       "players": [
         "Amon-Ra St. Brown"
+      ]
+    },
+    {
+      "id": "044c43115ec69f9d48f9",
+      "title": "Amon-Ra St. Brown talks about playing through a broken rib in Lions' win",
+      "url": "https://www.espn.com/video/clip/_/id/50909557/amon-ra-st-brown-talks-playing-broken-rib-lions-win",
+      "at": "2026-12-29T14:10:24Z",
+      "source": "ESPN",
+      "players": [
+        "Amon-Ra St. Brown"
+      ]
+    },
+    {
+      "id": "3c3d51de35e7d3eee0bd",
+      "title": "Lions fend off Giants for wild win on MNF",
+      "url": "https://www.espn.com/video/clip/_/id/50906673/lions-fend-giants-wild-win-mnf",
+      "at": "2026-12-29T14:09:37Z",
+      "source": "ESPN",
+      "players": [
+        "Isaiah Likely",
+        "Jahmyr Gibbs",
+        "Jared Goff"
+      ]
+    },
+    {
+      "id": "99a3590dbdfede592d5c",
+      "title": "Saints contract incentives: Who could cash in, who could miss out?",
+      "url": "https://www.espn.com/nfl/story/_/id/50906168/new-orleans-saints-contract-incentives-cash-miss-out",
+      "at": "2026-12-29T13:25:11Z",
+      "source": "ESPN",
+      "players": [
+        "Alvin Kamara",
+        "Chris Olave",
+        "Juwan Johnson",
+        "Travis Etienne Jr."
+      ]
+    },
+    {
+      "id": "6cbddeb545bd7332039a",
+      "title": "Making the case for and against Packers keeping coach Matt LaFleur",
+      "url": "https://www.espn.com/nfl/story/_/id/50896778/packers-matt-lafleur-contract-fire-playoff-record",
+      "at": "2026-12-29T13:02:01Z",
+      "source": "ESPN",
+      "players": [
+        "Jordan Love"
+      ]
+    },
+    {
+      "id": "9330f46fb7a91ca08693",
+      "title": "Fantasy football buzz: Gibbs continues MVP-level season and other MNF takeaways",
+      "url": "https://www.espn.com/fantasy/football/story/_/id/40699880/fantasy-football-injuries-position-battles-nfl-news-analysis",
+      "at": "2026-12-29T12:33:56Z",
+      "source": "ESPN",
+      "players": [
+        "Ashton Jeanty",
+        "Audric Estime",
+        "Bhayshul Tuten",
+        "Braelon Allen",
+        "Brian Robinson Jr.",
+        "Caleb Douglas",
+        "Garrett Wilson",
+        "George Pickens",
+        "Jacory Croskey-Merritt",
+        "Jaxon Smith-Njigba",
+        "Jaylen Warren",
+        "Jeremiyah Love",
+        "Jordyn Tyson",
+        "Josh Allen",
+        "Justice Hill",
+        "Kyle Monangai",
+        "Ollie Gordon II",
+        "Pat Bryant",
+        "RJ Harvey",
+        "Rashee Rice",
+        "Samaje Perine",
+        "Sean Tucker",
+        "Tank Bigsby",
+        "Woody Marks"
       ]
     },
     {
@@ -17,18 +171,6 @@
       "at": "2026-12-29T05:36:42Z",
       "source": "ESPN",
       "players": [
-        "Jared Goff"
-      ]
-    },
-    {
-      "id": "3c3d51de35e7d3eee0bd",
-      "title": "Lions fend off Giants for wild win on MNF",
-      "url": "https://www.espn.com/video/clip/_/id/50906673/lions-fend-giants-wild-win-mnf",
-      "at": "2026-12-29T04:34:18Z",
-      "source": "ESPN",
-      "players": [
-        "Isaiah Likely",
-        "Jahmyr Gibbs",
         "Jared Goff"
       ]
     },
@@ -281,39 +423,6 @@
         "Samaje Perine",
         "Sean Tucker",
         "Trey McBride"
-      ]
-    },
-    {
-      "id": "9330f46fb7a91ca08693",
-      "title": "Fantasy football buzz: Who got the ball, what it means for championship matchups",
-      "url": "https://www.espn.com/fantasy/football/story/_/id/40699880/fantasy-football-injuries-position-battles-nfl-news-analysis",
-      "at": "2026-12-28T14:53:04Z",
-      "source": "ESPN",
-      "players": [
-        "Ashton Jeanty",
-        "Audric Estime",
-        "Bhayshul Tuten",
-        "Braelon Allen",
-        "Brian Robinson Jr.",
-        "Caleb Douglas",
-        "Garrett Wilson",
-        "George Pickens",
-        "Jacory Croskey-Merritt",
-        "Jaxon Smith-Njigba",
-        "Jaylen Warren",
-        "Jeremiyah Love",
-        "Jordyn Tyson",
-        "Josh Allen",
-        "Justice Hill",
-        "Kyle Monangai",
-        "Ollie Gordon II",
-        "Pat Bryant",
-        "RJ Harvey",
-        "Rashee Rice",
-        "Samaje Perine",
-        "Sean Tucker",
-        "Tank Bigsby",
-        "Woody Marks"
       ]
     },
     {
@@ -574,5 +683,5 @@
       ]
     }
   ],
-  "checkedAt": "2026-12-29T09:31:20Z"
+  "checkedAt": "2026-12-29T17:58:56Z"
 }
