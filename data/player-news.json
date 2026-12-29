@@ -1,6 +1,102 @@
 {
   "items": [
     {
+      "id": "8716b176f2d26a507d88",
+      "title": "Jacory Croskey-Merritt has given Commanders' run game a needed spark",
+      "url": "https://www.espn.com/nfl/story/_/id/50912702/croskey-merritt-commanders-rush-jags-playoffs-nfc-east",
+      "at": "2026-12-29T23:30:38Z",
+      "source": "ESPN",
+      "players": [
+        "Jacory Croskey-Merritt"
+      ]
+    },
+    {
+      "id": "9cd609bb05c60d196d54",
+      "title": "Bears' Ben Johnson calls out Franklin's actions that led to Monangai injury",
+      "url": "https://www.espn.com/nfl/story/_/id/50913686/bears-ben-johnson-addresses-zaire-franklin-post-whistle-actions-injured-kyle-monangai",
+      "at": "2026-12-29T23:26:56Z",
+      "source": "ESPN",
+      "players": [
+        "Kyle Monangai"
+      ]
+    },
+    {
+      "id": "55f05a3ed129705ddf00",
+      "title": "The Ashton Jeanty fantasy upside in Week 17 vs. Cardinals",
+      "url": "https://www.espn.com/video/clip/_/id/50914114/the-ashton-jeanty-fantasy-upside-week-17-vs-cardinals",
+      "at": "2026-12-29T23:23:21Z",
+      "source": "ESPN",
+      "players": [
+        "Ashton Jeanty"
+      ]
+    },
+    {
+      "id": "a163b63f84bb34eef090",
+      "title": "2026 NFL awards tracker: Odds for MVP, Rookie of the Year and more",
+      "url": "https://www.espn.com/espn/betting/story/_/id/48476156/2026-nfl-awards-betting-odds-mvp-rookie-year-offensive-defensive-player-coach",
+      "at": "2026-12-29T21:33:05Z",
+      "source": "ESPN",
+      "players": [
+        "Brock Purdy",
+        "Jahmyr Gibbs",
+        "Jaxon Smith-Njigba",
+        "Josh Allen"
+      ]
+    },
+    {
+      "id": "d914f9ab364e9b34075c",
+      "title": "Chris Olave vs. Parker Washington: Yates and Clay debate the WRs",
+      "url": "https://www.espn.com/video/clip/_/id/50910486/yates-clay-debate-wrs",
+      "at": "2026-12-29T20:50:00Z",
+      "source": "ESPN",
+      "players": [
+        "Chris Olave",
+        "Parker Washington"
+      ]
+    },
+    {
+      "id": "f1eb440d5a2c0abd2de0",
+      "title": "Fantasy football Knockout league: Advice for the final showdown",
+      "url": "https://www.espn.com/fantasy/football/story/_/id/50911515/fantasy-football-knockout-league-pickups-week-17-nfl",
+      "at": "2026-12-29T20:03:19Z",
+      "source": "ESPN",
+      "players": [
+        "Amon-Ra St. Brown",
+        "Ashton Jeanty",
+        "Cam Little",
+        "CeeDee Lamb",
+        "Christian Watson",
+        "Chuba Hubbard",
+        "Dak Prescott",
+        "George Kittle",
+        "George Pickens",
+        "Isaiah Likely",
+        "James Cook III",
+        "Javonte Williams",
+        "Kenneth Walker III",
+        "Malik Nabers",
+        "Matthew Golden"
+      ]
+    },
+    {
+      "id": "d162c9ff69398b32dbd6",
+      "title": "Gibbs, Hubbard among most common players on rosters of fantasy football finalists",
+      "url": "https://www.espn.com/fantasy/football/story/_/id/50911352/most-common-players-fantasy-football-playoff-final-team",
+      "at": "2026-12-29T20:01:21Z",
+      "source": "ESPN",
+      "players": [
+        "Brock Bowers",
+        "Brock Purdy",
+        "CeeDee Lamb",
+        "Chuba Hubbard",
+        "Jahmyr Gibbs",
+        "Joe Burrow",
+        "Josh Allen",
+        "Tetairoa McMillan",
+        "Trey McBride"
+      ]
+    },
+    {
       "id": "d91cdb8073b5f26cfbe0",
       "title": "Clay, Yates debate whether Jared Goff or Bo Nix will have a better Week 17",
       "url": "https://www.espn.com/video/clip/_/id/50910457/clay-yates-debate-whether-jared-goff-bo-nix-better-week-17",
@@ -9,17 +105,6 @@
       "players": [
         "Bo Nix",
         "Jared Goff"
-      ]
-    },
-    {
-      "id": "d914f9ab364e9b34075c",
-      "title": "Chris Olave vs. Parker Washington: Yates and Clay debate the WRs",
-      "url": "https://www.espn.com/video/clip/_/id/50910486/yates-clay-debate-wrs",
-      "at": "2026-12-29T16:57:53Z",
-      "source": "ESPN",
-      "players": [
-        "Chris Olave",
-        "Parker Washington"
       ]
     },
     {
@@ -683,5 +768,5 @@
       ]
     }
   ],
-  "checkedAt": "2026-12-29T17:58:56Z"
+  "checkedAt": "2026-12-29T23:35:19Z"
 }
