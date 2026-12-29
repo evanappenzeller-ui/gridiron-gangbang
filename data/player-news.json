@@ -1,6 +1,16 @@
 {
   "items": [
     {
+      "id": "a75a3943037218f09d90",
+      "title": "Lions' Amon-Ra St. Brown has 104 receiving yards despite playing with broken rib",
+      "url": "https://www.espn.com/nfl/story/_/id/50907528/amon-ra-st-brown-plays-broken-rib-104-receiving-yards-lions-win-vs-giants",
+      "at": "2026-12-29T08:36:16Z",
+      "source": "ESPN",
+      "players": [
+        "Amon-Ra St. Brown"
+      ]
+    },
+    {
       "id": "5d46090edc45f79e1c55",
       "title": "Lions hold off Giants as defense fuels fourth straight win",
       "url": "https://www.espn.com/nfl/story/_/id/50905519/2026-nfl-week-16-detroit-lions-new-york-giants",
@@ -564,5 +574,5 @@
       ]
     }
   ],
-  "checkedAt": "2026-12-29T05:55:26Z"
+  "checkedAt": "2026-12-29T09:31:20Z"
 }
