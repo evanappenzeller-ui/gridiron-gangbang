@@ -1,6 +1,63 @@
 {
   "items": [
     {
+      "id": "c994f19d77aca7e29993",
+      "title": "Who's most at blame for Vikings' offensive struggles?",
+      "url": "https://www.espn.com/video/clip/_/id/50919824/most-blame-vikings-offensive-struggles",
+      "at": "2026-12-30T14:25:58Z",
+      "source": "ESPN",
+      "players": [
+        "Kirk Cousins"
+      ]
+    },
+    {
+      "id": "799b8fb70c8a6660a0a7",
+      "title": "Kirk Cousins' 'critical errors' leave Vikings in tough spot",
+      "url": "https://www.espn.com/nfl/story/_/id/50914950/vikings-quarterback-kirk-cousins-turnovers",
+      "at": "2026-12-30T13:40:56Z",
+      "source": "ESPN",
+      "players": [
+        "Kirk Cousins"
+      ]
+    },
+    {
+      "id": "9ea042205a52a8adc941",
+      "title": "Fantasy football matchup ranks: Burrow, Douglas in good spots; what about Hubbard?",
+      "url": "https://www.espn.com/fantasy/football/story/_/id/50913977/fantasy-football-rankings-start-sit-matchup-qb-rb-wr-te",
+      "at": "2026-12-30T12:52:23Z",
+      "source": "ESPN",
+      "players": [
+        "Bijan Robinson",
+        "Brian Robinson Jr.",
+        "Caleb Douglas",
+        "Caleb Williams",
+        "Chuba Hubbard",
+        "Ja'Marr Chase",
+        "Joe Burrow",
+        "Justin Jefferson"
+      ]
+    },
+    {
+      "id": "62afc51fc192f77f5c00",
+      "title": "Why the Cowboys' offense isn't as good as you might think",
+      "url": "https://www.espn.com/nfl/story/_/id/50915244/cowboys-offense-dak-prescott-brian-schottenheimer",
+      "at": "2026-12-30T11:00:03Z",
+      "source": "ESPN",
+      "players": [
+        "Dak Prescott"
+      ]
+    },
+    {
+      "id": "4fbaf4561701c2f1409a",
+      "title": "Will the New York Jets be able to hold onto Enagbare in the NFL offseason?",
+      "url": "https://www.espn.com/espn/story/_/id/50918147/kingsley-enagbare-nfl-week-16-jaxon-smith-njigba-history",
+      "at": "2026-12-30T07:35:16Z",
+      "source": "ESPN",
+      "players": [
+        "Jaxon Smith-Njigba"
+      ]
+    },
+    {
       "id": "9cd609bb05c60d196d54",
       "title": "Bears' Ben Johnson calls out Franklin's actions that led to Monangai injury",
       "url": "https://www.espn.com/nfl/story/_/id/50913686/bears-ben-johnson-addresses-zaire-franklin-post-whistle-actions-injured-kyle-monangai",
@@ -94,6 +151,16 @@
         "Josh Allen",
         "Tetairoa McMillan",
         "Trey McBride"
+      ]
+    },
+    {
+      "id": "1cb8e5bcd45a8c14e568",
+      "title": "Why the Raiders' glaring WR struggles is cause for concern this season",
+      "url": "https://www.espn.com/nfl/story/_/id/50910993/las-vegas-raiders-wide-receiver-struggles-mendoza",
+      "at": "2026-12-29T18:30:49Z",
+      "source": "ESPN",
+      "players": [
+        "Fernando Mendoza"
       ]
     },
     {
@@ -768,5 +835,5 @@
       ]
     }
   ],
-  "checkedAt": "2026-12-30T06:20:42Z"
+  "checkedAt": "2026-12-30T15:06:18Z"
 }
