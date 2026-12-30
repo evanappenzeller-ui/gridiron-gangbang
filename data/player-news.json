@@ -1,23 +1,23 @@
 {
   "items": [
     {
-      "id": "8716b176f2d26a507d88",
-      "title": "Jacory Croskey-Merritt has given Commanders' run game a needed spark",
-      "url": "https://www.espn.com/nfl/story/_/id/50912702/croskey-merritt-commanders-rush-jags-playoffs-nfc-east",
-      "at": "2026-12-29T23:30:38Z",
-      "source": "ESPN",
-      "players": [
-        "Jacory Croskey-Merritt"
-      ]
-    },
-    {
       "id": "9cd609bb05c60d196d54",
       "title": "Bears' Ben Johnson calls out Franklin's actions that led to Monangai injury",
       "url": "https://www.espn.com/nfl/story/_/id/50913686/bears-ben-johnson-addresses-zaire-franklin-post-whistle-actions-injured-kyle-monangai",
-      "at": "2026-12-29T23:26:56Z",
+      "at": "2026-12-30T05:50:00Z",
       "source": "ESPN",
       "players": [
         "Kyle Monangai"
+      ]
+    },
+    {
+      "id": "8716b176f2d26a507d88",
+      "title": "Jacory Croskey-Merritt has given Commanders' run game a needed spark",
+      "url": "https://www.espn.com/nfl/story/_/id/50912702/croskey-merritt-commanders-rush-jags-playoffs-nfc-east",
+      "at": "2026-12-30T00:14:30Z",
+      "source": "ESPN",
+      "players": [
+        "Jacory Croskey-Merritt"
       ]
     },
     {
@@ -768,5 +768,5 @@
       ]
     }
   ],
-  "checkedAt": "2026-12-29T23:35:19Z"
+  "checkedAt": "2026-12-30T06:20:42Z"
 }
