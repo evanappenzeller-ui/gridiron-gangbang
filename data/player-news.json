@@ -1,6 +1,64 @@
 {
   "items": [
     {
+      "id": "76ac15879159a8548e01",
+      "title": "Bengals can clinch AFC North, snap 3-year playoff drought",
+      "url": "https://www.espn.com/nfl/story/_/id/50922447/bengals-afc-north-clinch-ravens",
+      "at": "2026-12-31T17:09:03Z",
+      "source": "ESPN",
+      "players": [
+        "Joe Burrow"
+      ]
+    },
+    {
+      "id": "ecb79daa1d837ab5d019",
+      "title": "Why David Dennis Jr. wants to see Dak on another team besides Cowboys",
+      "url": "https://www.espn.com/video/clip/_/id/50930123/why-david-dennis-jr-wants-see-dak-another-team-besides-cowboys",
+      "at": "2026-12-31T16:21:26Z",
+      "source": "ESPN",
+      "players": [
+        "Dak Prescott"
+      ]
+    },
+    {
+      "id": "c8df8e2ea2a1127d5a06",
+      "title": "Best bets and top prop plays for Thursday's Ravens-Bengals game",
+      "url": "https://www.espn.com/espn/betting/story/_/id/50445324/nfl-week-16-odds-ravens-bengals-betting-preview-props",
+      "at": "2026-12-31T15:18:39Z",
+      "source": "ESPN",
+      "players": [
+        "Justice Hill",
+        "Tee Higgins"
+      ]
+    },
+    {
+      "id": "3dd9f412a6eee272bd37",
+      "title": "Mike Tomlin's Minecraft city, LeBron's hole-in-one and the top moments of 2026",
+      "url": "https://www.espn.com/espn/story/_/id/50921183/2026-sports-biggest-topics",
+      "at": "2026-12-31T14:14:25Z",
+      "source": "ESPN",
+      "players": [
+        "Patrick Mahomes",
+        "Travis Kelce"
+      ]
+    },
+    {
+      "id": "8da3a421e672ca977e71",
+      "title": "Four players to start and three to sit in fantasy football championships",
+      "url": "https://www.espn.com/fantasy/football/story/_/id/50924328/fantasy-football-playoffs-finals-start-sit-nfl-week-17",
+      "at": "2026-12-31T11:25:09Z",
+      "source": "ESPN",
+      "players": [
+        "Antonio Williams",
+        "Audric Estime",
+        "C.J. Stroud",
+        "Colston Loveland",
+        "Jalen Coker",
+        "Justice Hill",
+        "Omarion Hampton"
+      ]
+    },
+    {
       "id": "9f1d0c53741f20709a73",
       "title": "How Caleb Williams' Pro Bowl nod could benefit Lions, complicate Bears' cap",
       "url": "https://www.espn.com/nfl/story/_/id/50922344/detroit-lions-fans-vote-caleb-williams-pro-bowl",
@@ -962,5 +1020,5 @@
       ]
     }
   ],
-  "checkedAt": "2026-12-31T10:50:39Z"
+  "checkedAt": "2026-12-31T18:43:55Z"
 }
