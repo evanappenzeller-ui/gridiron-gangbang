@@ -1,10 +1,20 @@
 {
   "items": [
     {
+      "id": "43da950228847949e70b",
+      "title": "Joe Burrow rallies Bengals to AFC North title, calls it just 'a stepping stone'",
+      "url": "https://www.espn.com/nfl/story/_/id/50936077/joe-burrow-rallies-bengals-afc-north-title-see-stepping-stone",
+      "at": "2027-01-01T07:46:48Z",
+      "source": "ESPN",
+      "players": [
+        "Joe Burrow"
+      ]
+    },
+    {
       "id": "c5221e3d81c34e62ff50",
       "title": "Bengals pull off OT stunner against Ravens to clinch AFC North",
       "url": "https://www.espn.com/nfl/story/_/id/50931670/2026-nfl-baltimore-ravens-cincinnati-bengals-week-17",
-      "at": "2027-01-01T05:22:12Z",
+      "at": "2027-01-01T06:26:49Z",
       "source": "ESPN",
       "players": [
         "Derrick Henry",
@@ -1137,5 +1147,5 @@
       ]
     }
   ],
-  "checkedAt": "2027-01-01T06:10:53Z"
+  "checkedAt": "2027-01-01T08:15:56Z"
 }
