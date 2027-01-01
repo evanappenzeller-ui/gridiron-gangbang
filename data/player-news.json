@@ -1,6 +1,50 @@
 {
   "items": [
     {
+      "id": "c5221e3d81c34e62ff50",
+      "title": "Bengals pull off OT stunner against Ravens to clinch AFC North",
+      "url": "https://www.espn.com/nfl/story/_/id/50931670/2026-nfl-baltimore-ravens-cincinnati-bengals-week-17",
+      "at": "2027-01-01T05:22:12Z",
+      "source": "ESPN",
+      "players": [
+        "Derrick Henry",
+        "Ja'Marr Chase",
+        "Joe Burrow"
+      ]
+    },
+    {
+      "id": "bfc1f355507c6f917841",
+      "title": "Bengals beat Ravens in OT to clinch AFC North title",
+      "url": "https://www.espn.com/video/clip/_/id/50935551/bengals-beat-ravens-ot-clinch-afc-north-title",
+      "at": "2027-01-01T04:56:20Z",
+      "source": "ESPN",
+      "players": [
+        "Joe Burrow"
+      ]
+    },
+    {
+      "id": "a9c3a83f4c350585a86a",
+      "title": "Week 17 TNF highlights: Bengals pull out OT win over Ravens",
+      "url": "https://www.espn.com/nfl/story/_/id/50931762/nfl-thursday-night-football-ravens-bengals-week-17",
+      "at": "2027-01-01T04:51:54Z",
+      "source": "ESPN",
+      "players": [
+        "Derrick Henry",
+        "Ja'Marr Chase",
+        "Joe Burrow"
+      ]
+    },
+    {
+      "id": "c56689397c96c105f51c",
+      "title": "Sources: 49ers expected to be without Christian McCaffrey (kidney) vs. Eagles",
+      "url": "https://www.espn.com/nfl/story/_/id/50933338/sources-49ers-christian-mccaffrey-likely-vs-eagles",
+      "at": "2027-01-01T03:01:28Z",
+      "source": "ESPN",
+      "players": [
+        "Christian McCaffrey"
+      ]
+    },
+    {
       "id": "d6d887c2f130fb33c660",
       "title": "Cowboys' George Pickens says punctuality questions to be kept in-house",
       "url": "https://www.espn.com/nfl/story/_/id/50932344/george-pickens-talks-punctuality-status-cowboys",
@@ -8,16 +52,6 @@
       "source": "ESPN",
       "players": [
         "George Pickens"
-      ]
-    },
-    {
-      "id": "c56689397c96c105f51c",
-      "title": "Sources: 49ers expected to be without Christian McCaffrey (kidney) vs. Eagles",
-      "url": "https://www.espn.com/nfl/story/_/id/50933338/sources-49ers-christian-mccaffrey-likely-vs-eagles",
-      "at": "2027-01-01T00:18:09Z",
-      "source": "ESPN",
-      "players": [
-        "Christian McCaffrey"
       ]
     },
     {
@@ -1103,5 +1137,5 @@
       ]
     }
   ],
-  "checkedAt": "2027-01-01T00:32:19Z"
+  "checkedAt": "2027-01-01T06:10:53Z"
 }
