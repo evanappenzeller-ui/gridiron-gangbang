@@ -98,7 +98,7 @@ const WHY = {zap: 'Zapped by the chains', laser: 'Caught on the first-down line'
 const todayOf = () => DEV.many ? {played: false, y: 0, c: 0, live: false, elsewhere: false} : BB.todayOf(B.dayNumber());
 const untilNext = () => { const t = new Date(); return new Date(t.getFullYear(), t.getMonth(), t.getDate() + 1) - t; };
 // (what the title shows of it: when this changes, the title's drawn again)
-const daySig = () => { const t = todayOf(); return `${B.testing() ? 1 : 0}|${B.dayNumber()}|${t.played ? 1 : 0}|${t.y}|${t.elsewhere ? 1 : 0}`; };
+const daySig = () => { const t = todayOf(); return `${B.testing() ? 1 : 0}|${B.dayNumber()}|${t.played ? 1 : 0}|${t.live ? 1 : 0}|${t.y}|${t.elsewhere ? 1 : 0}`; };
 // Played today: the run's yards (and where they stand today), and the countdown to the next run
 function todayHTML(t) {
   const me = BB.boardState() === 'ready' ? BB.myPlace() : null, place = me ? `${ui.ordinal(me.rank)} of ${nf(me.of)} today` : '';
@@ -119,7 +119,7 @@ function cardTitle(s) {
     + `<div class="bb-stats"><span><b>${nf(r.best)}</b><small>Best yards</small></span>${lvlCellHTML(r)}</div>`
     + (done ? todayHTML(t)
       : `<div class="bb-gorow"><button type="button" class="bb-btn is-go" data-bb-play>${ui.icon('play-fill')}<span>Break out</span></button>${test ? '' : headChipHTML(r)}</div>`)
-    + linksHTML(r)
+    + linksHTML(r, done && !t.live)
     + `</div>`;
 }
 // The title's level: the badge, the title and the XP into it (it opens the Challenges card)
@@ -154,11 +154,38 @@ function placeText() {
   const top = BB.boardRows()[0];
   return top ? `Leader: ${top.name} ${nf(top.y)}` : '';
 }
-// The ways to the leaderboard (where you stand today) and the shop (the coins you have to spend), side by side
-const linksHTML = (r = B.load()) => `<div class="bb-links">`
+// The leaderboard, the shop, and (for a daily result) a direct challenge to the league.
+const linksHTML = (r = B.load(), share = false) => `<div class="bb-links${share ? ' has-share' : ''}">`
   + `<button type="button" class="bb-link" data-bb-board>${ui.icon('trophy-fill')}<span><b>Leaderboard</b><em data-bb-place>${esc(placeText())}</em></span></button>`
   + `<button type="button" class="bb-link is-shop" data-bb-shop>${BAG}<span><b>Shop</b><em data-bb-wallet>${esc(plural(r.coins, 'coin'))}</em></span></button>`
+  + (share ? `<button type="button" class="bb-link is-share" data-bb-share>${ui.icon('share')}<span><b>Share score</b></span></button>` : '')
   + `</div>`;
+
+// Only share this profile's completed daily run. Match any rank at tap time, not when the card first paints.
+function canShareOver(s) {
+  return !DEV.many && s.run && !s.run.test && s.result?.saved && s.resultKey === B.profileKey();
+}
+function shareScore(s) {
+  if (B.testing() || DEV.many) return;
+  const today = B.dayNumber();
+  let yd, day;
+  if (s.mode === 'over' && canShareOver(s)) {
+    yd = B.yards(s.run); day = s.run.day;
+  } else if (s.mode === 'title') {
+    const r = todayOf();
+    if (!r.played || r.live) return;
+    yd = r.y; day = today;
+  } else return;
+  const place = day === today && BB.boardState() === 'ready' ? BB.myPlace(day) : null;
+  const rank = place && place.y === yd ? ` • #${nf(place.rank)} today` : '';
+  // Call directly during the tap: iOS requires user activation for its share sheet.
+  ui.share({text: `Blitz Breakout • ${nf(yd)} yds${rank}. Beat me.`, url: ui.absLink('/puzzles/blitz')}).then(result => {
+    if (s.dead) return;
+    if (result === 'copied') ui.toast('Score and link copied.');
+    else if (result === 'unavailable') ui.toast('Couldn’t share your score.');
+  });
+}
+
 // The shop: Gear (the Coin Magnet, Head Starts, Second Winds), Uniforms and Jet flames; what you have to spend on top
 const SHOP_TABS = [['gear', 'Gear'], ['heroes', 'Players'], ['suits', 'Uniforms'], ['flames', 'Jet flames']];
 // a player's picture (his stance, cut with his sheet: tools/blitz/sprites/sheets_v3.py)
@@ -272,7 +299,7 @@ function cardOver(s) {
     + boostNoteHTML(run, res)
     + goalsBlockHTML(s)
     + `<div class="bb-stats"><span><b>${nf(run.coins)}</b><small>Coins this run</small></span><span><b>${nf(now.coins)}</b><small>Coins banked</small></span><span><b>${nf(run.vehicles)}</b><small>Rides</small></span></div>`
-    + linksHTML(now)
+    + linksHTML(now, canShareOver(s))
     // (one run a day: the next one's countdown and the way out; Test play runs it back)
     + (run.test || DEV.many ? `<div class="bb-row"><button type="button" class="bb-btn is-go" data-bb-play>${ui.icon('football')}<span>Run it back</span></button>`
         + (run.test ? '' : headChipHTML(now))
@@ -757,8 +784,8 @@ function boardChanged(s) {
   const rows = s.el.querySelector('[data-bb-rows]');
   if (rows && s.mode === 'board') rows.innerHTML = boardBody(s.boardTab === 'season' ? 'season' : 'today');
   // (the title, when today's run has changed under it: another phone's came in, a new day)
-  if (s.mode === 'title' && s.daySig !== daySig()) { const a = document.activeElement, on = a && s.el.contains(a) && a.matches('[data-bb-board], [data-bb-shop], [data-bb-goals]') ? a : null;
-    setMode(s, 'title'); if (on) { const b = s.el.querySelector(`[data-bb-${on.matches('[data-bb-board]') ? 'board' : on.matches('[data-bb-shop]') ? 'shop' : 'goals'}]`); if (b) b.focus({preventScroll: true}); } }
+  if (s.mode === 'title' && s.daySig !== daySig()) { const a = document.activeElement, on = a && s.el.contains(a) && a.matches('[data-bb-board], [data-bb-shop], [data-bb-goals], [data-bb-share]') ? a : null;
+    setMode(s, 'title'); if (on) { const b = s.el.querySelector(`[data-bb-${on.matches('[data-bb-board]') ? 'board' : on.matches('[data-bb-shop]') ? 'shop' : on.matches('[data-bb-share]') ? 'share' : 'goals'}]`); if (b) b.focus({preventScroll: true}); } }
   const place = s.el.querySelector('[data-bb-place]');
   if (place) { const t = placeText(); if (place.textContent !== t) place.textContent = t; }
   s.el.querySelectorAll('[data-bb-cd]').forEach(b => { const t = ui.untilText(untilNext()); if (b.textContent !== t) b.textContent = t; });
@@ -1122,6 +1149,7 @@ function bind(s) {
   s.root.addEventListener('click', s.onClick = e => {
     if (e.target.closest('[data-bb-sound]')) { s.snd.set(!s.snd.on()); soundButton(s); return; }
     if (e.target.closest('[data-bb-play]')) { buzz(s, 'light'); s.snd.unlock(); start(s); return; }
+    if (e.target.closest('[data-bb-share]')) { shareScore(s); return; }
     if (e.target.closest('[data-bb-board]')) { openBoard(s); return; }
     if (e.target.closest('[data-bb-shop]')) { openShop(s); return; }
     if (e.target.closest('[data-bb-shop-done]')) { closeShop(s); return; }

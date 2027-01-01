@@ -1124,7 +1124,7 @@ const real = e => !/ERR_FAILED|net::/.test(e); // (off-site requests are blocked
     // back, the title says today's run is in with the countdown, a new day brings Break out back, a run left behind (the
     // page gone mid-run) counts where it got to, leaving mid-run banks it, a run on another phone (the board) counts
     {
-      const {c, p, errors} = await phone('mason');
+      const {c, p, errors} = await phone('mason', {w: 320, h: 568});
       await c.clock.install({time: new Date(2026, 11, 3, 12)}); await c.clock.resume();
       await boot(p, '#/puzzles/blitz');
       await p.waitForSelector('.v-blitz .bb-title-card', {timeout: 20000});
@@ -1146,6 +1146,44 @@ const real = e => !/ERR_FAILED|net::/.test(e); // (off-site requests are blocked
       assert.match(over.next.trim(), /^Next run in 1[12]h \d+m$/, `the next run's countdown (${over.next})`);
       assert.ok(over.mark.done === 1 && over.rec.days[3] && over.rec.days[3].y >= 240 && over.rec.runs === 1, `banked once, the day's marker done (${JSON.stringify(over)})`);
       await p.waitForFunction(() => window.__posts.length === 1, null, {timeout: 4000});
+      // Share resolves rank when tapped, without delaying the base score for the leaderboard.
+      const share = '.bb-over-card [data-bb-share]';
+      const score = await p.$eval('.bb-over-card .bb-yd b', el => el.textContent);
+      const link = url + '/#/puzzles/blitz';
+      await p.evaluate(() => {
+        window.__shareCalls = []; window.__clipboard = [];
+        Object.defineProperty(navigator, 'share', {configurable: true, value: async data => window.__shareCalls.push(data)});
+        Object.defineProperty(navigator, 'clipboard', {configurable: true, value: {writeText: async text => window.__clipboard.push(text)}});
+        window.__lb.ready = false;
+      });
+      const layout = await p.evaluate(() => {
+        const all = ['[data-bb-share]', '[data-bb-leave]', '.bb-next'].map(sel => document.querySelector('.bb-over-card ' + sel).getBoundingClientRect());
+        return all.every(r => r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight && r.width > 0 && r.height > 0);
+      });
+      assert.ok(layout, 'the share button, countdown and Leave all fit on a 320 x 568 phone');
+      await p.tap(share);
+      assert.deepEqual(await p.evaluate(() => __shareCalls.at(-1)), {text: 'Blitz Breakout • ' + score + ' yds. Beat me.', url: link});
+      await p.evaluate(() => { window.__lb.ready = true; });
+      await p.tap(share);
+      assert.deepEqual(await p.evaluate(() => __shareCalls.at(-1)), {text: 'Blitz Breakout • ' + score + ' yds • #4 today. Beat me.', url: link});
+      const originalYards = await p.evaluate(() => {
+        const days = __lb.raw.find(d => d.id === 'doc-mason').bb1.m_mason;
+        const was = days[3].y;
+        days[3].y++;
+        return was;
+      });
+      await p.tap(share);
+      assert.equal(await p.evaluate(() => __shareCalls.at(-1).text), 'Blitz Breakout • ' + score + ' yds. Beat me.', 'a different ranked score cannot lend its rank');
+      await p.evaluate(was => {
+        __lb.raw.find(d => d.id === 'doc-mason').bb1.m_mason[3].y = was;
+        Object.defineProperty(navigator, 'share', {value: async () => { throw new DOMException('Dismissed', 'AbortError'); }});
+      }, originalYards);
+      await p.tap(share);
+      assert.deepEqual(await p.evaluate(() => __clipboard), [], 'dismissing native share does not copy');
+      await p.evaluate(() => { Object.defineProperty(navigator, 'share', {value: undefined}); });
+      await p.tap(share);
+      await p.waitForFunction(() => window.__clipboard.length === 1);
+      assert.deepEqual(await p.evaluate(() => __clipboard), ['Blitz Breakout • ' + score + ' yds • #4 today. Beat me. ' + link]);
       await shot(p, '50-daily-over');
       // Home: Blitz played today, at the end of Daily games, its tile today's scoreboard (titled Blitz Breakout, your
       // row's yards lit; Dec 3 2026) in place of its cover
@@ -1162,6 +1200,9 @@ const real = e => !/ERR_FAILED|net::/.test(e); // (off-site requests are blocked
       assert.ok(/^TODAY’S RUN IS IN/.test(title.kick) && !title.play && /^Today’s run: \d+ yards, 4th of 4 today\. Next run in 1[12]h \d+m$/.test(title.today), `the title after today's run (${JSON.stringify(title)})`);
       await p.keyboard.press('Space'); await p.waitForTimeout(300);
       assert.equal(await st(p, s => s.mode), 'title', 'Space starts nothing once today’s run is in');
+      await p.tap('.bb-title-card [data-bb-share]');
+      await p.waitForFunction(() => window.__clipboard.length === 2);
+      assert.deepEqual(await p.evaluate(() => __clipboard.slice(-1)), ['Blitz Breakout • ' + score + ' yds • #4 today. Beat me. ' + link], 'same score can be shared from the title after returning');
       await shot(p, '51-daily-title');
       // midnight: Break out comes back without a reload
       await p.clock.setSystemTime(new Date(2026, 11, 4, 0, 0, 5));
@@ -1176,6 +1217,7 @@ const real = e => !/ERR_FAILED|net::/.test(e); // (off-site requests are blocked
       await p.waitForSelector('.v-blitz .bb-title-card .bb-today', {timeout: 20000});
       const left = await p.evaluate(() => ({mark: JSON.parse(localStorage.getItem('gg-blitz-day:m_mason:v1')), rec: JSON.parse(localStorage.getItem('gg-blitz:m_mason:v1')), play: !!document.querySelector('[data-bb-play]')}));
       assert.ok(left.mark.done === 1 && left.rec.days[4] && left.rec.days[4].y >= 130 && left.rec.runs === 2 && !left.play, `a run left behind counts (${JSON.stringify(left)})`);
+      assert.equal(await p.locator('.bb-title-card [data-bb-share]').count(), 1, 'a completed run can still be shared after reload');
       assert.deepEqual(errors, [], 'one a day: no errors');
       await c.close();
     }
@@ -1207,7 +1249,25 @@ const real = e => !/ERR_FAILED|net::/.test(e); // (off-site requests are blocked
       await p.waitForSelector('.bb-title-card .bb-today', {timeout: 4000});
       const other = await p.evaluate(() => ({play: !!document.querySelector('.bb-title-card [data-bb-play]'), v: document.querySelector('.bb-today-v').textContent, label: document.querySelector('.bb-today').getAttribute('aria-label')}));
       assert.ok(!other.play && /^900YDS · OTHER PHONE$/.test(other.v) && /on another phone/.test(other.label), `played on another phone (${JSON.stringify(other)})`);
+      await p.evaluate(async () => {
+        window.__otherShare = null;
+        Object.defineProperty(navigator, 'share', {configurable: true, value: async data => { window.__otherShare = data; }});
+      });
+      await p.tap('.bb-title-card [data-bb-share]');
+      assert.deepEqual(await p.evaluate(() => __otherShare), {text: 'Blitz Breakout • 900 yds • #1 today. Beat me.', url: url + '/#/puzzles/blitz'}, 'the owner can share a score posted from another phone');
       await shot(p, '52-daily-other-phone');
+      // The app enters Test play via this same core switch; it must not expose a sharing action.
+      await p.evaluate(async () => {
+        (await import('/js/core/blitz.js')).setTest(true);
+        (await import('/js/core/daily.js')).__dev.emit('lb', {why: 'snapshot'});
+      });
+      await p.waitForSelector('.bb-title-card [data-bb-play]');
+      assert.equal(await p.locator('.bb-title-card [data-bb-share]').count(), 0);
+      await p.click('.bb-title-card [data-bb-play]');
+      await until(p, "s.run && s.run.phase === 'run'", 6000);
+      await p.keyboard.press('Escape'); await p.click('[data-bb-quit]');
+      await p.waitForSelector('.bb-over-card [data-bb-play]');
+      assert.equal(await p.locator('.bb-over-card [data-bb-share]').count(), 0, 'Test play results never share');
       assert.deepEqual(errors, [], 'another phone: no errors');
       await c.close();
     }
