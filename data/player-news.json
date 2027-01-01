@@ -1,6 +1,89 @@
 {
   "items": [
     {
+      "id": "d6d887c2f130fb33c660",
+      "title": "Cowboys' George Pickens says punctuality questions to be kept in-house",
+      "url": "https://www.espn.com/nfl/story/_/id/50932344/george-pickens-talks-punctuality-status-cowboys",
+      "at": "2027-01-01T00:26:23Z",
+      "source": "ESPN",
+      "players": [
+        "George Pickens"
+      ]
+    },
+    {
+      "id": "c56689397c96c105f51c",
+      "title": "Sources: 49ers expected to be without Christian McCaffrey (kidney) vs. Eagles",
+      "url": "https://www.espn.com/nfl/story/_/id/50933338/sources-49ers-christian-mccaffrey-likely-vs-eagles",
+      "at": "2027-01-01T00:18:09Z",
+      "source": "ESPN",
+      "players": [
+        "Christian McCaffrey"
+      ]
+    },
+    {
+      "id": "e4cfbc3e780d58ec7b16",
+      "title": "Dressed for the occasion: Joe Burrow leads best NFL arrivals of Week 17",
+      "url": "https://www.espn.com/nfl/story/_/id/50932950/nfl-fashion-arrivals-week-17",
+      "at": "2026-12-31T23:30:55Z",
+      "source": "ESPN",
+      "players": [
+        "Joe Burrow"
+      ]
+    },
+    {
+      "id": "0e24bf2a1a95773ae78a",
+      "title": "Packers' Franklin hasn't heard from Monangai since reaching out",
+      "url": "https://www.espn.com/nfl/story/_/id/50932518/packers-franklin-monangai-wellness-check",
+      "at": "2026-12-31T23:22:03Z",
+      "source": "ESPN",
+      "players": [
+        "Kyle Monangai"
+      ]
+    },
+    {
+      "id": "d5c7d15617fdbe6dcd2c",
+      "title": "Panthers' Chuba Hubbard unfazed by Pro Bowl snub, happy to use it as motivation",
+      "url": "https://www.espn.com/nfl/story/_/id/50932646/panthers-chuba-hubbard-unfazed-pro-bowl-snub",
+      "at": "2026-12-31T23:12:11Z",
+      "source": "ESPN",
+      "players": [
+        "Chuba Hubbard"
+      ]
+    },
+    {
+      "id": "c66c97017359c4405164",
+      "title": "Chiefs WR Worthy (shoulder) out vs. Chargers, missing first game of season",
+      "url": "https://www.espn.com/nfl/story/_/id/50931954/chiefs-wr-worthy-shoulder-chargers",
+      "at": "2026-12-31T21:40:48Z",
+      "source": "ESPN",
+      "players": [
+        "Xavier Worthy"
+      ]
+    },
+    {
+      "id": "00d83e75e9cb71dc6fd0",
+      "title": "Vikings, with glut of QBs, waive veteran Carson Wentz",
+      "url": "https://www.espn.com/nfl/story/_/id/50931510/vikings-glut-qbs-waive-veteran-carson-wentz",
+      "at": "2026-12-31T21:24:52Z",
+      "source": "ESPN",
+      "players": [
+        "Kirk Cousins"
+      ]
+    },
+    {
+      "id": "254e55b2eccf8d3a3bfe",
+      "title": "One thing you need to do when setting your championship fantasy football lineup",
+      "url": "https://www.espn.com/fantasy/football/story/_/id/50930275/week-17-lineup-need-know-tips-advice-players-picks",
+      "at": "2026-12-31T19:14:12Z",
+      "source": "ESPN",
+      "players": [
+        "Fernando Mendoza",
+        "Jordan Love",
+        "Josh Allen",
+        "Trevor Lawrence"
+      ]
+    },
+    {
       "id": "76ac15879159a8548e01",
       "title": "Bengals can clinch AFC North, snap 3-year playoff drought",
       "url": "https://www.espn.com/nfl/story/_/id/50922447/bengals-afc-north-clinch-ravens",
@@ -1020,5 +1103,5 @@
       ]
     }
   ],
-  "checkedAt": "2026-12-31T18:43:55Z"
+  "checkedAt": "2027-01-01T00:32:19Z"
 }
