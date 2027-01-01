@@ -1,6 +1,84 @@
 {
   "items": [
     {
+      "id": "3e465ed16d753cb0b359",
+      "title": "Lions RB Gibbs will play, safeties Branch, Joseph ruled out vs. Bears",
+      "url": "https://www.espn.com/nfl/story/_/id/50939357/lions-rb-jahmyr-gibbs-good-go-vs-bears-says-campbell",
+      "at": "2027-01-01T22:05:30Z",
+      "source": "ESPN",
+      "players": [
+        "Jahmyr Gibbs"
+      ]
+    },
+    {
+      "id": "1f0899e51b6cf71e9ec8",
+      "title": "WR CeeDee Lamb not expected to clear protocol ahead of Giants game, coach says",
+      "url": "https://www.espn.com/nfl/story/_/id/50938742/wr-ceedee-lamb-not-expected-clear-concussion-protocol",
+      "at": "2027-01-01T21:23:56Z",
+      "source": "ESPN",
+      "players": [
+        "CeeDee Lamb"
+      ]
+    },
+    {
+      "id": "7c8e59443c4bbde864aa",
+      "title": "Bills won't have DJ Moore, Dawson Knox vs. Dolphins with No. 1 seed in reach",
+      "url": "https://www.espn.com/nfl/story/_/id/50939377/bills-pass-game-doubt-no-1-seed-reach",
+      "at": "2027-01-01T21:09:09Z",
+      "source": "ESPN",
+      "players": [
+        "DJ Moore"
+      ]
+    },
+    {
+      "id": "cb8ae8dcc7ef069c3d68",
+      "title": "Falcons RB Robinson, WR London to play; no injury designation for DE Smith",
+      "url": "https://www.espn.com/nfl/story/_/id/50939346/falcons-rb-robinson-wr-london-de-smith-play-vs-saints",
+      "at": "2027-01-01T18:59:44Z",
+      "source": "ESPN",
+      "players": [
+        "Bijan Robinson",
+        "Drake London"
+      ]
+    },
+    {
+      "id": "e8444fb50dcabd029a2e",
+      "title": "'Doesn't get any better than this:' Bears-Lions roundtable: Key matchup, best bet, health checks",
+      "url": "https://www.espn.com/nfl/story/_/id/50921455/bears-lions-nfc-north-title-matchups-betting",
+      "at": "2027-01-01T18:56:09Z",
+      "source": "ESPN",
+      "players": [
+        "Amon-Ra St. Brown",
+        "Caleb Williams",
+        "Colston Loveland",
+        "Jahmyr Gibbs",
+        "Jared Goff",
+        "Kyle Monangai",
+        "Rome Odunze"
+      ]
+    },
+    {
+      "id": "baa5d954b822e32cc9ec",
+      "title": "Titans without Carnell Tate, Cor'Dale Flott vs. Steelers",
+      "url": "https://www.espn.com/nfl/story/_/id/50939233/titans-carnell-tate-cordale-flott-vs-steelers",
+      "at": "2027-01-01T18:38:06Z",
+      "source": "ESPN",
+      "players": [
+        "Carnell Tate",
+        "Elic Ayomanor"
+      ]
+    },
+    {
+      "id": "72d889762226f780b14e",
+      "title": "'First Take' crew not in agreement on whether Cowboys should keep Pickens",
+      "url": "https://www.espn.com/video/clip/_/id/50938626/first-take-crew-not-agreement-whether-cowboys-keep-pickens",
+      "at": "2027-01-01T17:05:41Z",
+      "source": "ESPN",
+      "players": [
+        "George Pickens"
+      ]
+    },
+    {
       "id": "b8993970cdc926ba1d0a",
       "title": "David Dennis Jr.: 49ers in trouble if CMC injury becomes a long-term issue",
       "url": "https://www.espn.com/video/clip/_/id/50938441/49ers-trouble-cmc-injury-becomes-long-term-issue",
@@ -46,22 +124,6 @@
       "source": "ESPN",
       "players": [
         "Josh Allen"
-      ]
-    },
-    {
-      "id": "e8444fb50dcabd029a2e",
-      "title": "'Doesn't get any better than this:' Bears-Lions roundtable: Key matchup, best bet, health checks",
-      "url": "https://www.espn.com/nfl/story/_/id/50921455/bears-lions-nfc-north-title-matchups-betting",
-      "at": "2027-01-01T11:00:10Z",
-      "source": "ESPN",
-      "players": [
-        "Amon-Ra St. Brown",
-        "Caleb Williams",
-        "Colston Loveland",
-        "Jahmyr Gibbs",
-        "Jared Goff",
-        "Kyle Monangai",
-        "Rome Odunze"
       ]
     },
     {
@@ -1211,5 +1273,5 @@
       ]
     }
   ],
-  "checkedAt": "2027-01-01T16:44:36Z"
+  "checkedAt": "2027-01-01T22:44:54Z"
 }
