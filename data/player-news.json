@@ -1,6 +1,46 @@
 {
   "items": [
     {
+      "id": "b10aad7a4b3ffc61e6e2",
+      "title": "Meet the face of the 'Angry Run': Browns' Harold Fannin Jr.",
+      "url": "https://www.espn.com/nfl/story/_/id/50939512/cleveland-browns-harold-fannin-jr-nfl-face-angry-run",
+      "at": "2027-01-02T11:00:20Z",
+      "source": "ESPN",
+      "players": [
+        "Harold Fannin Jr."
+      ]
+    },
+    {
+      "id": "14d34861d2c381022721",
+      "title": "What's next for George Pickens and the Cowboys: Tag, payday or exit?",
+      "url": "https://www.espn.com/nfl/story/_/id/50932537/dallas-cowboys-george-pickens-franchise-tag-free-agent",
+      "at": "2027-01-02T11:00:13Z",
+      "source": "ESPN",
+      "players": [
+        "CeeDee Lamb",
+        "Dak Prescott",
+        "George Pickens"
+      ]
+    },
+    {
+      "id": "c75c6e795c5dca587301",
+      "title": "NFL players chasing millions in incentives over next 2 weeks",
+      "url": "https://www.espn.com/nfl/story/_/id/50938666/incentives-bonuses-contract-sam-darnold-travis-kelce",
+      "at": "2027-01-02T11:00:11Z",
+      "source": "ESPN",
+      "players": [
+        "Christian Watson",
+        "Isaiah Likely",
+        "Keenan Allen",
+        "Patrick Mahomes",
+        "Rhamondre Stevenson",
+        "Stefon Diggs",
+        "T.J. Hockenson",
+        "Travis Kelce",
+        "Tyler Allgeier"
+      ]
+    },
+    {
       "id": "7a95344869c0fae10f27",
       "title": "49ers to take on Eagles without Christian McCaffrey, Mike Evans, Deebo Samuel",
       "url": "https://www.espn.com/nfl/story/_/id/50941309/49ers-meet-eagles-mccaffrey-evans-samuel",
@@ -1322,5 +1362,5 @@
       ]
     }
   ],
-  "checkedAt": "2027-01-02T03:28:20Z"
+  "checkedAt": "2027-01-02T11:28:23Z"
 }
