@@ -1,6 +1,55 @@
 {
   "items": [
     {
+      "id": "7a95344869c0fae10f27",
+      "title": "49ers to take on Eagles without Christian McCaffrey, Mike Evans, Deebo Samuel",
+      "url": "https://www.espn.com/nfl/story/_/id/50941309/49ers-meet-eagles-mccaffrey-evans-samuel",
+      "at": "2027-01-02T01:20:42Z",
+      "source": "ESPN",
+      "players": [
+        "Christian McCaffrey",
+        "Mike Evans"
+      ]
+    },
+    {
+      "id": "b9272742f8fa75de8436",
+      "title": "Fantasy football Week 17 inactives: Who is playing, who is out?",
+      "url": "https://www.espn.com/fantasy/football/story/_/page/FFSundayInactives-50928747/fantasy-football-injuries-nfl-week-17-inactive-active",
+      "at": "2027-01-02T00:43:27Z",
+      "source": "ESPN",
+      "players": [
+        "Audric Estime",
+        "Bijan Robinson",
+        "Carnell Tate",
+        "CeeDee Lamb",
+        "Christian McCaffrey",
+        "DJ Moore",
+        "Dalton Kincaid",
+        "Davante Adams",
+        "DeVonta Smith",
+        "Denzel Boston",
+        "Drake London",
+        "Jahmyr Gibbs",
+        "Josh Jacobs",
+        "Kyle Pitts Sr.",
+        "Mike Evans",
+        "Stefon Diggs",
+        "Trey McBride",
+        "Woody Marks",
+        "Zach Charbonnet"
+      ]
+    },
+    {
+      "id": "9e625e769f7da24b924d",
+      "title": "Seahawks' Zach Charbonnet set to return vs. Panthers",
+      "url": "https://www.espn.com/nfl/story/_/id/50940991/seahawks-zach-charbonnet-set-return-vs-panthers",
+      "at": "2027-01-01T23:25:12Z",
+      "source": "ESPN",
+      "players": [
+        "Zach Charbonnet"
+      ]
+    },
+    {
       "id": "3e465ed16d753cb0b359",
       "title": "Lions RB Gibbs will play, safeties Branch, Joseph ruled out vs. Bears",
       "url": "https://www.espn.com/nfl/story/_/id/50939357/lions-rb-jahmyr-gibbs-good-go-vs-bears-says-campbell",
@@ -1273,5 +1322,5 @@
       ]
     }
   ],
-  "checkedAt": "2027-01-01T22:44:54Z"
+  "checkedAt": "2027-01-02T03:28:20Z"
 }
